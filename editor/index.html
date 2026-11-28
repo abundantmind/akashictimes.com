@@ -395,6 +395,15 @@ body.font-lg{--base-font:20px;}
 .adm-board{background:#0d0a14;color:#cfe6ff;font:11px/1.35 var(--font-mono,monospace);padding:10px;border-radius:6px;overflow:auto;max-height:340px;margin-top:8px;white-space:pre;display:none;}
 .adm-board.open{display:block;}
 .adm-empty{color:#8a79aa;padding:18px 4px;}
+/* Admin → Fix a level (db/023): the form + the two pictures side by side */
+.fix-form{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin:8px 0;}
+.fix-form label{color:#8a79aa;font-size:var(--fz-ui);}
+.fix-form select,.fix-form input{background:#0d0a14;border:0.5px solid #3d3560;border-radius:6px;color:#c8bfe0;padding:6px 8px;font-family:var(--font-sans);font-size:var(--fz-sm);max-width:100%;}
+.fix-pics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0;}
+.fix-pic{border:0.5px solid #2d2540;border-radius:8px;padding:8px;background:#0f0c18;text-align:center;}
+.fix-pic .cap{color:#8a79aa;font-size:var(--fz-ui);margin-bottom:6px;}
+.fix-pic svg{width:100%;height:auto;max-height:260px;}
+.fix-pic.new{border-color:#4caf7a;}
 .adm-err{color:#f78c6c;font-size:var(--fz-ui);margin:8px 0;}
 .adm-noteinp{flex:1;min-width:160px;background:#0d0a14;border:0.5px solid #3d3560;border-radius:6px;color:#c8bfe0;padding:6px 8px;font-family:var(--font-sans);font-size:var(--fz-sm);}
 .pc-tag.returned{border-color:#7a3a3a;color:#f0a0a0;cursor:help;}
@@ -1106,6 +1115,7 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
     <div class="adm-tabs">
       <button class="adm-tab on" id="adm-tab-q" onclick="adminTab('q')">Review queue</button>
       <button class="adm-tab" id="adm-tab-d" onclick="adminTab('d')">Drafts</button>
+      <button class="adm-tab" id="adm-tab-f" onclick="adminTab('f')">Fix a level</button>
       <button class="adm-tab" id="adm-tab-b" onclick="adminTab('b')">Bugs</button>
       <button class="adm-tab earn-entry" style="display:none" id="adm-tab-p" onclick="adminTab('p')">Payouts</button>
       <button class="adm-btn" style="margin-left:auto;" onclick="adminRefresh()">↻ Refresh</button>
@@ -3530,7 +3540,7 @@ function openAdmin(){
   adminRefresh();
 }
 function closeAdmin(){ document.getElementById('admin-wrap').classList.remove('open'); }
-function adminTab(t){ adminState.tab=t; renderAdmin(); if(t==='p')adminPayoutsLoad(); if(t==='d')adminDraftsLoad(); }
+function adminTab(t){ adminState.tab=t; renderAdmin(); if(t==='p')adminPayoutsLoad(); if(t==='d')adminDraftsLoad(); if(t==='f')adminFixLoad(); }
 async function adminRefresh(){
   document.getElementById('adm-body').innerHTML='<div class="adm-empty">Loading…</div>';
   if(!window.AkashicAuth||!AkashicAuth.user){ document.getElementById('adm-body').innerHTML='<div class="adm-err">Sign in first.</div>'; return; }
@@ -3540,6 +3550,7 @@ async function adminRefresh(){
   adminState.bugs=b.rows;  adminState.bErr=b.ok?'':b.error;
   renderAdmin();
   if(adminState.tab==='d') adminDraftsLoad();
+  if(adminState.tab==='f') adminFixLoad();
 }
 function renderAdmin(){
   const st=adminState, open=st.bugs.filter(x=>x.status==='open').length;
@@ -3547,6 +3558,7 @@ function renderAdmin(){
   document.getElementById('adm-tab-b').classList.toggle('on',st.tab==='b');
   document.getElementById('adm-tab-p').classList.toggle('on',st.tab==='p');
   document.getElementById('adm-tab-d').classList.toggle('on',st.tab==='d');
+  document.getElementById('adm-tab-f').classList.toggle('on',st.tab==='f');
   document.getElementById('adm-tab-q').textContent='Review queue ('+st.queue.filter(r=>!r.returned_at).length+')';
   document.getElementById('adm-tab-b').textContent='Bugs ('+open+' open)';
   const when=t=>t?new Date(t).toLocaleString():'—';
@@ -3579,6 +3591,8 @@ function renderAdmin(){
     h+=renderAdminPayouts();
   }else if(st.tab==='d'){
     h+=renderAdminDrafts();
+  }else if(st.tab==='f'){
+    h+=renderAdminFix();
   }else{
     if(st.bErr) h+='<div class="adm-err">'+escHtml(st.bErr)+' — has migration 005 been run?</div>';
     h+='<div class="adm-head" style="margin-bottom:4px"><span class="adm-meta">Show</span>'
@@ -3664,6 +3678,131 @@ async function adminOpenDraft(id,btn){
   if(!levels.length){ alert('This draft has no readable levels yet.'); return; }
   reviewOrigin={from:'admin',id:'draft:'+id,json:JSON.stringify(levels)};   // ← Levels / Esc walk back to the picker, then to Admin → Drafts
   closeAdmin(); showReviewPicker();
+}
+// ═══ ADMIN → FIX A LEVEL (db/023, Jed 2026-11-28) ═════════════════════════════
+// Akashic Window L30 and L34 turned out to share a layout; fixing it took a hand-run SQL
+// file (022). "Humans make mistakes" — so replacing ONE level of a published bundle is now a
+// form: the published bundle + its level (family number, as players see it), the corrected
+// level from any draft (it must be approved — won and ✓'d), both pictures side by side,
+// Replace. The database checks the approval, logs the old level (Undo below), mirrors the
+// fix into the bundle's own draft, and the store pictures are redrawn here afterwards.
+// Admin only: published stays final for Architects (db/004 untouched).
+adminState.fix={bundle:'',num:'',draft:'',files:null,file:'',busy:false,msg:'',err:'',history:null,levels:{}};
+async function adminFixLoad(){
+  const f=adminState.fix;
+  if(!adminState.drafts){ const r=await AkashicAuth.adminListDrafts(); adminState.drafts=r.rows; adminState.dErr=r.ok?'':r.error; }
+  const h=await AkashicAuth.adminLevelFixes();
+  f.history=h.rows; f.hErr=h.ok?'':h.error;
+  if(adminState.tab==='f') renderAdmin();
+}
+// A published bundle's levels, read once per bundle (admins read every bundle — db/005)
+async function fixBundleLevels(id){
+  const f=adminState.fix;
+  if(!f.levels[id]){ const row=await AkashicAuth.getBundle(id); f.levels[id]=row&&Array.isArray(row.data)?row.data:null; }
+  return f.levels[id];
+}
+const fixPub=()=>(adminState.pub||[]).find(b=>String(b.id)===String(adminState.fix.bundle));
+// family number typed → 1-based slot in the bundle (Akashic Window: 34 → 9); null if out of range
+function fixSlot(){
+  const b=fixPub(), n=parseInt(adminState.fix.num,10); if(!b||!n)return null;
+  const a=b.first_level||1, slot=n-a+1;
+  return slot>=1&&slot<=(b.levels||0)?slot:null;
+}
+// the chosen draft file's manifest-approved state
+function fixFileInfo(){
+  const f=adminState.fix; if(!f.files||!f.file)return null;
+  const row=f.files.find(x=>x.name===f.file); if(!row)return null;
+  let lv=null; try{ lv=JSON.parse(row.body); }catch(e){}
+  return {row,lv};
+}
+async function fixPickBundle(v){ const f=adminState.fix; f.bundle=v; f.msg=''; f.err=''; if(v) await fixBundleLevels(v); renderAdmin(); }
+function fixPickNum(v){ const f=adminState.fix; f.num=v; f.msg=''; f.err=''; renderAdmin(); }
+async function fixPickDraft(v){
+  const f=adminState.fix; f.draft=v; f.files=null; f.file=''; f.msg=''; f.err=''; renderAdmin();
+  if(!v)return;
+  const r=await AkashicAuth.adminDraftFiles(v);
+  if(!r.ok){ f.err='Could not read that draft: '+r.error; renderAdmin(); return; }
+  f.files=r.rows;
+  // which level files are approved? the same proof the editor writes: approved[file] = sha256(text)
+  const man=draftManifest((r.rows.find(x=>x.name==='bundle.json')||{}).body), ap=man.approved||{};
+  for(const x of f.files) if(/^level-\d+\.json$/.test(x.name)) x.approved=(ap[x.name]===await sha256(x.body));
+  f.offset=(man.family&&man.family.firstLevel>1)?man.family.firstLevel-1:0;
+  renderAdmin();
+}
+function fixPickFile(v){ const f=adminState.fix; f.file=v; f.msg=''; f.err=''; renderAdmin(); }
+// one level → an inline picture (or a note when it can't be drawn)
+function fixPicHTML(lv){ const p=lv&&levelPictureSVG(lv); return p?p.svg:'<div class="adm-meta">no picture</div>'; }
+function renderAdminFix(){
+  const st=adminState, f=st.fix, when=t=>t?new Date(t).toLocaleString():'—';
+  let h='<div class="adm-meta" style="margin-bottom:6px">Replace one level of a published bundle with an approved level from any draft. '
+    +'Every fix is logged and can be undone below.</div>';
+  if(f.err) h+='<div class="adm-err">'+escHtml(f.err)+'</div>';
+  if(f.hErr) h+='<div class="adm-err">'+escHtml(f.hErr)+' — has migration 023 been run?</div>';
+  const b=fixPub(), a=b?(b.first_level||1):1;
+  h+='<div class="fix-form">'
+    +'<label>Published bundle</label><select onchange="fixPickBundle(this.value)"><option value="">— pick —</option>'
+    +(st.pub||[]).map(x=>{ const fa=x.first_level||1; return '<option value="'+x.id+'"'+(String(x.id)===String(f.bundle)?' selected':'')+'>'+escHtml(x.title)+' · levels '+fa+'–'+(fa+(x.levels||0)-1)+'</option>'; }).join('')+'</select>'
+    +'<label>Level</label><input type="number" '+(b?'min="'+a+'" max="'+(a+(b.levels||0)-1)+'"':'disabled')+' value="'+escHtml(f.num)+'" placeholder="'+(b?a+'–'+(a+(b.levels||0)-1):'')+'" onchange="fixPickNum(this.value)">'
+    +'<label>Replacement from</label><select onchange="fixPickDraft(this.value)"><option value="">— a draft —</option>'
+    +(st.drafts||[]).map(d=>{ const m=draftManifest(d.manifest); return '<option value="'+escHtml(d.id)+'"'+(d.id===f.draft?' selected':'')+'>'+escHtml(m.name||'Untitled bundle')+' — by '+escHtml(d.author_name||'?')+' · '+(d.levels||0)+' levels</option>'; }).join('')+'</select>'
+    +'<label>Its level</label><select '+(f.files?'':'disabled')+' onchange="fixPickFile(this.value)"><option value="">'+(f.draft&&!f.files?'loading…':'— pick —')+'</option>'
+    +(f.files||[]).filter(x=>/^level-\d+\.json$/.test(x.name)).sort((x,y)=>x.name.localeCompare(y.name)).map(x=>{
+        const n=parseInt(x.name.match(/\d+/)[0],10)+(f.offset||0);
+        return '<option value="'+escHtml(x.name)+'"'+(x.name===f.file?' selected':'')+(x.approved?'':' disabled')+'>level '+n+(x.approved?' ✓':' — not approved')+'</option>'; }).join('')
+    +'</select></div>';
+  const slot=fixSlot(), cur=b&&slot&&f.levels[f.bundle]?f.levels[f.bundle][slot-1]:null, nw=fixFileInfo();
+  if(f.num&&b&&!slot) h+='<div class="adm-err">'+escHtml(b.title)+' has levels '+a+'–'+(a+(b.levels||0)-1)+'.</div>';
+  if(cur||nw){
+    h+='<div class="fix-pics"><div class="fix-pic"><div class="cap">Now — '+(b?escHtml(b.title)+' level '+escHtml(f.num):'')+'</div>'+(cur?fixPicHTML(cur):'<div class="adm-meta">pick the level</div>')+'</div>'
+      +'<div class="fix-pic new"><div class="cap">Replacement</div>'+(nw?fixPicHTML(nw.lv):'<div class="adm-meta">pick its level</div>')+'</div></div>';
+  }
+  const same=cur&&nw&&nw.lv&&JSON.stringify(cur)===JSON.stringify(nw.lv);
+  if(same) h+='<div class="adm-note">These are already the same level.</div>';
+  const ready=!!(slot&&nw&&nw.row.approved&&!same&&!f.busy);
+  h+='<div class="adm-head" style="margin:6px 0 4px"><button class="adm-btn go"'+(ready?'':' disabled')+' onclick="fixReplace()">'
+    +(f.busy?'Replacing…':'Replace'+(slot?' level '+escHtml(f.num):''))+'</button>'
+    +(f.msg?'<span class="adm-meta" style="color:#7fd8a0">'+escHtml(f.msg)+'</span>':'')+'</div>';
+  // history + undo
+  h+='<div class="adm-meta" style="margin:18px 0 6px">Fixes made</div>';
+  if(!f.history) h+='<div class="adm-empty">Loading…</div>';
+  else if(!f.history.length) h+='<div class="adm-empty">None yet.</div>';
+  else f.history.forEach(x=>{
+    const dm=(x.source.match(/^draft ([0-9a-f-]+) (level-\d+\.json)$/)||[]);
+    const src=dm[1]?'from '+escHtml(draftManifest(((st.drafts||[]).find(d=>d.id===dm[1])||{}).manifest).name||'a draft')+' '+escHtml(dm[2]):escHtml(x.source);
+    h+='<div class="adm-row"><div class="adm-head"><span class="adm-title">'+escHtml(x.title)+' · level '+(x.slot+(x.first_level||1)-1)+'</span>'
+      +'<span class="adm-meta">'+src+' · '+escHtml(when(x.fixed_at))+'</span>'
+      +'<button class="adm-btn warn" onclick="fixUndo('+x.id+')">Undo</button></div></div>';
+  });
+  return h;
+}
+// After a level changes, redraw a PAID bundle's store pictures (free bundles have none)
+async function fixRedrawPictures(bundleId){
+  const b=(adminState.pub||[]).find(x=>String(x.id)===String(bundleId));
+  if(!b||!(b.price_cents>0))return '';
+  delete adminState.fix.levels[bundleId];
+  const lv=await fixBundleLevels(bundleId);
+  const res=lv?await makePreviewPictures(bundleId,lv):{ok:false,error:'could not re-read the levels'};
+  return res.ok?' · store pictures redrawn':' · pictures FAILED ('+res.error+') — use Make pictures';
+}
+async function fixReplace(){
+  const f=adminState.fix, b=fixPub(), slot=fixSlot(); if(!b||!slot||!f.file)return;
+  if(!confirm('Replace '+b.title+' level '+f.num+' for every player?\n\nThe old level is kept — you can Undo it from this tab.'))return;
+  f.busy=true; f.msg=''; f.err=''; renderAdmin();
+  const r=await AkashicAuth.adminReplacePublishedLevel(Number(b.id),slot,f.draft,f.file);
+  if(!r.ok){ f.busy=false; f.err=r.error; renderAdmin(); return; }
+  const pics=r.unchanged?'':await fixRedrawPictures(b.id);
+  f.busy=false;
+  f.msg=r.unchanged?'Already the same — nothing changed.':'✓ '+b.title+' level '+f.num+' replaced'+(r.draft_synced?' · its draft updated':' · no linked draft found')+pics;
+  adminFixLoad();
+}
+async function fixUndo(id){
+  const f=adminState.fix, x=(f.history||[]).find(y=>y.id===id); if(!x)return;
+  if(!confirm('Undo this fix — put the previous '+x.title+' level '+(x.slot+(x.first_level||1)-1)+' back for every player?'))return;
+  const r=await AkashicAuth.adminUndoLevelFix(id);
+  if(!r.ok){ f.err=r.error; renderAdmin(); return; }
+  f.msg='↩ Undone'+(await fixRedrawPictures(x.bundle_id));
+  delete f.levels[x.bundle_id]; if(String(f.bundle)===String(x.bundle_id)) await fixBundleLevels(x.bundle_id);
+  adminFixLoad();
 }
 // (Re)open the level picker for the submission being reviewed.
 function showReviewPicker(){

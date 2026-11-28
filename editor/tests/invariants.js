@@ -2589,6 +2589,24 @@ window.runInvariants = async function(){
           ok('admin drafts · levels come out in order, numbered, broken files skipped', lv.map(l=>l.level).join(',')==='1,2', lv);
           ok('admin drafts · a missing or broken bundle.json reads as {}', JSON.stringify(draftManifest(null))==='{}'&&JSON.stringify(draftManifest('{oops'))==='{}');
           ok('admin drafts · Create tells Architects admins can see drafts', typeof TXT('products_admin_note')==='string'&&/admin/i.test(TXT('products_admin_note')));
+          // Admin → Fix a level (db/023): family number → slot, approved-only picks, both pictures, Replace gating.
+          { const pubKeep=adminState.pub, fixKeep=adminState.fix, drKeep=adminState.drafts;
+            const lvA=await fetch('/editor/levels/level-004.json?'+Date.now()).then(r=>r.json());   // a real canonical level
+            try{
+              adminState.pub=[{id:3,title:'Akashic Window',levels:25,first_level:26,price_cents:250}];
+              adminState.drafts=[{id:'d-1',author_name:'AbundantMind',levels:4,manifest:'{"name":"Bug Testing"}'}];
+              adminState.fix={bundle:'3',num:'34',draft:'d-1',file:'level-004.json',busy:false,msg:'',err:'',history:[],levels:{3:Array(25).fill(lvA)},offset:0,
+                files:[{name:'bundle.json',body:'{}'},{name:'level-004.json',body:JSON.stringify(Object.assign({},lvA,{seeding:'other'})),approved:true},{name:'level-003.json',body:'{}',approved:false}]};
+              ok('fix a level · family number 34 in Akashic Window (26–50) is its 9th level', fixSlot()===9, fixSlot());
+              adminState.fix.num='51'; ok('fix a level · a number outside the bundle gives no slot', fixSlot()===null);
+              adminState.fix.num='34';
+              const h=renderAdminFix();
+              ok('fix a level · both pictures show, and Replace is live for an approved, different level', (h.match(/<svg/g)||[]).length>=2&&/onclick="fixReplace\(\)">Replace level 34/.test(h)&&!/disabled onclick="fixReplace/.test(h), h.slice(0,300));
+              ok('fix a level · an unapproved level can\'t be picked', /value="level-003.json" disabled/.test(h));
+              adminState.fix.files[1].approved=false;
+              ok('fix a level · Replace stays off when the replacement isn\'t approved', /disabled onclick="fixReplace/.test(renderAdminFix()));
+            }finally{ adminState.pub=pubKeep; adminState.fix=fixKeep; adminState.drafts=drKeep; }
+          }
         }
         // Akashic Window's store sheet swaps Buy for the claim; another bundle's sheet doesn't.
         const _rows=communityRows, _vi=AkashicAuth.voucherInfo;
