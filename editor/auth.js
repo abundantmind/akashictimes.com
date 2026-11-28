@@ -581,6 +581,24 @@ const AkashicAuth = {
     if(error) return { ok:false, error:error.message, rows:[] };
     return { ok:true, rows: data || [] };
   },
+  // ── FIX A PUBLISHED LEVEL (db/023, Jed 2026-11-28) — admin only; the database refuses
+  // anyone else. slot = 1-based position in the bundle (chapter level, not family number).
+  async adminReplacePublishedLevel(bundleId, slot, draftId, fileName){
+    const { data, error } = await supabase.rpc('admin_replace_published_level',
+      { p_bundle: bundleId, p_slot: slot, p_src_draft: draftId, p_src_name: fileName });
+    return error ? { ok:false, error:error.message } : Object.assign({ ok:true }, data || {});
+  },
+  // Put a fixed level back the way it was (logged as a fix of its own).
+  async adminUndoLevelFix(fixId){
+    const { data, error } = await supabase.rpc('admin_undo_level_fix', { p_fix: fixId });
+    return error ? { ok:false, error:error.message } : Object.assign({ ok:true }, data || {});
+  },
+  // The last 50 fixes, newest first: [{id, bundle_id, title, slot, first_level, source, fixed_at}]
+  async adminLevelFixes(){
+    const { data, error } = await supabase.rpc('admin_level_fixes');
+    if(error) return { ok:false, error:error.message, rows:[] };
+    return { ok:true, rows: data || [] };
+  },
   async publishBundle(id){
     const { error } = await supabase.rpc('publish_bundle', { p_id: id });
     return error ? { ok:false, error:error.message } : { ok:true };
