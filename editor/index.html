@@ -2558,6 +2558,44 @@ const SFX = {
     this._note(t + 0.10, this._G5, 0.10, this.SWAP_GAIN);
     this._note(t + 0.20, this._C5, 0.16, this.SWAP_GAIN);
   },
+  // ── GRASSHOPPER FLIGHT (Jed 2026-11-29: "A", the bumblebee) ─────────────────────
+  // A sawtooth buzz through a low-pass, THROBBING at the wingbeat (an LFO on the gain),
+  // bending up ~4 semitones at the top of the jump and back down for the landing, and
+  // swelling with the arc. Lasts exactly the flight (hopperFlight passes its duration).
+  // EVERY HOPPER HAS ITS OWN VOICE: a random buzz pitch (150–270 Hz) and wingbeat rate
+  // (26–40 per second); a pitch within 10 Hz of one already in the air is re-rolled, so
+  // a swarm never buzzes in unison.
+  HOPPER_GAIN: 0.13,
+  _hopperAir: [],                                   // pitches of the hoppers in the air right now
+  hopper(dur) {
+    const ctx = this._live(); if (!ctx || !(dur > 0)) return;
+    let f = 0;
+    for (let k = 0; k < 8; k++) {                   // pick a pitch nobody in the air is using
+      f = 150 + Math.random() * 120;
+      if (!this._hopperAir.some(p => Math.abs(p - f) < 10)) break;
+    }
+    const beat = 26 + Math.random() * 14;
+    this._hopperAir.push(f);
+    const t = ctx.currentTime, N = 64;
+    const pitch = new Float32Array(N), shape = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = i / (N - 1), a = Math.sin(Math.PI * x);              // the jump's arc, 0 → 1 → 0
+      pitch[i] = f * (1 + 0.26 * a);                                 // rises to the peak, falls to land
+      shape[i] = this.HOPPER_GAIN * (0.25 + 0.75 * a)                // louder at the top
+               * Math.min(1, x / 0.03) * Math.min(1, (1 - x) / 0.06); // no clicks at either end
+    }
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+    osc.frequency.setValueCurveAtTime(pitch, t, dur);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; // takes the fizz off
+    const wing = ctx.createGain(); wing.gain.value = 0.55;           // wingbeat throb: 0.55 ± 0.45
+    const lfo = ctx.createOscillator(), depth = ctx.createGain();
+    lfo.frequency.value = beat; depth.gain.value = 0.45;
+    lfo.connect(depth).connect(wing.gain);
+    const env = ctx.createGain(); env.gain.setValueCurveAtTime(shape, t, dur);
+    osc.connect(lp).connect(wing).connect(env).connect(ctx.destination);
+    osc.start(t); lfo.start(t); osc.stop(t + dur + 0.02); lfo.stop(t + dur + 0.02);
+    osc.onended = () => { const i = this._hopperAir.indexOf(f); if (i >= 0) this._hopperAir.splice(i, 1); };
+  },
   // ── DESERT FOG CREEP (Jed 2026-11-24: "foamy sound effects whenever our fog expands") ──
   // A real recording, not synthesis — Jed rejected three synth foams and picked a
   // shaving-cream spray (Pixabay "cream spray" 67023, Pixabay Content License: free for
@@ -8390,6 +8428,7 @@ function hopperFlight(actor,fr,fc,tr,tc,onLand){
   const dist=Math.hypot(to.x-from.x,to.y-from.y);
   const dur=Math.max(300,dist*2.2)/spd();
   const lift=Math.min(60,20+dist*0.15);
+  SFX.hopper(dur/1000);   // the bumblebee buzz, one random voice per hopper, for the whole flight
   const start=performance.now();
   let lastBit=0;
   function step(now){
