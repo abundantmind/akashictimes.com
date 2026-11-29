@@ -7348,7 +7348,16 @@ function boardQuiet(){
     }
     window._moveOverlapped=false;
     fogTurn();                                       // Desert Fog creeps (no-op on a board without fog)
-    if(playerMode){ updatePlayerHUD(); checkPlayerEnd(); maybeShuffle(); }
+    if(playerMode){
+      updatePlayerHUD();
+      const g=showGen; checkPlayerEnd();
+      // STAGE TURNS AT REST (Jed 2026-11-29, L105): the flyover camera moves on only here —
+      // every detonation, Grasshopper flight, fall and cascade finished, no win. It used to pan
+      // straight after any one settle, while other blasts and hoppers were still in the air.
+      // A pan takes over (it refills the new stage itself); shuffle waits for that board.
+      if(playing&&!showIsOver(g)&&flyScrollCheck())return;
+      maybeShuffle();
+    }
     if(previewMode&&playing&&moves>=PREVIEW_MOVES) previewFinish(false);   // the free moves are spent
   } finally { _inQuiet=false; }
 }
@@ -7533,7 +7542,7 @@ function settleAndCascade(phase,sr,sc,chain){
     animateFall(fallMoves,()=>{
       Motion.release(chain+'/fall');
       const gotKey=collectExitedKeys(); // keys that reached the bottom exit this settle
-      flyScrollCheck(); // flyover: key at the current view's bottom row scrolls the camera down
+      // (flyover camera check moved to boardQuiet — 2026-11-29: the stage turns only at REST)
       if(gotKey&&playerMode)updatePlayerHUD();
       const np=findPatterns(sr,sc,sr,sc);
       if(np.length){resolve(np,sr,sc,JSON.parse(JSON.stringify(board)),sr,sc,chain);}
@@ -10987,7 +10996,7 @@ function flyCutscene(){
 // Intermediate view bottoms are CAMERA triggers only; collection stays at the
 // true board bottom.
 function flyScrollCheck(){
-  if(!flyover||!playerMode||flyLock)return;
+  if(!flyover||!playerMode||flyLock)return false;
   let target=flyStop;
   if(flyover.axis==='x'){
     // WIDE (L23): the live zone stays framed until it holds NO more residents —
@@ -11023,7 +11032,18 @@ function flyScrollCheck(){
       if(followed||!holdsInView)target++;else break;
     }
   }
-  if(target!==flyStop)flyGo(target,900,'ease-in-out');
+  if(target===flyStop)return false;
+  // Input is locked while the camera travels; once it rests, settle the board so the stage
+  // it reached fills and resolves (its cells were frozen until now). Returns true = panning.
+  flyLock=true;
+  flyGo(target,900,'ease-in-out');
+  const myShow=showGen;
+  setTimeout(()=>{
+    if(showIsOver(myShow))return;               // the level ended / changed during the pan
+    flyLock=false;
+    settleAndCascade(new Set(),0,0,Motion.newChain('flypan'));
+  },930);                                       // flyGo's 900ms transition is not speed-scaled
+  return true;
 }
 
 // Every active cell reachable from the active cells in rows top..bottom — orthogonal

@@ -503,6 +503,17 @@ window.runInvariants = async function(){
           for(let i=0;i<40;i++) picks.push(randomHopperTarget(4,mid,new Set()));
           ok('flyover · no Grasshopper target lands outside the camera window (goal, combo, random)', picks.every(inW), picks.filter(t=>!inW(t)));
           playerGoals=pg; }
+        // STAGE TURNS AT REST (Jed 2026-11-29): a settle never moves the camera (only boardQuiet
+        // does, once everything has stopped); a pan locks input and hands back after it rests.
+        ok('flyover · a settle mid-cascade never turns the stage', !/flyScrollCheck\(\)/.test(settleAndCascade.toString()));
+        ok('flyover · the at-rest check (boardQuiet) is what turns it', /flyScrollCheck\(\)/.test(boardQuiet.toString()));
+        { flyGo(0,0); flyLock=false; const pm=playerMode; playerMode=true;
+          for(let r=0;r<R;r++)for(let c=0;c<flyover.viewCols;c++){ const cd=board[r][c]; if(holdsStage(r,c)){ cd.obs=null; cd.item=null; } } // stage 1 emptied of residents
+          const went=flyScrollCheck();
+          ok('flyover · a finished stage pans with input locked', went===true&&flyStop>=1&&flyLock===true, {went,flyStop,flyLock});
+          await wait(1100);
+          ok('flyover · ...and the board is live again once the camera rests', flyLock===false, flyLock);
+          playerMode=pm; }
         curBundle=cb; } }
     await wait(300); flyover=null; flyLock=false;
     await startPlayerLevel(1,false); await wait(45);
@@ -1313,13 +1324,13 @@ window.runInvariants = async function(){
         view.forEach(cd=>{cd.sub=null;});
         flyScrollCheck();
         ok('flyover · clover goal: an unplanted stage 1 holds the camera', went.length===0, went);
-        view.slice(1).forEach(cd=>{cd.sub='clover';}); went=[]; flyScrollCheck();
+        view.slice(1).forEach(cd=>{cd.sub='clover';}); went=[]; flyLock=false; flyScrollCheck();
         ok('flyover · clover goal: ONE unplanted cell still holds it', went.length===0, went);
-        view[0].sub='clover'; went=[]; flyScrollCheck();
+        view[0].sub='clover'; went=[]; flyLock=false; flyScrollCheck();
         ok('flyover · clover goal: every stage-1 cell planted → fly to stage 2', went[0]===1, went);
-        view.forEach(cd=>{cd.sub=null;}); playerGoals=[{kind:'plant',need:5,have:5}]; went=[]; flyScrollCheck();
+        view.forEach(cd=>{cd.sub=null;}); playerGoals=[{kind:'plant',need:5,have:5}]; went=[]; flyLock=false; flyScrollCheck();
         ok('flyover · clover goal already met: unplanted cells no longer hold', went[0]>=1, went); // (L20 has 3 stops: nothing holds any of them now)
-      } finally { window.flyGo=_fg; playerMode=_pm; playerGoals=_pg; flyStop=0; }
+      } finally { window.flyGo=_fg; playerMode=_pm; playerGoals=_pg; flyStop=0; endShowNow(); flyLock=false; } // endShowNow: cancel the pan's pending settle
     }
 
     // ACORNS ARE EASTER EGGS (Jed 2026-11-01). Board eggs wear one of four dyed looks
