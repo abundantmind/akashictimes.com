@@ -2534,6 +2534,30 @@ const SFX = {
     [1046.5, 1318.5, 1568.0].forEach(f => this._note(t + 0.11, f, 0.7, 0.09));          // "-DA!" C major chord
     this._note(t + 0.11, 130.81, 0.7, 0.16, 'sine');                                    // with a C3 floor under it
   },
+  // ── SWAP (Jed 2026-11-29: marimba step) ──────────────────────────────────────
+  // A swap is two notes UP the scale: C5 then G5, timed to the 220ms slide.
+  // An INVALID swap is three notes: C5, G5 on the slide out, then back down to C5
+  // as the gems turn around — swap() plays on the slide, swapBack() on the bounce.
+  // A swap that's blocked outright (not a neighbour, a chained/solid cell, a barrier)
+  // has no slide out, only the bounce, so swapInvalid() plays all three at once.
+  _C5: 523.25, _G5: 783.99, SWAP_GAIN: 0.14,
+  swap() {
+    const ctx = this._live(); if (!ctx) return;
+    const t = ctx.currentTime;
+    this._note(t, this._C5, 0.10, this.SWAP_GAIN);          // the starting tone
+    this._note(t + 0.10, this._G5, 0.14, this.SWAP_GAIN);   // ...steps up as the gems arrive
+  },
+  swapBack() {
+    const ctx = this._live(); if (!ctx) return;
+    this._note(ctx.currentTime, this._C5, 0.16, this.SWAP_GAIN);   // back down to the starting tone
+  },
+  swapInvalid() {
+    const ctx = this._live(); if (!ctx) return;
+    const t = ctx.currentTime;
+    this._note(t, this._C5, 0.10, this.SWAP_GAIN);
+    this._note(t + 0.10, this._G5, 0.10, this.SWAP_GAIN);
+    this._note(t + 0.20, this._C5, 0.16, this.SWAP_GAIN);
+  },
   // ── DESERT FOG CREEP (Jed 2026-11-24: "foamy sound effects whenever our fog expands") ──
   // A real recording, not synthesis — Jed rejected three synth foams and picked a
   // shaving-cream spray (Pixabay "cream spray" 67023, Pixabay Content License: free for
@@ -4497,6 +4521,7 @@ function cellPos(r,c){
 }
 
 function animateSwap(r1,c1,r2,c2,html1,html2,onDone){
+  SFX.swap();   // C5 → G5, two notes up, riding the slide
   const wrap=document.getElementById('board-wrap');
   const p1=cellPos(r1,c1),p2=cellPos(r2,c2);
   const fly1=document.createElement('div');
@@ -4532,7 +4557,10 @@ function animateSwap(r1,c1,r2,c2,html1,html2,onDone){
   requestAnimationFrame(step);
 }
 
-function animateBounceBack(r1,c1,r2,c2,onDone){
+// afterSlide: the gems already slid out (swap() played C5→G5), so only the step back
+// down to C5 sounds. A blocked swap never slid, so it gets the full three-note invalid.
+function animateBounceBack(r1,c1,r2,c2,onDone,afterSlide){
+  if(afterSlide)SFX.swapBack(); else SFX.swapInvalid();
   const p1=cellPos(r1,c1),p2=cellPos(r2,c2);
   const el1=document.querySelector(`[data-r="${r1}"][data-c="${c1}"]`);
   const el2=document.querySelector(`[data-r="${r2}"][data-c="${c2}"]`);
@@ -8598,7 +8626,7 @@ function playTap(r,c){
     if(board[r][c].pu&&board[sr][sc].pu){
       if(entranceMode){
         const t2=board[sr][sc].gem;board[sr][sc].gem=board[r][c].gem;board[r][c].gem=t2;
-        const tp2=board[sr][sc].pu;board[sr][sc].pu=board[r][c].pu;board[r][c].pu=tp2;        render();animateBounceBack(r,c,sr,sc,()=>{Motion.releaseChain(chain);render();});return;
+        const tp2=board[sr][sc].pu;board[sr][sc].pu=board[r][c].pu;board[r][c].pu=tp2;        render();animateBounceBack(r,c,sr,sc,()=>{Motion.releaseChain(chain);render();},true);return;
       }
       startPUCombo(r,c,sr,sc,chain);   // the combo IS this swap — same chain, or the swap's claim never lifts
       return;
@@ -8636,7 +8664,7 @@ function playTap(r,c){
       // An invalid swap bounces back and is NOT a move. (Jed's nephew 2026-11-24: this
       // bounce + return sat INSIDE the line comment above since 2026-07-24, so every
       // invalid swap fell through to moves++ — counted, and the board snapped back.)
-      render();animateBounceBack(r,c,sr,sc,()=>{Motion.releaseChain(chain);render();});return;
+      render();animateBounceBack(r,c,sr,sc,()=>{Motion.releaseChain(chain);render();},true);return;
     }
     moves++;
     updatePlayerHUD();
