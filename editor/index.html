@@ -2388,7 +2388,7 @@ const SFX = {
   muted: localStorage.getItem('akashic-muted') === '1',
   // Each entry is a synth spec consumed by play(). Add situations here later.
   bank: {
-    match:    { type:'triangle', freq:660, freqTo:880, dur:0.12, gain:0.18 }, // bright quick pluck
+    // (match was a triangle pluck here until 2026-11-29 — now SFX.cymbal(), below)
     detonate: { type:'square',   freq:320, freqTo:90,  dur:0.28, gain:0.22 }, // punchy downward thunk
   },
   _ensure() {
@@ -2533,6 +2533,52 @@ const SFX = {
     this._note(t, 783.99, 0.12, 0.12);                                                  // "ta-"
     [1046.5, 1318.5, 1568.0].forEach(f => this._note(t + 0.11, f, 0.7, 0.09));          // "-DA!" C major chord
     this._note(t + 0.11, 130.81, 0.7, 0.16, 'sine');                                    // with a C3 floor under it
+  },
+  // ── MATCH = CYMBAL (Jed 2026-11-29: "B", the short crash) ───────────────────────
+  // The drum-machine cymbal: six square waves at clashing (inharmonic) pitches + white
+  // noise, high-passed twice (only the metal sizzle is left), a 20ms stick tick on the
+  // front, then a ring-out choked at ~0.6s so a cascade never piles into one wash.
+  // TONE RANDOMISER: each crash rolls its own pitch (base 34–48 Hz → the clash moves with
+  // it), brightness (high-pass 3.1–4.0 kHz) and ring (0.5–0.7s); a pitch within 4% of the
+  // previous crash is re-rolled, so back-to-back cascade crashes never sound identical.
+  CYMBAL_GAIN: 0.16,
+  _CYM_RATIOS: [2, 3, 4.16, 5.43, 6.79, 8.21],
+  _cymLast: 0,
+  _cymNoise: null,
+  cymbal() {
+    const ctx = this._live(); if (!ctx) return;
+    let base = 40;
+    for (let k = 0; k < 6; k++) {                                    // a new pitch, not the last one's
+      base = 34 + Math.random() * 14;
+      if (Math.abs(base - this._cymLast) / base > 0.04) break;
+    }
+    this._cymLast = base;
+    const hpf = 3100 + Math.random() * 900, ring = 0.5 + Math.random() * 0.2;
+    const t = ctx.currentTime;
+    if (!this._cymNoise) this._cymNoise = this._noiseBuf(ctx, 1.0);  // one second of noise, reused
+    // the two high-passes (12 dB/oct total) and the ring-out envelope everything goes through
+    const hp1 = ctx.createBiquadFilter(), hp2 = ctx.createBiquadFilter();
+    hp1.type = hp2.type = 'highpass'; hp1.frequency.value = hp2.frequency.value = hpf;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(this.CYMBAL_GAIN, t + 0.0015);   // the instant hit
+    env.gain.exponentialRampToValueAtTime(0.0001, t + ring);               // ...and the choke
+    hp1.connect(hp2).connect(env).connect(ctx.destination);
+    // the metal: six squares at the clash ratios, 45% of the mix
+    const metal = ctx.createGain(); metal.gain.value = 0.45 / 6; metal.connect(hp1);
+    this._CYM_RATIOS.forEach(r => {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = base * r;
+      o.connect(metal); o.start(t); o.stop(t + ring + 0.02);
+    });
+    // the wash: white noise, 55% of the mix (random start point = no two washes alike)
+    const nz = ctx.createBufferSource(), ng = ctx.createGain();
+    nz.buffer = this._cymNoise; ng.gain.value = 0.55; nz.connect(ng).connect(hp1);
+    nz.start(t, Math.random() * 0.3); nz.stop(t + ring + 0.02);
+    // the stick: a 20ms bright tick on the very front
+    const st = ctx.createBufferSource(), sh = ctx.createBiquadFilter(), sg = ctx.createGain();
+    st.buffer = this._cymNoise; sh.type = 'highpass'; sh.frequency.value = 5000;
+    sg.gain.setValueAtTime(this.CYMBAL_GAIN * 0.6, t); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
+    st.connect(sh).connect(sg).connect(ctx.destination); st.start(t, 0.5); st.stop(t + 0.03);
   },
   // ── SWAP (Jed 2026-11-29: marimba step) ──────────────────────────────────────
   // A swap is two notes UP the scale: C5 then G5, timed to the 220ms slide.
@@ -8808,7 +8854,7 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   // nothing for THIS pass to do, and it must end its chain rather than loop.
   if(!chosen.length){ cascadeEnd(chain); return; }
   const toClear=[];
-  SFX.play('match'); // ONE sound for the pass — simultaneous matches are one event, not a stutter
+  SFX.cymbal(); // ONE crash for the pass — simultaneous matches are one event, not a stutter
   chosen.forEach(p=>{
   // SPREAD CLOVER: the match is one clear event — if any matched cell sits on
   // clover, the whole matched set plants (anchor cell included: a PU created
