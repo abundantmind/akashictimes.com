@@ -483,6 +483,18 @@ window.runInvariants = async function(){
     }
     await startPlayerLevel(1,false); await wait(45);
 
+    // FLYOVER WINDOW HAS NO PADDING (Jed 2026-11-29, Houses of the Hollow L105): the camera
+    // window is exactly viewCols cells wide, so every column of every stop is fully on screen.
+    { const fj=await fetch('/editor/Bundles/Landscape/Houses-Of-The-Hollow/level-005.json').then(r=>r.ok?r.json():null).catch(()=>null);
+      if(fj&&fj.flyover){ const cb=curBundle; curBundle={id:'__fly',title:'fly',levels:[fj],first_level:101}; startCommunityLevel(1); await wait(200);
+        const wr=document.getElementById('board-wrap'), wb=wr.getBoundingClientRect(); let clipped=0;
+        for(let st=0;st<flyover.stops.length;st++){ flyGo(st,0);
+          document.querySelectorAll('#board .cell').forEach(e=>{ const q=e.getBoundingClientRect(); if(q.right>wb.left+1&&q.left<wb.right-1&&(q.left<wb.left-0.5||q.right>wb.right+0.5))clipped++; }); }
+        ok('flyover · camera window has no padding and clips no column at any stop', getComputedStyle(wr).paddingLeft==='0px'&&clipped===0, {pad:getComputedStyle(wr).paddingLeft,clipped});
+        curBundle=cb; } }
+    await wait(300); flyover=null; flyLock=false;
+    await startPlayerLevel(1,false); await wait(45);
+
     // ═══ SHEDEH ZEER IN PLAY (Jed 2026-11-22/23) ═══════════════════════════════
     // The splash rule: every hit takes one point per Zeer cell a blast covers, or per
     // matched gem touching it. Shut doors: the first point opens them, the rest take jars.

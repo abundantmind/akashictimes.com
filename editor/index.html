@@ -10719,11 +10719,16 @@ function flyWindow(){
   const wrap=document.getElementById('board-wrap'),bd=document.getElementById('board');
   if(!flyover||!playerMode){
     wrap.style.height='';wrap.style.width='';wrap.style.flex='';wrap.style.margin='';
-    wrap.style.alignItems='';wrap.style.justifyContent='';wrap.style.overflow='';
+    wrap.style.alignItems='';wrap.style.justifyContent='';wrap.style.overflow='';wrap.style.padding='';
     bd.style.transform='';bd.style.transition='';
     return;
   }
   wrap.style.flex='0 0 auto';        // fixed window, not a stretching flex column
+  // NO PADDING on the camera window (Jed 2026-11-29, Houses of the Hollow L105): the window is
+  // sized to exactly viewCols/viewRows cells, but '#eframe #board-wrap{padding:10px}' outranks the
+  // player's padding:0, so the border-box window lost 10px a side — the board sat 10px in and
+  // the far column (or bottom row) was clipped by 20px.
+  wrap.style.padding='0';
   wrap.style.margin='auto';          // centers the window in the shell both ways
   wrap.style.overflow='hidden';      // clip the board to the camera window (both axes)
   if(flyover.axis==='x'){            // wide board: fixed-WIDTH window, pans horizontally
