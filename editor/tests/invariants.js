@@ -426,11 +426,13 @@ window.runInvariants = async function(){
     {
       // colours (r+2c)%4: no three alike in any row or column, and colour 4 is free for the test match
       const reset=()=>{ for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; cd.item=null; cd.pu=null; cd.wallE=null; cd.wallS=null; cd.source=null; cd.gen=null; cd.startEmpty=false; cd.sub=null; cd.gem=(r+2*c)%4; } flow.forEach(row=>row.fill('down')); };
-      // 1. a V-Dragonfly down a column of plain gems leaves the 1-hit leaves beside it alone
-      reset(); for(let r=0;r<R;r++)for(const c of [2,4]){ board[r][c].obs='leaf1'; board[r][c].item='egg'; board[r][c].gem=null; }
+      // 1. GEM SPLASH TEARS LEAVES (Jed 2026-11-29 "same goes for leaves", reversing 2026-10-09):
+      // a V-Dragonfly down a column of gems takes ONE hit off each leaf beside its path —
+      // 2-hit leaves drop to 1, eggs stay put.
+      reset(); for(let r=0;r<R;r++)for(const c of [2,4]){ board[r][c].obs='leaf2'; board[r][c].item='egg'; board[r][c].gem=null; }
       await fireDet('rocket_v',0,3);
       const side=[]; for(let r=0;r<R;r++)for(const c of [2,4]) side.push(board[r][c].obs==='leaf1'&&board[r][c].item==='egg');
-      ok('splash · a beam through gems does NOT clip the leaves beside its path', side.every(Boolean), side.filter(x=>!x).length+' clipped');
+      ok('splash · a beam through gems takes exactly one hit off each leaf beside its path', side.every(Boolean), side.filter(x=>!x).length+' wrong');
       // CRATES ARE DIFFERENT since 2026-11-29 (gem splash): a gem the beam clears BESIDE a crate
       // cracks it, like a match would; a beam THROUGH a crate cracks it ONCE — not again for the
       // gems above/below it in the same beam (one hit per phase, direct or splash).
