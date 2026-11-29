@@ -2667,9 +2667,10 @@ const SFX = {
     src.connect(g).connect(ctx.destination); src.start();
   },
   // ── AKASHA BALL LASER (Jed 2026-11-29) ───────────────────────────────────────────
-  // A real recording: Jed captured a tesla-coil zap with OBS from a website and picked
-  // 7–9s of it (the steady part). sfx/ball-laser.mp3 = that 2s, mono, 20ms/60ms fades,
-  // loudness-normalised. EVERY Ball sweep uses it: Ball+colour (solo, player-fired or
+  // A real recording, Pixabay "big tesla coil sound (cut)" #71907 (uploader freesound_community;
+  // Pixabay Content License: free for commercial use, no attribution needed). It replaced
+  // a first pick from another site whose free tier was personal-use only. sfx/ball-laser.mp3
+  // = 2s of its steady zap (10–12s), mono, 20ms/60ms fades, loudness-normalised. EVERY Ball sweep uses it: Ball+colour (solo, player-fired or
   // chain-caught) and Ball+PU conversions. ONE constant "zzz" per sweep, no pulse per gem:
   // laserStart() with the first laser, laserStop() after the last.
   // SHARED: two Balls sweeping at once (a chain catches a second Ball) keep ONE zap going;
