@@ -433,25 +433,33 @@ window.runInvariants = async function(){
       await fireDet('rocket_v',0,3);
       const side=[]; for(let r=0;r<R;r++)for(const c of [2,4]) side.push(board[r][c].obs==='leaf1'&&board[r][c].item==='egg');
       ok('splash · a beam through gems takes exactly one hit off each leaf beside its path', side.every(Boolean), side.filter(x=>!x).length+' wrong');
-      // CRATES ARE DIFFERENT since 2026-11-29 (gem splash): a gem the beam clears BESIDE a crate
-      // cracks it, like a match would; a beam THROUGH a crate cracks it ONCE — not again for the
-      // gems above/below it in the same beam (one hit per phase, direct or splash).
+      // HARD vs SOFT (Jed 2026-11-29): a blast splashes only SOFT elements (leaf, fog). Crates and
+      // tires are HARD — Jed's repro: a Dragonfly fired between two columns of crates must not
+      // touch them. A beam THROUGH a crate still cracks it, exactly once.
       await startPlayerLevel(1,false); await wait(45); playing=false; reset();
-      board[2][2].obs='crate2'; board[2][2].gem=null; board[4][3].obs='crate3'; board[4][3].gem=null;
+      for(let r=0;r<R;r++)for(const c of [2,4]){ board[r][c].obs='crate1'; board[r][c].gem=null; }
+      board[4][3].obs='crate3'; board[4][3].gem=null;
       await fireDet('rocket_v',0,3);
-      ok('splash · a beam clearing the gem BESIDE a crate cracks it (one hit)', board[2][2].obs==='crate1', board[2][2].obs);
+      let crackedSide=0; for(let r=0;r<R;r++)for(const c of [2,4]) if(board[r][c].obs!=='crate1')crackedSide++;
+      ok('splash · a Dragonfly between two columns of crates cracks none of them (crates are hard)', crackedSide===0, crackedSide+' cracked');
       ok('splash · a beam THROUGH a crate cracks it exactly once', board[4][3].obs==='crate2', board[4][3].obs);
-      // ...fog and tires too
+      // ...soft fog beside the beam lifts; a hard tire beside it is untouched
       await startPlayerLevel(1,false); await wait(45); playing=false; reset();
       board[2][2].obs='fog'; board[2][2].gem=null; board[5][2].item='tire3'; board[5][2].gem=null;
       await fireDet('rocket_v',0,3);
-      ok('splash · a beam clearing the gem beside Desert Fog lifts it', board[2][2].obs===null, board[2][2].obs);
-      ok('splash · a beam clearing the gem beside a tire knocks one HP off', board[5][2].item==='tire2', board[5][2].item);
+      ok('splash · a beam clearing the gem beside Desert Fog lifts it (soft)', board[2][2].obs===null, board[2][2].obs);
+      ok('splash · a beam beside a tire leaves it alone (hard)', board[5][2].item==='tire3', board[5][2].item);
       // ...never across a barrier
       await startPlayerLevel(1,false); await wait(45); playing=false; reset();
-      board[2][2].obs='crate2'; board[2][2].gem=null; board[2][2].wallE='unbreakable';
+      board[2][2].obs='fog'; board[2][2].gem=null; board[2][2].wallE='unbreakable';
       await fireDet('rocket_v',0,3);
-      ok('splash · a blast-cleared gem does not splash a crate across a barrier', board[2][2].obs==='crate2', board[2][2].obs);
+      ok('splash · a blast-cleared gem does not lift fog across a barrier', board[2][2].obs==='fog', board[2][2].obs);
+      // THE BALL'S COLOUR SWEEP IS MATCH-LIKE: it splashes hard elements too (a tire here)
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset();
+      for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].gem===4) board[r][c].gem=0;
+      board[3][3].item='tire3'; board[3][3].gem=null; board[2][3].gem=4; board[3][4].gem=4;
+      await fireDet('rainbow',6,6,{color:4});
+      ok('splash · a Ball sweep beside a tire knocks exactly one HP off (match-like, once per event)', board[3][3].item==='tire2', board[3][3].item);
       // 2. a plain match takes exactly ONE hit off an adjacent leaf, and ONE off an adjacent crate
       // (play stays OFF: with it on, the game's own sweep would ALSO resolve this match — two events)
       reset(); playing=false;
@@ -544,11 +552,11 @@ window.runInvariants = async function(){
       reset(); placeZeer(2,2); ring(); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       await fireDet('bomb',4,4);                                   // 3×3 touches it only at its corner cell
       ok('zeer · a Scarab touching only its corner (1 cell) just opens the doors', z()&&z().open&&z().jars===8, z()&&{...z()});
-      // With gems on the ring, the same Scarab beside it ALSO scores each gem it clears that
-      // touches the Zeer: 2 cells covered + (1,2), (2,1), (3,1) = 5 → open + 4 jars.
+      // The Zeer is HARD: gems a Scarab clears on the ring score NOTHING — only the 2 cells it
+      // covers count (open + 1), the same as with the ring empty.
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       await fireDet('bomb',2,1);
-      ok('zeer · Scarab beside it with gems around: 2 cells + 3 touching gems = open + 4 jars', z()&&z().open&&z().jars===4, z()&&{...z()});
+      ok('zeer · Scarab beside it with gems around: touching gems add nothing (hard) = open + 1 jar', z()&&z().open&&z().jars===7, z()&&{...z()});
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       board[1][2].gem=board[1][3].gem=board[1][4].gem=4;          // a row-1 match: 2 of its gems sit on the Zeer's top edge
       resolve(findPatterns(1,3,1,3),1,3,JSON.parse(JSON.stringify(board)),1,3,Motion.newChain('test'));
