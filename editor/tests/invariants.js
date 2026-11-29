@@ -540,12 +540,13 @@ window.runInvariants = async function(){
       const ring=()=>[[1,2],[1,3],[4,2],[4,3],[2,1],[3,1],[2,4],[3,4]].forEach(([r,c])=>board[r][c].gem=null);
       reset(); placeZeer(2,2); ring(); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       await fireDet('bomb',2,1);                                   // 3×3 beside it covers 2 of its cells
-      ok('zeer · Scarab beside a shut Zeer: doors open + 1 jar (2 cells covered)', z()&&z().open&&z().jars===7, z());
-      ok('zeer · each jar out ticks the Shedeh goal', playerGoals[0].have===1, playerGoals[0].have);
+      // A SHUT ZEER ONLY OPENS (Jed 2026-11-29): 2 cells covered, still no jar out
+      ok('zeer · a Scarab on a SHUT Zeer only opens it (2 cells covered, no Shedeh)', z()&&z().open&&z().jars===8, z()&&{...z()});
       await fireDet('rocket_h',2,5);                               // a row beam runs through 2 of its cells
-      ok('zeer · Dragonfly crossing it: −2', z()&&z().jars===5, z());
+      ok('zeer · Dragonfly crossing the OPEN Zeer: −2', z()&&z().jars===6, z()&&{...z()});
+      ok('zeer · each jar out ticks the Shedeh goal', playerGoals[0].have===2, playerGoals[0].have);
       await fireDet('bomb',2,4,{rad:2});                           // Scarab×Scarab 5×5 covers all four
-      ok('zeer · Scarab×Scarab 5×5 covering it: −4', z()&&z().jars===1, z());
+      ok('zeer · Scarab×Scarab 5×5 covering it: −4', z()&&z().jars===2, z()&&{...z()});
       await fireDet('bomb',2,1);
       ok('zeer · the last jar out opens the 2×2 — no Zeer left on any of its cells', ![[2,2],[2,3],[3,2],[3,3]].some(([r,c])=>isZeer(r,c)), z());
       ok('zeer · ...and the goal is met', playerGoals[0].have===8&&goalDone(playerGoals[0]), playerGoals[0].have);
@@ -556,11 +557,11 @@ window.runInvariants = async function(){
       // covers count (open + 1), the same as with the ring empty.
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       await fireDet('bomb',2,1);
-      ok('zeer · Scarab beside it with gems around: touching gems add nothing (hard) = open + 1 jar', z()&&z().open&&z().jars===7, z()&&{...z()});
+      ok('zeer · Scarab beside a shut Zeer with gems around: touching gems add nothing (hard), it only opens', z()&&z().open&&z().jars===8, z()&&{...z()});
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       board[1][2].gem=board[1][3].gem=board[1][4].gem=4;          // a row-1 match: 2 of its gems sit on the Zeer's top edge
       resolve(findPatterns(1,3,1,3),1,3,JSON.parse(JSON.stringify(board)),1,3,Motion.newChain('test'));
-      ok('zeer · a match with 2 gems touching a shut Zeer: open + 1 jar', z()&&z().open&&z().jars===7, z());
+      ok('zeer · a match with 2 gems touching a shut Zeer only opens it', z()&&z().open&&z().jars===8, z()&&{...z()});
       await wait(1500);
       // GEM SPLASH (Jed 2026-11-29, Township L51 milk fridge): gems an Akasha Ball sweeps away
       // beside the Zeer score exactly like matched gems would — one point per gem touching it.
@@ -568,7 +569,23 @@ window.runInvariants = async function(){
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       board[1][2].gem=board[1][3].gem=board[4][2].gem=4;          // three colour-4 gems on the Zeer's edges, none elsewhere
       await fireDet('rainbow',6,6,{color:4});
-      ok('zeer · a Ball clearing 3 gems touching a shut Zeer: open + 2 jars', z()&&z().open&&z().jars===6, z());
+      ok('zeer · a Ball clearing 3 gems touching a shut Zeer only opens it', z()&&z().open&&z().jars===8, z()&&{...z()});
+      board[1][2].gem=board[1][3].gem=board[4][2].gem=4;          // same again on the now-OPEN Zeer
+      await fireDet('rainbow',6,6,{color:4});
+      ok('zeer · ...the same Ball on the OPEN Zeer: 3 touching gems = 3 jars', z()&&z().jars===5, z()&&{...z()});
+      // BALL×BALL (Jed 2026-11-29): every cell takes one direct hit — 1-HP objects gone, the rest
+      // −1 HP — and a Zeer loses ONE point (shut → open; open → 1 jar), not one per cell.
+      { reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+        board[0][0].obs='crate1'; board[0][0].gem=null; board[0][2].obs='crate3'; board[0][2].gem=null;
+        board[0][4].item='tire3'; board[0][4].gem=null; board[5][0].obs='leaf2'; board[5][2].obs='fog'; board[5][2].gem=null;
+        const all=[]; for(let r=0;r<R;r++)for(let c=0;c<C;c++)all.push([r,c]);
+        applyEffects(all,6,6,[],Motion.newChain('test'),{zeerOnce:true}); await wait(60);
+        ok('ball×ball · 1-HP objects gone, others −1 HP', board[0][0].obs===null&&board[0][2].obs==='crate2'&&board[0][4].item==='tire2'&&board[5][0].obs==='leaf1'&&board[5][2].obs===null,
+           [board[0][0].obs,board[0][2].obs,board[0][4].item,board[5][0].obs,board[5][2].obs]);
+        ok('ball×ball · a shut Zeer only opens (one point, not four)', z()&&z().open&&z().jars===8, z()&&{...z()});
+        applyEffects(all,6,6,[],Motion.newChain('test'),{zeerOnce:true}); await wait(60);
+        ok('ball×ball · an open Zeer gives up exactly one jar', z()&&z().jars===7, z()&&{...z()});
+        await wait(1500); await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true; }
       // NO CLOVER UNDER A COVER (Jed 2026-11-29): a clear touching clover plants its set, but
       // skips cells under a Crate, Fog, Tire or Zeer; once the cover is gone and a gem fills
       // the cell, a later clear plants it.

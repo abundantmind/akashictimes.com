@@ -6255,13 +6255,22 @@ function removeZeer(r,c){
   return true;
 }
 // A HIT ON A ZEER (Jed 2026-11-22/23, the SPLASH RULE). `pts` = how many of its cells a
-// blast covered, or how many matched gems touched it. Shut doors: the FIRST point opens
-// them, the rest take jars (a match with two gems touching = open + 1 jar — every power-up
-// the same). Each jar out ticks the Shedeh goal. The last jar out OPENS THE 2×2: the Zeer
+// blast covered, or how many matched gems touched it. Shut doors: the event only OPENS them
+// (2026-11-29 — was "first point opens, the rest take jars"); an open Zeer gives one jar per point. Each jar out ticks the Shedeh goal. The last jar out OPENS THE 2×2: the Zeer
 // is gone and its four cells are ordinary empty cells that gravity fills.
-function zeerHit(ar,ac,pts){
+function zeerHit(ar,ac,pts,phaseSet){
   const z=board[ar]&&board[ar][ac]&&board[ar][ac].zeer; if(!z||pts<=0)return 0;
-  if(!z.open){ z.open=true; pts--; }
+  // A SHUT ZEER ONLY OPENS (Jed 2026-11-29): whatever hits a shut Zeer — any blast, a match,
+  // a Ball sweep, however many of its cells or touching gems — just opens the doors; no
+  // Shedeh comes out in that same event (phaseSet.zeerOpened). Jars come out only from a
+  // Zeer that was ALREADY open when the event began.
+  const ak=ar+','+ac;
+  if(!z.open){
+    z.open=true;
+    if(phaseSet)(phaseSet.zeerOpened||(phaseSet.zeerOpened=new Set())).add(ak);
+    return 0;
+  }
+  if(phaseSet&&phaseSet.zeerOpened&&phaseSet.zeerOpened.has(ak))return 0;   // opened by this very event
   const take=Math.min(pts,z.jars);
   z.jars-=take;
   for(let i=0;i<take;i++) if(window.spawnFragments)spawnFragments(ar+(i%2),ac+((i>>1)%2),0,'#a0102e'); // pomegranate splash off the cooler
@@ -6420,7 +6429,12 @@ function clearCell(r,c,phaseSet,reach){
   // ZEER: each of its cells a blast covers is ONE point on that Zeer (the splash rule). The
   // cell is NOT marked cleared — a Zeer cell holds no gem — so every detonation that covers
   // it counts (a Hopper×Hopper's 3×3 and then its jumps landing there all score).
-  if(isZeer(r,c)){ const a=zeerAnchor(r,c); if(a)zeerHit(a[0],a[1],1); return; }
+  if(isZeer(r,c)){ const a=zeerAnchor(r,c); if(!a)return;
+    // BALL×BALL takes ONE point off a Zeer, not one per cell (Jed 2026-11-29: "reduce any other
+    // Hard object by 1 HP"). applyEffects sets phaseSet.zeerOnce only for the wipe's own clear;
+    // a power-up the wipe catches fires later and scores per cell as usual.
+    if(phaseSet.zeerOnce){ const ak=a[0]+','+a[1]; if(phaseSet.zeerOnce.has(ak))return; phaseSet.zeerOnce.add(ak); }
+    zeerHit(a[0],a[1],1,phaseSet); return; }
   // CHAIN ABSORB: one hit per phase; the gem is untouched and NOT counted cleared
   if(isChained(r,c)){
     phaseSet.chainHits=phaseSet.chainHits||new Set();
@@ -6488,7 +6502,7 @@ function gemSplash(r,c,phaseSet,reach){
       const a=zeerAnchor(nr,nc); if(!a)continue;
       const pair=r+','+c+'>'+a[0]+','+a[1];
       if(zs.has(pair))continue;                       // this gem already scored on this Zeer
-      zs.add(pair); zeerHit(a[0],a[1],1);
+      zs.add(pair); zeerHit(a[0],a[1],1,phaseSet);
       continue;
     }
     if(splashed.has(nk)||(phaseSet.chainHits&&phaseSet.chainHits.has(nk))||(phaseSet.tireHits&&phaseSet.tireHits.has(nk)))
@@ -8037,11 +8051,13 @@ function startPUCombo(dr,dc,sr,sc,chain){
   }else if(key==='ball+ball'){    // #10 — one hit point to the ENTIRE board
     consume(a);consume(b);
     ballBallSmoke(dr,dc); // eye-candy: charcoal circle swells to cover the whole grid, then collapses (overlay only)
-    // Obstacle HP decrement ships with obstacle break mechanics (not built yet);
-    // gems-only version first, per spec. Any PU caught on board chains normally.
+    // EVERY active cell takes ONE DIRECT HIT (Jed 2026-11-29): 1-HP objects are wiped out,
+    // every other object loses 1 HP (one hit per phase, so splash never adds a second); a Zeer
+    // loses ONE point (shut → doors open; open → 1 jar), not one per cell. Splash
+    // reach is moot here — every neighbour is itself hit. Any PU caught on board chains normally.
     const all=[];
     for(let rr=0;rr<R;rr++)for(let cc=0;cc<C;cc++)if(board[rr][cc].active)all.push([rr,cc]);
-    applyEffects(all,dr,dc,[],chain);
+    applyEffects(all,dr,dc,[],chain,{zeerOnce:true});
   }else{                          // #3/#5/#6 — Ball family: vibe → chosen color BECOMES the partner
     const ball=pick('ball'),partner=ball===a?b:a;
     consume(a);consume(b);
@@ -8351,7 +8367,7 @@ function detHopperCombo(r,c,phase,queue,next,charged){
 // ── Apply a combined set of cleared cells: pop, run detonation queue, settle ──
 // initialQueue lets callers enqueue already-consumed PUs (e.g. a swap-fired
 // Dragonfly) so their cinematics play through the same engine.
-function applyEffects(cellsToClear,pivotR,pivotC,initialQueue,chain){
+function applyEffects(cellsToClear,pivotR,pivotC,initialQueue,chain,opts){
   chain=chain||Motion.newChain('effects');   // a caller with no chain gets its own
   // A DETONATION is genuinely a board-scale event (beams, jumps, and swarms go
   // where they like), so it claims the board. A plain clear claims its own cells,
@@ -8361,7 +8377,9 @@ function applyEffects(cellsToClear,pivotR,pivotC,initialQueue,chain){
   const queue=initialQueue||[];
   if(cellsToClear.length)plantClover(cellsToClear); // direct clears = one event (e.g. Ball×Ball board wipe)
   if(cellsToClear.length)breakBarriers(cellsToClear); // a combo's blast breaks the yellow barriers it crosses
+  if(opts&&opts.zeerOnce)phase.zeerOnce=new Set();      // Ball×Ball: one point per Zeer (see clearCell)
   cellsToClear.forEach(([r,c])=>clearCellD(r,c,phase,queue));
+  delete phase.zeerOnce;                                 // only this clear — caught PUs score normally
   if(playerMode) updatePlayerHUD();
   render(null);
   phase.forEach(k=>{const[r,c]=k.split(',').map(Number);const el=document.querySelector(`[data-r="${r}"][data-c="${c}"]`);if(el)el.classList.add('popping');});
