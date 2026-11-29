@@ -431,12 +431,25 @@ window.runInvariants = async function(){
       await fireDet('rocket_v',0,3);
       const side=[]; for(let r=0;r<R;r++)for(const c of [2,4]) side.push(board[r][c].obs==='leaf1'&&board[r][c].item==='egg');
       ok('splash · a beam through gems does NOT clip the leaves beside its path', side.every(Boolean), side.filter(x=>!x).length+' clipped');
-      // ...and crates follow the same rule: a beam BESIDE a crate leaves it; a beam THROUGH it cracks it
+      // CRATES ARE DIFFERENT since 2026-11-29 (gem splash): a gem the beam clears BESIDE a crate
+      // cracks it, like a match would; a beam THROUGH a crate cracks it ONCE — not again for the
+      // gems above/below it in the same beam (one hit per phase, direct or splash).
       await startPlayerLevel(1,false); await wait(45); playing=false; reset();
-      board[2][2].obs='crate2'; board[2][2].gem=null; board[4][3].obs='crate2'; board[4][3].gem=null;
+      board[2][2].obs='crate2'; board[2][2].gem=null; board[4][3].obs='crate3'; board[4][3].gem=null;
       await fireDet('rocket_v',0,3);
-      ok('splash · a beam BESIDE a crate does not crack it', board[2][2].obs==='crate2', board[2][2].obs);
-      ok('splash · a beam THROUGH a crate still cracks it', board[4][3].obs==='crate1', board[4][3].obs);
+      ok('splash · a beam clearing the gem BESIDE a crate cracks it (one hit)', board[2][2].obs==='crate1', board[2][2].obs);
+      ok('splash · a beam THROUGH a crate cracks it exactly once', board[4][3].obs==='crate2', board[4][3].obs);
+      // ...fog and tires too
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset();
+      board[2][2].obs='fog'; board[2][2].gem=null; board[5][2].item='tire3'; board[5][2].gem=null;
+      await fireDet('rocket_v',0,3);
+      ok('splash · a beam clearing the gem beside Desert Fog lifts it', board[2][2].obs===null, board[2][2].obs);
+      ok('splash · a beam clearing the gem beside a tire knocks one HP off', board[5][2].item==='tire2', board[5][2].item);
+      // ...never across a barrier
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset();
+      board[2][2].obs='crate2'; board[2][2].gem=null; board[2][2].wallE='unbreakable';
+      await fireDet('rocket_v',0,3);
+      ok('splash · a blast-cleared gem does not splash a crate across a barrier', board[2][2].obs==='crate2', board[2][2].obs);
       // 2. a plain match takes exactly ONE hit off an adjacent leaf, and ONE off an adjacent crate
       // (play stays OFF: with it on, the game's own sweep would ALSO resolve this match — two events)
       reset(); playing=false;
@@ -477,7 +490,10 @@ window.runInvariants = async function(){
       const reset=()=>{ for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; delete cd.zeer; delete cd.zeerOf; cd.item=null; cd.pu=null; cd.wallE=null; cd.wallS=null; cd.source=null; cd.win=null; cd.gen=null; cd.startEmpty=false; cd.sub=null; cd.gem=(r+2*c)%4; } flow.forEach(row=>row.fill('down')); };
       const z=()=>board[2][2].zeer;
       const pm=playerMode, pg=playerGoals; playerMode=true;
-      reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+      // The ring of cells touching the Zeer is emptied for the COVERAGE tests, so only cells a
+      // blast covers count (a gem cleared on the ring would splash it too — 2026-11-29, below).
+      const ring=()=>[[1,2],[1,3],[4,2],[4,3],[2,1],[3,1],[2,4],[3,4]].forEach(([r,c])=>board[r][c].gem=null);
+      reset(); placeZeer(2,2); ring(); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       await fireDet('bomb',2,1);                                   // 3×3 beside it covers 2 of its cells
       ok('zeer · Scarab beside a shut Zeer: doors open + 1 jar (2 cells covered)', z()&&z().open&&z().jars===7, z());
       ok('zeer · each jar out ticks the Shedeh goal', playerGoals[0].have===1, playerGoals[0].have);
@@ -488,14 +504,38 @@ window.runInvariants = async function(){
       await fireDet('bomb',2,1);
       ok('zeer · the last jar out opens the 2×2 — no Zeer left on any of its cells', ![[2,2],[2,3],[3,2],[3,3]].some(([r,c])=>isZeer(r,c)), z());
       ok('zeer · ...and the goal is met', playerGoals[0].have===8&&goalDone(playerGoals[0]), playerGoals[0].have);
-      reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+      reset(); placeZeer(2,2); ring(); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       await fireDet('bomb',4,4);                                   // 3×3 touches it only at its corner cell
-      ok('zeer · a Scarab touching only its corner (1 cell) just opens the doors', z()&&z().open&&z().jars===8, z());
+      ok('zeer · a Scarab touching only its corner (1 cell) just opens the doors', z()&&z().open&&z().jars===8, z()&&{...z()});
+      // With gems on the ring, the same Scarab beside it ALSO scores each gem it clears that
+      // touches the Zeer: 2 cells covered + (1,2), (2,1), (3,1) = 5 → open + 4 jars.
+      reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+      await fireDet('bomb',2,1);
+      ok('zeer · Scarab beside it with gems around: 2 cells + 3 touching gems = open + 4 jars', z()&&z().open&&z().jars===4, z()&&{...z()});
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       board[1][2].gem=board[1][3].gem=board[1][4].gem=4;          // a row-1 match: 2 of its gems sit on the Zeer's top edge
       resolve(findPatterns(1,3,1,3),1,3,JSON.parse(JSON.stringify(board)),1,3,Motion.newChain('test'));
       ok('zeer · a match with 2 gems touching a shut Zeer: open + 1 jar', z()&&z().open&&z().jars===7, z());
       await wait(1500);
+      // GEM SPLASH (Jed 2026-11-29, Township L51 milk fridge): gems an Akasha Ball sweeps away
+      // beside the Zeer score exactly like matched gems would — one point per gem touching it.
+      await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
+      reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+      board[1][2].gem=board[1][3].gem=board[4][2].gem=4;          // three colour-4 gems on the Zeer's edges, none elsewhere
+      await fireDet('rainbow',6,6,{color:4});
+      ok('zeer · a Ball clearing 3 gems touching a shut Zeer: open + 2 jars', z()&&z().open&&z().jars===6, z());
+      // NO CLOVER UNDER A COVER (Jed 2026-11-29): a clear touching clover plants its set, but
+      // skips cells under a Crate, Fog, Tire or Zeer; once the cover is gone and a gem fills
+      // the cell, a later clear plants it.
+      reset(); placeZeer(2,2);
+      board[0][0].sub='clover'; board[0][1].obs='crate1'; board[0][1].gem=null; board[1][0].obs='fog'; board[1][0].gem=null; board[1][1].item='tire2'; board[1][1].gem=null;
+      plantClover([[0,0],[0,1],[1,0],[1,1],[2,2],[3,3],[0,2]]);
+      ok('clover · never plants under a crate, fog, tire or Zeer', [[0,1],[1,0],[1,1],[2,2],[3,3]].every(([r,c])=>board[r][c].sub!=='clover'), [[0,1],[1,0],[1,1],[2,2],[3,3]].map(([r,c])=>board[r][c].sub));
+      ok('clover · ...while the plain gem cell in the same clear is planted', board[0][2].sub==='clover', board[0][2].sub);
+      board[0][1].obs=null; board[0][1].gem=1;                    // crate gone, a gem has fallen in
+      plantClover([[0,0],[0,1]]);
+      ok('clover · once the cover is gone and a gem fills the cell, clover reaches it', board[0][1].sub==='clover', board[0][1].sub);
+      await wait(600);
       await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
       const _t=autoGrasshopperTarget(5,6,new Set());
@@ -809,16 +849,15 @@ window.runInvariants = async function(){
     wipe(); board[R-1][col].sub='clover'; board[3][col].gem=null; board[3][col].pu='rocket_v'; board[3][col].puClover=false;
     await fireDet('rocket_v',3,col); ok('clover · uncharged beam ending ON a seed (terminus) plants nothing new', colClover()===1, colClover());
 
-    // ═══ 4. NO CRATE SPLASH FROM DETONATIONS (Jed 2026-10-10) ═══════════════════
-    // Rule changed: only a MATCH cracks the crates beside it; a blast damages only what it
-    // hits. (Was: "adjacent Ball detonation breaks a bordering crate".) Match splash = one
-    // hit per obstacle per event is pinned in the SPLASH + ENCLOSURES block.
+    // ═══ 4. GEM SPLASH FROM AN AKASHA BALL (Jed 2026-11-29, reversing 2026-10-10) ════
+    // A gem the Ball sweeps away beside a crate cracks it exactly as a match would — ONE hit
+    // per crate per event, however many of its neighbours the Ball took.
     await startPlayerLevel(14,false); await wait(60); wipe(GEM_POOL[1]);
     // crate at (4,4); only its 4 neighbors are the Ball's target color — the Ball clears all 4
-    board[4][4].obs='crate1'; board[4][4].gem=null;
+    board[4][4].obs='crate2'; board[4][4].gem=null;
     for(const [r,c] of [[3,4],[5,4],[4,3],[4,5]]) board[r][c].gem=GEM_POOL[0];
     await fireDet('rainbow',0,0,{color:GEM_POOL[0]});
-    ok('crate · a Ball clearing every neighbour does NOT crack the crate (blasts never splash)', board[4][4].obs==='crate1', board[4][4].obs);
+    ok('crate · a Ball clearing every neighbour cracks the crate exactly once', board[4][4].obs==='crate1', board[4][4].obs);
 
     // ═══ 5. SWAP RULES ════════════════════════════════════════════════════════
     // key is swappable (guard admits item==='key')

@@ -6421,6 +6421,9 @@ function clearCell(r,c,phaseSet){
   if(isChained(r,c)){
     phaseSet.chainHits=phaseSet.chainHits||new Set();
     if(phaseSet.chainHits.has(k))return;
+    // ONE HIT PER PHASE, direct OR splash (2026-11-29): a crate/fog a cleared gem already
+    // splashed this phase isn't hit again by the beam that reaches it (and vice versa — gemSplash).
+    if((isCrate(r,c)||isFog(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
     phaseSet.chainHits.add(k);
     damageChain(r,c);
     return;
@@ -6431,15 +6434,51 @@ function clearCell(r,c,phaseSet){
   if(isTire(r,c)){
     phaseSet.tireHits=phaseSet.tireHits||new Set();
     if(phaseSet.tireHits.has(k))return;
+    if(phaseSet.splashed&&phaseSet.splashed.has(k))return;   // already splashed this phase (one hit per phase)
     phaseSet.tireHits.add(k);
     damageTire(r,c);
     return;
   }
   phaseSet.add(k);
-  if(playerMode&&board[r][c].gem!==null) playerTally(board[r][c].gem);
-  if(board[r][c].gem!==null) spawnFragments(r,c,board[r][c].gem);
+  const hadGem=board[r][c].gem!==null;
+  if(playerMode&&hadGem) playerTally(board[r][c].gem);
+  if(hadGem) spawnFragments(r,c,board[r][c].gem);
   board[r][c].gem=null;
   board[r][c].pu=null;
+  if(hadGem) gemSplash(r,c,phaseSet);   // ANY cleared gem splashes its neighbours (Jed 2026-11-29)
+}
+
+// ── GEM SPLASH (Jed 2026-11-29, Township L51 milk-fridge check) ──────────────
+// A GEM CLEARED FOR ANY REASON — a match, a blast, an Akasha Ball sweeping its colour —
+// hits the Crates, Desert Fog, Tires and Zeers orthogonally beside it exactly as a match
+// beside them would. (Replaces 2026-10-09/10 "blasts don't splash" for these four.)
+//   · Crate / Fog / Tire: ONE hit per obstacle per phase, splash OR direct (phase.splashed
+//     is shared with the resolver; clearCell's chainHits/tireHits are checked both ways), so
+//     a beam THROUGH a crate cracks it once, not again for the gems beside it.
+//   · Zeer: ONE point per cleared gem touching it (phase.zeerSplash holds gem>anchor
+//     pairs, shared with the resolver's Zeer pass, so no gem ever counts twice).
+//   · LEAVES are NOT on Jed's list — they still splash from matches only.
+//   · Never across a barrier; never onto a cell outside the camera window.
+function gemSplash(r,c,phaseSet){
+  const splashed=phaseSet.splashed||(phaseSet.splashed=new Set());
+  const zs=phaseSet.zeerSplash||(phaseSet.zeerSplash=new Set());
+  for(const [nr,nc] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]){
+    if(nr<0||nr>=R||nc<0||nc>=C||!board[nr][nc].active)continue;
+    if(!inPlayWindow(nr,nc)||wallBetween(r,c,nr,nc))continue;
+    const nk=nr+','+nc;
+    if(isZeer(nr,nc)){
+      const a=zeerAnchor(nr,nc); if(!a)continue;
+      const pair=r+','+c+'>'+a[0]+','+a[1];
+      if(zs.has(pair))continue;                       // this gem already scored on this Zeer
+      zs.add(pair); zeerHit(a[0],a[1],1);
+    } else if(splashed.has(nk)||(phaseSet.chainHits&&phaseSet.chainHits.has(nk))||(phaseSet.tireHits&&phaseSet.tireHits.has(nk))){
+      continue;                                       // already hit this phase — splash or direct, one hit per phase
+    } else if(isCrate(nr,nc)||isFog(nr,nc)){
+      splashed.add(nk); damageChain(nr,nc);
+    } else if(isTire(nr,nc)){
+      splashed.add(nk); damageTire(nr,nc);
+    }
+  }
 }
 
 // ── Effect collectors: return cells to clear, don't clear or cascade themselves ──
@@ -6607,7 +6646,7 @@ function autoGrasshopperTarget(r,c,excludeSet,mode){
     const cd=board[nr][nc];
     if(!goal)return cd.gem!==null;                                    // no goals → any gem
     if(goal.kind==='collect')return cd.gem===goal.gemIdx;             // gem color
-    if(goal.kind==='plant')  return cd.sub!=='clover'&&!shielded(nr,nc); // unclovered plantable ground
+    if(goal.kind==='plant')  return cd.sub!=='clover'&&!shielded(nr,nc)&&!isTire(nr,nc); // unclovered plantable ground (a tire is a cover — no clover under it)
     if(goal.kind==='egg')  return cd.item==='egg'||isLeafy(nr,nc);
     if(goal.kind==='key')    return cd.item==='key';
     if(goal.kind==='shedeh') return cd.obs==='zeer';                   // any Zeer cell (a Zeer exists only while it holds jars); claims spread a swarm over its cells
@@ -6763,6 +6802,11 @@ function plantClover(cells,force){
     // egg collected by this very blast still counts as "here". Once the egg is gone,
     // the cell is ordinary ground and a later clear plants it.
     if(cd.item==='egg')return;
+    // NO CLOVER UNDER A COVER (Jed 2026-11-29): a cell under a Crate, Desert Fog, Tire or
+    // Zeer is not ground clover can reach. It waits until the obstacle is gone AND a gem has
+    // filled the cell; then a later clear plants it by the normal rules. (Callers plant
+    // before they clear, so the blast that breaks the cover doesn't plant it either.)
+    if(isCrate(r,c)||isFog(r,c)||isTire(r,c)||isZeer(r,c))return;
     cd.sub='clover';planted++;
   });
   if(planted&&playerMode){
@@ -7528,10 +7572,9 @@ function clearCellD(r,c,phase,queue){
     queue.push({pu,r,c});     // its cinematic plays at ITS position, in turn
   }
   clearCell(r,c,phase);
-  // NO SPLASH HERE (Jed 2026-10-09/10): a cell cleared by a BLAST cracks nothing beside it —
-  // neither leaves nor crates; a blast damages only the cells it actually hits. Splash belongs
-  // to MATCHES alone (the match resolver's own pass). Matched cells clear through this same
-  // function, which is why the splash can't live here.
+  // SPLASH lives in clearCell now (gemSplash, Jed 2026-11-29): any cleared gem hits the
+  // crates/fog/tires/Zeers beside it. LEAVES still splash only from MATCHES (the
+  // resolver's own pass) — a blast-cleared gem leaves a neighbouring leaf alone.
 }
 
 // ── OVERLAP SOURCING (Township parity) ───────────────────────────────────────
@@ -8633,9 +8676,11 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   // gem to match, so adjacency is the ONLY way to break it. Once per obstacle
   // per match event — and a pass that resolves several matches is ONE event, so
   // a crate touched by two of them still takes exactly one hit.
-  // THE ONLY SPLASH IN THE GAME (Jed 2026-10-09/10): a MATCH knocks one hit off each leaf,
-  // crate and tire orthogonally beside it — once per event, never across a barrier. Blasts don't
-  // splash at all; they damage only what they hit.
+  // MATCH SPLASH: a MATCH knocks one hit off each leaf, crate, fog and tire orthogonally beside
+  // it — once per event, never across a barrier. Since 2026-11-29 the matched gems that clear
+  // have ALREADY splashed crates/fog/tires/Zeers inside clearCell (gemSplash) and marked them
+  // in phase.splashed / phase.zeerSplash; this pass adds the rest — leaves (match-only), and
+  // cells that didn't clear (the new power-up's anchor gem, a chained gem).
   const splashed=phase.splashed||(phase.splashed=new Set());
   chosen.forEach(p=>p.cells.forEach(([r,c])=>{
     for(const [nr,nc] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]){
@@ -8650,11 +8695,15 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   // event like a crate. A gem counted once even if two of the chosen patterns share it; never
   // across a barrier. Applied after the scan so the doors open before jars are taken.
   const zeerTouch=new Map();                         // anchor 'r,c' → Set of matched-gem keys touching it
+  const zs=phase.zeerSplash||(phase.zeerSplash=new Set()); // gem>anchor pairs gemSplash already scored
   chosen.forEach(p=>p.cells.forEach(([r,c])=>{
     for(const [nr,nc] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]){
       if(nr<0||nr>=R||nc<0||nc>=C||!isZeer(nr,nc)||wallBetween(r,c,nr,nc))continue;
       const a=zeerAnchor(nr,nc); if(!a)continue;
       const ak=a[0]+','+a[1];
+      const pair=r+','+c+'>'+ak;
+      if(zs.has(pair))continue;                      // this gem already scored here as it cleared
+      zs.add(pair);
       if(!zeerTouch.has(ak))zeerTouch.set(ak,new Set());
       zeerTouch.get(ak).add(r+','+c);
     }
