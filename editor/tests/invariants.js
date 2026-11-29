@@ -573,6 +573,22 @@ window.runInvariants = async function(){
       board[1][2].gem=board[1][3].gem=board[4][2].gem=4;          // same again on the now-OPEN Zeer
       await fireDet('rainbow',6,6,{color:4});
       ok('zeer · ...the same Ball on the OPEN Zeer: 3 touching gems = 3 jars', z()&&z().jars===5, z()&&{...z()});
+      // ONE HIT PER DETONATION (Jed 2026-11-29): in a chain, the FIRST detonation opens a shut
+      // Zeer and every later one takes jars; two Dragonflies in one line BOTH damage a crate.
+      { const fireQ=async q=>{ const ph=new Set(); await new Promise(res=>processDetonations(q,ph,()=>res())); await wait(80); return ph; };
+        reset(); placeZeer(2,2); ring(); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+        await fireQ([{pu:'bomb',r:2,c:1},{pu:'bomb',r:2,c:1}]);     // two Scarabs, one move, 2 cells each
+        ok('zeer · chain of two blasts on a shut Zeer: the first opens, the second takes 2 jars', z()&&z().open&&z().jars===6, z()&&{...z()});
+        reset(); placeZeer(2,2); ring(); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
+        const ph=new Set(); for(let i=0;i<3;i++) clearCellD(3,3,hitScope(ph),[]);   // a swarm: three landings, one move
+        ok('zeer · a swarm landing 3 times on a shut Zeer: open, then 1 jar each', z()&&z().open&&z().jars===6, z()&&{...z()});
+        reset(); board[3][3].obs='crate3'; board[3][3].gem=null; board[3][1].gem=null; board[3][1].pu='rocket_h';
+        await fireDet('rocket_h',3,0);                            // its beam catches the 2nd Dragonfly at (3,1)
+        await wait(400);
+        ok('dragonfly · two Dragonflies lined up in one row BOTH crack the crate in their path', board[3][3].obs==='crate1', board[3][3].obs);
+        reset(); board[3][3].obs='crate3'; board[3][3].gem=null;
+        await fireDet('rocket_h',3,0);
+        ok('dragonfly · ...a lone Dragonfly cracks it once', board[3][3].obs==='crate2', board[3][3].obs); }
       // BALL×BALL (Jed 2026-11-29): every cell takes one direct hit — 1-HP objects gone, the rest
       // −1 HP — and a Zeer loses ONE point (shut → open; open → 1 jar), not one per cell.
       { reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];

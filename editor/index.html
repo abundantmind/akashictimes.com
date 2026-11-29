@@ -6262,8 +6262,8 @@ function zeerHit(ar,ac,pts,phaseSet){
   const z=board[ar]&&board[ar][ac]&&board[ar][ac].zeer; if(!z||pts<=0)return 0;
   // A SHUT ZEER ONLY OPENS (Jed 2026-11-29): whatever hits a shut Zeer — any blast, a match,
   // a Ball sweep, however many of its cells or touching gems — just opens the doors; no
-  // Shedeh comes out in that same event (phaseSet.zeerOpened). Jars come out only from a
-  // Zeer that was ALREADY open when the event began.
+  // Shedeh comes out in that same hit (phaseSet.zeerOpened — per DETONATION via hitScope, so
+  // in a chain the first detonation opens it and every later one takes jars).
   const ak=ar+','+ac;
   if(!z.open){
     z.open=true;
@@ -6415,6 +6415,33 @@ function damageChain(r,c){
       updatePlayerHUD();
     }
   }
+}
+
+// ── ONE HIT PER DETONATION, not per move (Jed 2026-11-29) ───────────────────────
+// "Each object takes one hit" used to be tracked on the PHASE — everything one move sets
+// off — so the 2nd Dragonfly lined up in the 1st one's path, or the 3rd Grasshopper of a
+// swarm landing on the same crate/Zeer, found it "already hit" and did nothing ("they
+// behave as one"). Now every DETONATION gets its own hit scope: a view of the phase that
+// shares the cleared-cell set (a gem is still cleared only once) and everything else, but
+// keeps its OWN hit bookkeeping (HIT_KEYS). Every Dragonfly beam, blast and Grasshopper
+// landing is a hit of its own; a shut Zeer opens on the first and gives Shedeh on the rest.
+// The MATCH event keeps using the phase itself (one match = one hit).
+const HIT_KEYS=new Set(['chainHits','tireHits','splashed','zeerSplash','zeerOpened','zeerOnce']);
+const PHASE_REAL=Symbol('phaseReal');
+function hitScope(phase){
+  const real=(phase&&phase[PHASE_REAL])||phase;      // never nest: always wrap the real Set
+  const own={};                                       // this detonation's hit sets
+  return new Proxy(real,{
+    get(t,p){
+      if(p===PHASE_REAL)return t;
+      if(HIT_KEYS.has(p))return own[p];
+      const v=Reflect.get(t,p);
+      return typeof v==='function'?v.bind(t):v;       // Set methods run on the real Set
+    },
+    set(t,p,v){ if(HIT_KEYS.has(p))own[p]=v; else t[p]=v; return true; },
+    deleteProperty(t,p){ if(HIT_KEYS.has(p))delete own[p]; else delete t[p]; return true; },
+    has(t,p){ return HIT_KEYS.has(p)?(p in own):(p in t); }
+  });
 }
 
 // Clear one cell: absorb (chain/leaf/crate/fog/tire/Zeer take the hit) or clear its gem.
@@ -7659,7 +7686,7 @@ function afterFallsLand(cb){
 }
 
 // Play queued detonations one at a time; each may enqueue more (chains).
-function processDetonations(queue,phase,onDone,chain){
+function processDetonations(queue,phase0,onDone,chain){
   Motion.touch(chain);
   // ── PU DETONATIONS FIRE ONE AT A TIME, A BEAT APART (Jed 2026-09-13) ─────────
   // "All matches occur together" (Rule A) is about MATCHES. It was mis-extrapolated
@@ -7683,6 +7710,7 @@ function processDetonations(queue,phase,onDone,chain){
   const fire=(det)=>{
     if(showIsOver(myShow)){ finish(); return; }     // won mid-blast: no more cinematics
     running++;
+    const phase=hitScope(phase0);                    // THIS detonation's own hits (see hitScope)
     const next=()=>{ Motion.touch(chain); running--; drain(); if(idle())finish(); };
     // CLOVER-CHARGE (project_clover_model, unified): a PU is charged if it was
     // DRAGGED off a clover cell (puClover) OR is firing IN PLACE from a clover cell
@@ -7976,7 +8004,7 @@ function detHopper(r,c,phase,queue,next,charged){
       if(boardGen!==bornGen||showIsOver(bornShow))return;   // wrong board, or the level is already won
       if(charged)plantClover([[t[0],t[1]]],true); // landing seeds ONLY if the hopper took off charged (project_clover_model — kills L7's "clover before any hopper fires" leak)
       const late=[];                              // a PU under him fires as its own event
-      clearCellD(t[0],t[1],phase,late);
+      clearCellD(t[0],t[1],hitScope(phase),late);   // each landing is a hit of its own
       if(playerMode)updatePlayerHUD();
       render(null);
       if(late.length)applyEffects([],t[0],t[1],late);   // its own chain, its own settle
@@ -7994,7 +8022,7 @@ function detHopperJump(r,c,phase,queue,next,charged){
   if(!t){setTimeout(next,120);return;}
   hopperJumpTo(r,c,t[0],t[1],()=>{ // jumpers, not lasers
     if(charged)plantClover([[t[0],t[1]]],true); // landing seeds ONLY if the hopper took off charged (project_clover_model)
-    clearCellD(t[0],t[1],phase,queue);
+    clearCellD(t[0],t[1],hitScope(phase),queue);   // each landing is a hit of its own
     if(playerMode)updatePlayerHUD();
     render(null);
     next();
@@ -8271,7 +8299,7 @@ function hopperSequence(cells,src,chain){
           // been drained by the time he lands, so anything he catches has to fire
           // as its own chain or it would never fire at all.
           const late=[];
-          clearCellD(t[0],t[1],phase,late);
+          clearCellD(t[0],t[1],hitScope(phase),late);   // each landing is a hit of its own
           if(playerMode)updatePlayerHUD();
           render(null);
           const el=document.querySelector(`[data-r="${t[0]}"][data-c="${t[1]}"]`);
@@ -8356,7 +8384,7 @@ function detHopperCombo(r,c,phase,queue,next,charged){
     if(!t){actor.remove();render(null);setTimeout(next,120);return;}
     hopperFlight(actor,r,c,t[0],t[1],()=>{ // the fed actor flies — no laser
       if(charged)plantClover([[t[0],t[1]]],true); // landing seeds ONLY if the hopper took off charged (project_clover_model)
-      clearCellD(t[0],t[1],phase,queue);
+      clearCellD(t[0],t[1],hitScope(phase),queue);   // each landing is a hit of its own
       if(playerMode)updatePlayerHUD();
       render(null);
       next();
