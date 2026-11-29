@@ -2539,6 +2539,9 @@ const SFX = {
   // shaving-cream spray (Pixabay "cream spray" 67023, Pixabay Content License: free for
   // commercial use, no attribution needed). sfx/fog-creep.mp3 is ONE burst cut from that
   // clip (its short final spray, 18.58s +0.92s), mono, faded and loudness-normalised.
+  // GLIDE CUT (Jed 2026-11-29, picked "C" of three): shortened to HALF (0.46s) and pitched
+  // UP as a rising glide, cut into four quarters, each played faster than the last
+  // (×1.7 → ×1.9 → ×2.1 → ×2.3, 12ms crossfades, ffmpeg asetrate), so the foam swells upward.
   // The file's bytes are fetched once up front; they're decoded on the first creep
   // (decoding needs the AudioContext, which only exists after a tap).
   _fogBytes: fetch('./sfx/fog-creep.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
