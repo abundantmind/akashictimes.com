@@ -491,6 +491,18 @@ window.runInvariants = async function(){
         for(let st=0;st<flyover.stops.length;st++){ flyGo(st,0);
           document.querySelectorAll('#board .cell').forEach(e=>{ const q=e.getBoundingClientRect(); if(q.right>wb.left+1&&q.left<wb.right-1&&(q.left<wb.left-0.5||q.right>wb.right+0.5))clipped++; }); }
         ok('flyover · camera window has no padding and clips no column at any stop', getComputedStyle(wr).paddingLeft==='0px'&&clipped===0, {pad:getComputedStyle(wr).paddingLeft,clipped});
+        // GRASSHOPPERS NEVER AIM OFF CAMERA (Jed 2026-11-29, L105: a middle-stage blast sent one
+        // to a crate on the hidden final stage). Camera on the middle stop, crate goal open:
+        // every pick — goal, combo swarm, random fallback, Ball colour — stays in the window.
+        { flyGo(1,0); flyLock=false; const lo=flyover.stops[1], hi=lo+flyover.viewCols-1, mid=lo+5;
+          const inW=t=>!t||(t[1]>=lo&&t[1]<=hi);
+          const pg=playerGoals; playerGoals=[{kind:'crate',need:99,have:0,name:'crate'}];
+          const ph=new Set(), picks=[];
+          for(let i=0;i<40;i++) picks.push(autoGrasshopperTarget(4,mid,ph));
+          for(let i=0;i<40;i++) picks.push(autoGrasshopperTarget(4,mid,ph,'combo'));
+          for(let i=0;i<40;i++) picks.push(randomHopperTarget(4,mid,new Set()));
+          ok('flyover · no Grasshopper target lands outside the camera window (goal, combo, random)', picks.every(inW), picks.filter(t=>!inW(t)));
+          playerGoals=pg; }
         curBundle=cb; } }
     await wait(300); flyover=null; flyLock=false;
     await startPlayerLevel(1,false); await wait(45);

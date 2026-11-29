@@ -6614,6 +6614,9 @@ function grasshopperOrthCells(r,c){
 // but pick among them at RANDOM rather than nearest, so the swarm still scatters. With no
 // goal to aim at (no goals, or only "make N power-ups") they keep the old random pick.
 function autoGrasshopperTarget(r,c,excludeSet,mode){
+  // FLYOVER HARD RULE (Jed 2026-11-29, Houses of the Hollow L105: a middle-stage detonation
+  // sent a Grasshopper to a crate on the not-yet-visible final stage): every picker below —
+  // nearest, combo random, randomHopperTarget, keyPathTarget — considers ON-CAMERA cells only.
   // Goals drive targeting in BOTH game mode (playerGoals, with live progress) and
   // EDITOR test-play (editorObjectives — the live-edited Goals panel; progress
   // isn't tracked there, so remaining = full count). The old playerMode-only guard
@@ -6676,7 +6679,7 @@ function autoGrasshopperTarget(r,c,excludeSet,mode){
       if(nr===r&&nc===c)continue;
       if(excludeSet&&excludeSet.has(nr+','+nc))continue;
       if(honorClaims&&claims&&claims.has(nr+','+nc))continue; // another hopper is already headed there
-      if(!board[nr][nc].active||!pred(nr,nc))continue;
+      if(!board[nr][nc].active||!inPlayWindow(nr,nc)||!pred(nr,nc))continue; // flyover HARD RULE: never aim off camera
       const d=Math.abs(nr-r)+Math.abs(nc-c);
       if(d<bestDist){bestDist=d;best=[nr,nc];}
     }
@@ -6693,7 +6696,7 @@ function autoGrasshopperTarget(r,c,excludeSet,mode){
         if(nr===r&&nc===c)continue;
         if(excludeSet&&excludeSet.has(nr+','+nc))continue;
         if(honorClaims&&claims&&claims.has(nr+','+nc))continue;
-        if(board[nr][nc].active&&pred(nr,nc))opts.push([nr,nc]);
+        if(board[nr][nc].active&&inPlayWindow(nr,nc)&&pred(nr,nc))opts.push([nr,nc]); // on camera only
       }
       return opts.length?opts[Math.floor(Math.random()*opts.length)]:null;
     };
@@ -6723,7 +6726,7 @@ function keyPathTarget(hr,hc,excludeSet){
   const pairs=windowPairs();
   const hit=excludeSet&&excludeSet.tireHits;               // tires this event already dented — a 2nd landing would be absorbed
   const claimed=excludeSet&&excludeSet.hopperClaims;        // cells another hopper in this event is already headed for
-  const ok=(r,c)=>!(r===hr&&c===hc)&&!(excludeSet&&excludeSet.has(r+','+c))&&!(hit&&hit.has(r+','+c))&&!(claimed&&claimed.has(r+','+c))&&board[r][c].active;
+  const ok=(r,c)=>!(r===hr&&c===hc)&&!(excludeSet&&excludeSet.has(r+','+c))&&!(hit&&hit.has(r+','+c))&&!(claimed&&claimed.has(r+','+c))&&board[r][c].active&&inPlayWindow(r,c); // a key's path can run off camera — never aim there
   const paths=[];
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){
     if(!board[r][c].active||board[r][c].item!=='key'||!inPlayWindow(r,c))continue;
@@ -6759,7 +6762,7 @@ function keyPathTarget(hr,hc,excludeSet){
 function mostPrevalentGem(){
   const counts=new Array(GDEFS.length).fill(0);
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){
-    if(board[r][c].gem!==null)counts[board[r][c].gem]++;
+    if(board[r][c].gem!==null&&inPlayWindow(r,c))counts[board[r][c].gem]++; // on-camera gems only (flyover)
   }
   let best=0;
   for(let i=1;i<counts.length;i++)if(counts[i]>counts[best])best=i;
@@ -8093,7 +8096,7 @@ function randomHopperTarget(r,c,excludeSet){
   for(let nr=0;nr<R;nr++)for(let nc=0;nc<C;nc++){
     if(nr===r&&nc===c)continue;
     if(excludeSet&&excludeSet.has(nr+','+nc))continue;
-    if(board[nr][nc].active&&(board[nr][nc].gem!==null||board[nr][nc].pu))opts.push([nr,nc]);
+    if(board[nr][nc].active&&inPlayWindow(nr,nc)&&(board[nr][nc].gem!==null||board[nr][nc].pu))opts.push([nr,nc]); // on camera only
   }
   return opts.length?opts[Math.floor(Math.random()*opts.length)]:null;
 }
