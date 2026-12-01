@@ -2612,6 +2612,36 @@ const SFX = {
     src.buffer = this._popBuf; src.playbackRate.value = rate; g.gain.value = this.POP_GAIN;
     src.connect(g).connect(ctx.destination); src.start();
   },
+  // ── DRAGONFLY + SCARAB BLASTS (Jed 2026-12-01) ───────────────────────────────
+  // Both used to share the generic 'detonate' thud. Now each has its own recording
+  // (Pixabay Content License: free for commercial use, no attribution needed):
+  //   sfx/dragonfly-whoosh.mp3 — "whoosh cinematic" #376889 (Dragon Studio), the whole
+  //     2.3s whoosh played 5x faster (pitch rises with it) → a 0.46s zip that fits the beam.
+  //   sfx/scarab-boom.mp3 — "quick explosion pop" #561895 (biww), the hit + a 0.6s tail
+  //     to sit on the ~0.4s smoke burst.
+  // A spread of PUs fires 100ms apart, so each gets its own sound; two of the SAME kind
+  // caught on the same frame (a chain) play once (50ms window), not as a doubled blast.
+  _clips: {},
+  _clipLast: {},
+  _clipBytes(url) {                                                // fetch once, at load
+    if (!this._clips[url]) this._clips[url] = { bytes: fetch(url).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), buf: null };
+    return this._clips[url];
+  },
+  async playClip(url, gain) {
+    const ctx = this._live(); if (!ctx) return;
+    if (ctx.currentTime - (this._clipLast[url] || -1) < 0.05) return; // same sound, same instant: once
+    this._clipLast[url] = ctx.currentTime;
+    const clip = this._clipBytes(url);
+    if (!clip.buf) {
+      const bytes = await clip.bytes; if (!bytes) return;            // offline / missing: silent
+      try { clip.buf = await ctx.decodeAudioData(bytes.slice(0)); } catch (e) { return; }
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = clip.buf; g.gain.value = gain;
+    src.connect(g).connect(ctx.destination); src.start();
+  },
+  dragonfly() { this.playClip('./sfx/dragonfly-whoosh.mp3', 0.8); },
+  scarab()    { this.playClip('./sfx/scarab-boom.mp3', 0.85); },
   // ── LEAF HIT (Jed 2026-11-30) ────────────────────────────────────────────────
   // Every hit point a leaf loses (match splash, blast, laser — the last hit too) plays
   // the cymbal crash that used to be the match sound. A blast that tears several leaves
@@ -2755,6 +2785,7 @@ const SFX = {
   },
 };
 window.SFX = SFX; // reachable from console + future per-situation sound wiring
+SFX._clipBytes('./sfx/dragonfly-whoosh.mp3'); SFX._clipBytes('./sfx/scarab-boom.mp3'); // fetch the blast recordings at load, so the first blast isn't waiting on the network
 
 let C=0,R=0;
 const GDEFS=[
@@ -7951,7 +7982,11 @@ function processDetonations(queue,phase0,onDone,chain){
       const selfEl=document.querySelector(`[data-r="${det.r}"][data-c="${det.c}"]`);
       if(selfEl)selfEl.classList.add('popping');
     }
-    SFX.play('detonate'); // one sound per REAL detonation (past the consume-on-play no-op)
+    // one sound per REAL detonation (past the consume-on-play no-op): the Dragonfly and
+    // Scarab have their own recordings; the rest keep the thud (Grasshopper/Ball add their own on top)
+    if(det.pu==='rocket_h'||det.pu==='rocket_v') SFX.dragonfly();
+    else if(det.pu==='bomb')                     SFX.scarab();
+    else                                         SFX.play('detonate');
     if(det.pu==='helicopter'&&det.combo){detHopperCombo(det.r,det.c,phase,queue,next,charged);return;}
     if(det.pu==='bomb')            detScarab(det.r,det.c,phase,queue,next,det.rad,charged);
     else if(det.pu==='rocket_h')   detDragonfly(det.r,det.c,'h',phase,queue,next,det.wide,charged);

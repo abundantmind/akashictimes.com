@@ -2005,17 +2005,20 @@ window.runInvariants = async function(){
       // power-up taken OFF THE BOARD — these four arrive already consumed, so it
       // counted zero. Counting calls to the queue runner was no better: the group
       // fires them all inside a single call.)
+      // Since 2026-12-01 the Dragonfly and Scarab play their OWN blast sounds
+      // (SFX.dragonfly / SFX.scarab) instead of the shared 'detonate' thud, so all
+      // three are hooked — one of them plays per real detonation.
       let firedMidAir=0, firedTotal=0, fireTimes=[];
-      const _sfx=SFX.play.bind(SFX);
-      SFX.play=function(k){
-        if(k==='detonate'){ firedTotal++; fireTimes.push(performance.now());
-          if(_fallActive||_fallQueue.length)firedMidAir++; }
-        return _sfx(k);
-      };
+      const fired=()=>{ firedTotal++; fireTimes.push(performance.now());
+        if(_fallActive||_fallQueue.length)firedMidAir++; };
+      const _sfx=SFX.play.bind(SFX), _fly=SFX.dragonfly, _scar=SFX.scarab;
+      SFX.play=function(k){ if(k==='detonate')fired(); return _sfx(k); };
+      SFX.dragonfly=function(){ fired(); return _fly.call(SFX); };
+      SFX.scarab=function(){ fired(); return _scar.call(SFX); };
       try{
         applyEffects([],2,2,[{pu:'bomb',r:2,c:2},{pu:'rocket_h',r:4,c:4},{pu:'rocket_v',r:1,c:5},{pu:'bomb',r:3,c:1}]);
         for(let i=0;i<200&&Motion.busy();i++) await wait(50);
-      } finally { SFX.play=_sfx; }
+      } finally { SFX.play=_sfx; SFX.dragonfly=_fly; SFX.scarab=_scar; }
       ok('blast · a chain of power-ups really did play', firedTotal>=3, firedTotal);
       ok('blast · none of them fired while gems were still in the air', firedMidAir===0, firedMidAir+'/'+firedTotal+' fired mid-air');
       // ONE INPUT, ONE EXPLOSION: four power-ups from a single event go TOGETHER,
