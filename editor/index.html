@@ -1006,6 +1006,9 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
           <!-- What this Architect has earned / been paid, and the Stripe payouts setup (db/012). -->
           <button class="profile-item earn-entry" style="display:none" onclick="openEarnings()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Earnings</span></button>
           <button class="profile-item admin-entry" style="display:none" onclick="openAdmin()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg><span>Admin</span></button>
+          <!-- Admin: replay the Qualifying Level on demand (Jed 2026-12-01 — localhost and a qualified
+               browser never show it otherwise, which made recording the "how to qualify" video a fight). -->
+          <button class="profile-item admin-entry" style="display:none" onclick="adminPlayQualifying()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Qualifying Level</span></button>
           <button class="profile-item profile-auth" onclick="profileAuth()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="profile-auth-label"></span></button>
           <div class="profile-langlabel" data-i18n="language">Language</div>
           <div class="profile-langrow">
@@ -1405,6 +1408,9 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
           <!-- What this Architect has earned / been paid, and the Stripe payouts setup (db/012). -->
           <button class="profile-item earn-entry" style="display:none" onclick="openEarnings()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Earnings</span></button>
           <button class="profile-item admin-entry" style="display:none" onclick="openAdmin()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg><span>Admin</span></button>
+          <!-- Admin: replay the Qualifying Level on demand (Jed 2026-12-01 — localhost and a qualified
+               browser never show it otherwise, which made recording the "how to qualify" video a fight). -->
+          <button class="profile-item admin-entry" style="display:none" onclick="adminPlayQualifying()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Qualifying Level</span></button>
           <button class="profile-item profile-auth" onclick="profileAuth()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="profile-auth-label"></span></button>
           <div class="profile-langlabel" data-i18n="language">Language</div>
           <div class="profile-langrow">
@@ -3725,6 +3731,22 @@ function openAdmin(){
   document.querySelectorAll('.profile-btn[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'));
   document.getElementById('admin-wrap').classList.add('open');
   adminRefresh();
+}
+// ADMIN: PLAY THE QUALIFYING LEVEL (Jed 2026-12-01). The entrance only appears to an
+// unqualified browser, and localhost marks every visitor qualified (the dev bypass), so
+// there was no way to replay it for a recording. This drops whatever is on screen
+// (editor, bundles, a level in progress) and starts a fresh Qualifying Level — the same
+// startEntrance() a brand-new visitor gets. Finishing it shows the survey + path choice
+// as normal; the path you pick there becomes this browser's landing track.
+function adminPlayQualifying(){
+  document.querySelectorAll('.profilemenu .profile-drop.open,.profilemenu.open').forEach(m=>m.classList.remove('open'));
+  document.querySelectorAll('.profile-btn[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  ['admin-wrap','pwin','pchoice','qsurvey','products','settings','leaderboard'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('open');});
+  clearChoosing();                                         // no reticle left over from the old board
+  if(document.getElementById('editor').style.display!=='none'&&!playerMode) goHome(); // the editor's own teardown (ends a ▶ Play run)
+  if(typeof previewMode!=='undefined')previewMode=null;    // never a shopper's 10-move test (preview.js: null = off)
+  playing=false; Motion.releaseAll(); inFlight.clear(); hintDisarm();
+  startEntrance();
 }
 function closeAdmin(){ document.getElementById('admin-wrap').classList.remove('open'); }
 function adminTab(t){ adminState.tab=t; renderAdmin(); if(t==='p')adminPayoutsLoad(); if(t==='d')adminDraftsLoad(); if(t==='f')adminFixLoad(); }
