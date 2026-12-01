@@ -8151,8 +8151,9 @@ function detBall(sr,sc,color,phase,queue,next,charged){
   let i=0;
   const HIT_MS=110; // pace between laser hits
   if(cells.length)SFX.laserStart();   // the tesla-coil "zzz" for the whole sweep (shared with Ball+PU)
+  const ballGone=cells.length?makeBallActor(sr,sc):()=>{};   // the Ball stays in sight while it zaps
   const step=()=>{
-    if(i>=cells.length){if(cells.length)SFX.laserStop();next();return;}   // last laser landed: zzz ends
+    if(i>=cells.length){if(cells.length)SFX.laserStop();ballGone();next();return;}   // last laser landed: zzz ends, Ball fades
     const [r,c]=cells[i++];
     animateLaser(sr,sc,r,c,()=>{});
     setTimeout(()=>{
@@ -8325,8 +8326,9 @@ function comboConvertAndDetonate(src,gemIdx){
   const HIT_MS=110; // same pace as the solo Ball's laser sweep
   let i=0;
   if(convertOrder.length)SFX.laserStart();   // the tesla-coil "zzz" runs for the whole sweep
+  const ballGone=convertOrder.length?makeBallActor(src.r,src.c):()=>{};   // the Ball stays in sight while it converts
   const convertNext=()=>{
-    if(i>=convertOrder.length){SFX.laserStop();setTimeout(deploy,180/spd());return;}   // last laser landed: zzz ends
+    if(i>=convertOrder.length){SFX.laserStop();ballGone();setTimeout(deploy,180/spd());return;}   // last laser landed: zzz ends, Ball fades
     const [r,c]=convertOrder[i++];
     Motion.touch(chain);   // a long sweep is WORKING, not stalled — say so every step
     animateLaser(src.r,src.c,r,c,()=>{});
@@ -8523,6 +8525,28 @@ function makeHopperActor(r,c){
   wrap.appendChild(actor);
   return actor;
 }
+// THE BALL STAYS IN SIGHT WHILE IT ZAPS (Jed 2026-11-30). Its cell is consumed the
+// moment it fires, so without this the lasers (and the zzz) came out of empty sand.
+// A DOM actor holds the Ball's picture on its cell for the whole sweep — the model
+// cell stays empty, so nothing can catch or move it — and fades when the last laser
+// lands. Returns the remover. Used by the solo sweep (detBall) and Ball+PU conversions.
+function makeBallActor(r,c){
+  const wrap=document.getElementById('board-wrap');
+  if(!wrap)return()=>{};
+  const p=cellPos(r,c);
+  const actor=document.createElement('div');
+  actor.style.cssText=`position:absolute;width:${CELL_SIZE}px;height:${CELL_SIZE}px;`
+    +`pointer-events:none;z-index:22;display:flex;align-items:center;justify-content:center;`
+    +`left:${p.x-CELL_SIZE/2}px;top:${p.y-CELL_SIZE/2}px;transition:opacity 160ms ease-out,transform 160ms ease-out;`;
+  actor.innerHTML=puSVG('rainbow',gemSize());
+  wrap.appendChild(actor);
+  let gone=false;
+  return ()=>{                                     // fade + shrink away, then leave the DOM
+    if(gone)return; gone=true;
+    actor.style.opacity='0'; actor.style.transform='scale(0.4)';
+    setTimeout(()=>actor.remove(),180);
+  };
+}
 function hopperJumpTo(r,c,tr,tc,onLand){
   hopperFlight(makeHopperActor(r,c),r,c,tr,tc,onLand);
 }
@@ -8636,7 +8660,9 @@ function playTap(r,c){
     // Ball-family combo (#3/#5/#6): the pick converts instead of clearing
     if(src.convertTo){comboConvertAndDetonate(src,board[r][c].gem);return;}
     // player-picked color rides the queue entry; chains it causes play out after
-    applyEffects([],src.r,src.c,[{pu:'rainbow',r:src.r,c:src.c,color:board[r][c].gem}]);
+    const pickGem=board[r][c].gem;
+    if(board[src.r][src.c].pu==='rainbow')board[src.r][src.c].pu=null; // the Ball waited on its cell — consumed NOW (detBall shows it through the sweep)
+    applyEffects([],src.r,src.c,[{pu:'rainbow',r:src.r,c:src.c,color:pickGem}]);
     return;
   }
   // Grasshopper choosing state — player picks fly-to target
@@ -8712,8 +8738,10 @@ function playTap(r,c){
       if(isChained(r,c)){render();return;} // chained PU can't be activated until freed
       window._swapPU=0;window._comboSwap=false; // star sensor: double-tap = new move
       if(cd.pu==='rainbow'){
-        // Akasha Ball double-tap → enter choosing state
-        board[r][c].pu=null;
+        // Akasha Ball double-tap → enter choosing state. The Ball STAYS on its cell
+        // while the player picks a colour (Jed 2026-11-30: it used to vanish here, so
+        // the zap seemed to come out of empty sand) — consumed at the pick, below,
+        // the same way the Grasshopper waits on its cell for the fly-to pick.
         puFired('rainbow'); // goal event: detonated by player
         choosingRainbow={r,c};
         moves++;
