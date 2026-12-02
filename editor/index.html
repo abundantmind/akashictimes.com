@@ -970,6 +970,12 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 .choice-card:hover{border-color:#c792ea;transform:translateY(-3px);}
 .choice-card h3{font-size:var(--fz-xl);color:#c8a8ff;margin-bottom:8px;font-weight:500;}
 .choice-card p{font-size:var(--fz-md);color:#887a9a;line-height:1.4;}
+/* PICK, THEN ENTER (Jed 2026-12-02): a tap selects a path; nothing happens until Enter */
+.choice-welcome{font-size:var(--fz-xl);color:#e9b955;margin:-2px 0 22px;}
+.choice-card.on{border-color:#e9b955;box-shadow:0 0 0 1px #e9b955,0 0 18px rgba(233,185,85,.25);}
+.choice-card.on h3{color:#f3dca0;}
+.choice-enter{margin-top:26px;padding:11px 44px;border-radius:8px;border:0.5px solid #7d5ac0;background:#3b2266;color:#fff;font-size:var(--fz-lg);font-family:inherit;cursor:pointer;transition:opacity .2s;}
+.choice-enter:disabled{opacity:.35;cursor:default;}
 </style>
 
 <div id="shell">
@@ -1482,17 +1488,20 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 <div id="pchoice">
   <div class="choice-wrap">
     <h2 data-i18n="qualify_title">You Qualify</h2>
-    <p class="choice-sub" data-i18n="qualify_sub">You've mastered the power-ups. Choose your path:</p>
+    <p class="choice-sub" style="margin-bottom:6px" data-i18n="qualify_sub">You've mastered the power-ups.</p>
+    <p class="choice-welcome" data-i18n="qualify_welcome">Welcome to Akashic Swaps!</p>
+    <p class="choice-sub" style="margin-bottom:16px" data-i18n="qualify_choose">Choose your path:</p>
     <div class="choice-cards">
-      <div class="choice-card" onclick="chooseEditorPath()">
+      <div class="choice-card" id="path-card-architect" onclick="pickPath('architect')">
         <h3 data-i18n="path_architect">Architect</h3>
         <p data-i18n="path_arch_desc">Create levels, publish them, and play everything.</p>
       </div>
-      <div class="choice-card" onclick="choosePlayerPath()">
+      <div class="choice-card" id="path-card-explorer" onclick="pickPath('explorer')">
         <h3 data-i18n="path_explorer">Explorer</h3>
         <p data-i18n="path_exp_desc">Play the levels and follow the build as it happens.</p>
       </div>
     </div>
+    <button class="choice-enter" id="path-enter" disabled onclick="enterPath()" data-i18n="path_enter">Enter</button>
   </div>
 </div>
 
@@ -1722,7 +1731,7 @@ en:{
   verb_get:'Get',verb_make:'Make',verb_fire:'Fire',verb_plant:'Plant',verb_free:'Free',verb_clear:'Clear',
   cap_collect:'Collect',cap_plant:'Plant',cap_free:'Free',cap_clear:'Clear',
   qintro_title:'Qualifying Level',qintro_msg:'Match 12 Yellow Gems.<br>Create and Fire all Power-Ups.',
-  qualify_title:'You Qualify',qualify_sub:'You’ve mastered the power-ups. Choose your path:',
+  qualify_title:'You Qualify',qualify_sub:'You’ve mastered the power-ups.',qualify_welcome:'Welcome to Akashic Swaps!',qualify_choose:'Choose your path:',path_enter:'Enter',
   path_architect:'Architect',path_arch_desc:'Create levels, publish them, and play everything.',
   path_explorer:'Explorer',path_exp_desc:'Play the levels and follow the build as it happens.',
   qsurvey_title:'You just did something most players won’t.',
@@ -1878,7 +1887,7 @@ ko:{
   verb_get:'모으기',verb_make:'만들기',verb_fire:'발동',verb_plant:'심기',verb_free:'구출',verb_clear:'부수기',
   cap_collect:'수집',cap_plant:'심기',cap_free:'구출',cap_clear:'부수기',
   qintro_title:'자격 레벨',qintro_msg:'노란 보석 12개를 맞추세요.<br>모든 파워업을 만들고 발동하세요.',
-  qualify_title:'자격 획득!',qualify_sub:'파워업을 모두 마스터했습니다. 길을 선택하세요:',
+  qualify_title:'자격 획득!',qualify_sub:'파워업을 모두 마스터했습니다.',qualify_welcome:'아카식 스왑스에 오신 것을 환영합니다!',qualify_choose:'길을 선택하세요:',path_enter:'입장',
   path_architect:'설계자',path_arch_desc:'레벨을 만들고, 공개하고, 모든 것을 플레이하세요.',
   path_explorer:'탐험가',path_exp_desc:'레벨을 플레이하며 개발 과정을 실시간으로 따라오세요.',
   qsurvey_title:'방금, 대부분의 플레이어는 못 해내는 일을 해냈습니다.',
@@ -2039,7 +2048,7 @@ es:{
   verb_get:'Consigue',verb_make:'Crea',verb_fire:'Dispara',verb_plant:'Planta',verb_free:'Libera',verb_clear:'Rompe',
   cap_collect:'Recoge',cap_plant:'Planta',cap_free:'Libera',cap_clear:'Rompe',
   qintro_title:'Nivel de clasificación',qintro_msg:'Combina 12 gemas amarillas.<br>Crea y dispara todos los potenciadores.',
-  qualify_title:'¡Clasificaste!',qualify_sub:'Has dominado los potenciadores. Elige tu camino:',
+  qualify_title:'¡Clasificaste!',qualify_sub:'Has dominado los potenciadores.',qualify_welcome:'¡Bienvenido a Akashic Swaps!',qualify_choose:'Elige tu camino:',path_enter:'Entrar',
   path_architect:'Arquitecto',path_arch_desc:'Crea niveles, publícalos y juega todo.',
   path_explorer:'Explorador',path_exp_desc:'Juega los niveles y sigue el desarrollo en vivo.',
   qsurvey_title:'Acabas de hacer algo que la mayoría de los jugadores no logra.',
@@ -11756,7 +11765,7 @@ function showEntranceChoice(){
     qlog('survey modal shown');
     document.getElementById('qsurvey').classList.add('open');
   } else {
-    document.getElementById('pchoice').classList.add('open'); // no URL configured — straight to paths
+    openPathChoice(); // no URL configured — straight to paths
   }
 }
 function surveyIn(){
@@ -11770,7 +11779,26 @@ function surveyNot(){
 }
 function surveyContinue(){
   document.getElementById('qsurvey').classList.remove('open');
+  openPathChoice();
+}
+// The "You Qualify" welcome + path choice (Jed 2026-12-02): a tap PICKS a path (gold ring),
+// and only Enter commits it — no card fires on its own. The choice still matters: Architects
+// play every level freely, Explorers unlock levels in order (the padlocks).
+let pathPick=null;
+function openPathChoice(){
+  pathPick=null;
+  ['architect','explorer'].forEach(p=>document.getElementById('path-card-'+p).classList.remove('on'));
+  document.getElementById('path-enter').disabled=true;            // nothing picked yet
   document.getElementById('pchoice').classList.add('open');
+}
+function pickPath(p){
+  pathPick=p;
+  ['architect','explorer'].forEach(q=>document.getElementById('path-card-'+q).classList.toggle('on',q===p));
+  document.getElementById('path-enter').disabled=false;
+}
+function enterPath(){
+  if(pathPick==='architect')chooseEditorPath();
+  else if(pathPick==='explorer')choosePlayerPath();
 }
 function leaveEntrance(){
   // common teardown for both paths out of the entrance level
