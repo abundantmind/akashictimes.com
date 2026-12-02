@@ -1632,7 +1632,7 @@ en:{
   poss_bundles:n=>n+'’s Bundles', bundles_generic:'Your Bundles',
   back_landing:'← Back to landing',
   edition_editor:'Level Editor',edition_market:'Match 3 Marketplace',
-  nav_about:'About',settings:'Settings',language:'Language',profile_anon:'Not signed in',
+  nav_about:'About',settings:'Settings',language:'Language',profile_anon:'Not signed in',profile_signed:'Signed in',
   settings_title:'Settings',settings_sub:'Your name and preferences.',settings_name:'Display name',
   settings_name_hint:'This is how you appear in greetings and on leaderboards. Leave blank to use your generated name.',
   settings_reset:'Use my generated name instead',settings_close:'Close',settings_save:'Save',
@@ -1789,7 +1789,7 @@ ko:{
   poss_bundles:n=>n+'님의 번들', bundles_generic:'내 번들',
   back_landing:'← 랜딩으로 돌아가기',
   edition_editor:'레벨 에디터',edition_market:'매치 3 마켓플레이스',
-  nav_about:'소개',settings:'설정',language:'언어',profile_anon:'로그인 안 됨',
+  nav_about:'소개',settings:'설정',language:'언어',profile_anon:'로그인 안 됨',profile_signed:'로그인됨',
   settings_title:'설정',settings_sub:'이름과 환경 설정.',settings_name:'표시 이름',
   settings_name_hint:'인사말과 리더보드에 표시되는 이름입니다. 비워 두면 자동 생성된 이름이 사용됩니다.',
   settings_reset:'자동 생성된 이름 사용',settings_close:'닫기',settings_save:'저장',
@@ -1950,7 +1950,7 @@ es:{
   poss_bundles:n=>'Paquetes de '+n, bundles_generic:'Tus paquetes',
   back_landing:'← Volver al inicio',
   edition_editor:'Editor de Niveles',edition_market:'Mercado Match 3',
-  nav_about:'Acerca de',settings:'Ajustes',language:'Idioma',profile_anon:'Sin sesión',
+  nav_about:'Acerca de',settings:'Ajustes',language:'Idioma',profile_anon:'Sin sesión',profile_signed:'Sesión iniciada',
   settings_title:'Ajustes',settings_sub:'Tu nombre y preferencias.',settings_name:'Nombre visible',
   settings_name_hint:'Así apareces en los saludos y en las clasificaciones. Déjalo en blanco para usar tu nombre generado.',
   settings_reset:'Usar mi nombre generado',settings_close:'Cerrar',settings_save:'Guardar',
@@ -2141,7 +2141,9 @@ function updateProfile(){
   const nm=(window.AkashicID?AkashicID.name():'')||'';
   document.querySelectorAll('.profile-name,.profile-head .ph-name').forEach(e=>e.textContent=nm);
   const signedIn=!!(window.AkashicAuth&&AkashicAuth.user);
-  document.querySelectorAll('.profile-head .ph-sub').forEach(e=>e.textContent=signedIn?(AkashicAuth.user.email||''):TXT('profile_anon'));
+  // Never show the email (Jed 2026-12-02): players record and stream their play, and an
+  // email on screen would stop them uploading. The name above is the in-game ID.
+  document.querySelectorAll('.profile-head .ph-sub').forEach(e=>e.textContent=signedIn?TXT('profile_signed'):TXT('profile_anon'));
   document.querySelectorAll('.profile-auth-label').forEach(e=>e.textContent=signedIn?TXT('auth_signout'):TXT('auth_signin'));
   // hide the auth row entirely if the auth module isn't present
   document.querySelectorAll('.profile-auth').forEach(e=>e.style.display=(window.AkashicAuth?'':'none'));

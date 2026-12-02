@@ -72,7 +72,7 @@ async function pushUsername(name){
 const AUTH_I18N = {
   en: {
     auth_signin:        '☁ Sign in — save your stars',
-    auth_signed_as:     e => 'Signed in · ' + e,
+    auth_signed_as:     e => e ? 'Signed in · ' + e : 'Signed in',
     auth_signout:       'Sign out',
     auth_title:         'Save your stars',
     auth_msg:           'Enter your email and we\'ll send a one-tap sign-in link. No password, ever. Your stars, levels and progress then follow you to any device.',
@@ -92,7 +92,7 @@ const AUTH_I18N = {
   },
   ko: {
     auth_signin:        '☁ 로그인 — 별을 저장하세요',
-    auth_signed_as:     e => '로그인됨 · ' + e,
+    auth_signed_as:     e => e ? '로그인됨 · ' + e : '로그인됨',
     auth_signout:       '로그아웃',
     auth_title:         '별을 저장하세요',
     auth_msg:           '이메일을 입력하면 한 번의 탭으로 로그인되는 링크를 보내드립니다. 비밀번호는 필요 없습니다. 별과 레벨, 진행 상황이 어떤 기기에서든 따라옵니다.',
@@ -112,7 +112,7 @@ const AUTH_I18N = {
   },
   es: {
     auth_signin:        '☁ Inicia sesión — guarda tus estrellas',
-    auth_signed_as:     e => 'Sesión iniciada · ' + e,
+    auth_signed_as:     e => e ? 'Sesión iniciada · ' + e : 'Sesión iniciada',
     auth_signout:       'Cerrar sesión',
     auth_title:         'Guarda tus estrellas',
     auth_msg:           'Escribe tu correo y te enviaremos un enlace de acceso con un solo toque. Sin contraseñas, nunca. Tus estrellas, niveles y progreso te seguirán a cualquier dispositivo.',
@@ -641,9 +641,12 @@ const AkashicAuth = {
   // Called from renderGrid() to paint the sign-in strip in the right state.
   stripHTML(){
     if(this.user){
-      const email = this.user.email || '';
+      // Show the in-game ID (e.g. AbundantMind), NEVER the email: players record and
+      // stream their play, and an email on screen would stop them uploading (Jed 2026-12-02).
+      const name = (window.AkashicID && AkashicID.name()) || '';
+      const who = String(name).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');  // a username is user text
       return '<div class="auth-strip">'
-        + '<span class="auth-who">' + TXT('auth_signed_as')(email) + '</span>'
+        + '<span class="auth-who">' + TXT('auth_signed_as')(who) + '</span>'
         + '<button class="auth-out" onclick="AkashicAuth.signOut()">' + TXT('auth_signout') + '</button>'
         + '</div>';
     }
