@@ -4924,7 +4924,7 @@ function buildCellEl(r,c,dropping){
     else if(cd.pu){inner.innerHTML=puSVG(cd.pu,gemSize());}
     else if(cd.gem!==null){inner.innerHTML=gemSVG(cd.gem,gemSize());}
     else if(!cd.sub&&!cd.obs&&!cd.gen){el.classList.add('empty-hint');}
-    // Top layer: overlay obstacle (chain/leaf) — renders over gem, semi-transparent
+    // Top layer: overlay obstacle (chain/leaf) — renders over gem (chains see-through; leaves opaque triangles)
     if(cd.obs&&cd.obs!=='zeer'){            // a Zeer is drawn whole by drawZeers, not per cell
       const ov=document.createElement('div');
       ov.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;';
@@ -5550,13 +5550,19 @@ function overlaySVG(obsId,size){
     return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">${links}</svg>`;
   }
   if(obsId==='leaf1'||obsId==='leaf2'||obsId==='leaf3'){
-    // Triangular covers: 1HP=bottom, 2HP=+left, 3HP=+right
+    // Three OPAQUE triangles that tile the cell (Jed 2026-12-02), one per hit point:
+    //   T1 = top-left → bottom-left → bottom-middle      (lightest, the last to go)
+    //   T2 = top-right → bottom-right → bottom-middle    (darker; T1+T2 leave a "V")
+    //   T3 = the "V": top-left → top-right → bottom-middle (darkest, the first to go)
+    // A 3HP leaf therefore hides its cell completely, so an egg under it has to be
+    // FOUND (more moves). Each hit peels the darkest triangle still on.
     const hp=obsId==='leaf3'?3:obsId==='leaf2'?2:1;
-    const col='rgba(40,100,30,0.55)';
+    const edge='#123d0c';                                   // dark seam keeps the shades apart on sand
+    const tri=(pts,fill)=>`<polygon points="${pts}" fill="${fill}" stroke="${edge}" stroke-width="${Math.max(1,s*.025)}" stroke-linejoin="round"/>`;
     let paths='';
-    if(hp>=1) paths+=`<polygon points="${0},${s} ${s},${s} ${s},${s*.75} ${0},${s*.75}" fill="${col}"/>`;
-    if(hp>=2) paths+=`<polygon points="${0},${0} ${0},${s*.75} ${s*.25},${s*.75} ${s*.25},${0}" fill="${col}"/>`;
-    if(hp>=3) paths+=`<polygon points="${s},${0} ${s},${s*.75} ${s*.75},${s*.75} ${s*.75},${0}" fill="${col}"/>`;
+    if(hp>=1) paths+=tri(`0,0 0,${s} ${h},${s}`,'#4f9a3c');      // T1
+    if(hp>=2) paths+=tri(`${s},0 ${s},${s} ${h},${s}`,'#357a28'); // T2
+    if(hp>=3) paths+=tri(`0,0 ${s},0 ${h},${s}`,'#1f5a16');      // T3 (the V)
     return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
   }
   if(obsId==='zeer')return zeerSVG({doors:'shut',jars:8},size);   // palette swatch: the whole 2×2 Zeer, shrunk
