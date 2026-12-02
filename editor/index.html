@@ -677,16 +677,29 @@ body.level-readonly #objlist :is(input,select){border-color:transparent;backgrou
 .bundle-card .bplay{display:inline-block;margin-top:20px;padding:9px 30px;background:#3d2d6e;color:#c8a8ff;border:0.5px solid #6a4aaa;border-radius:6px;font-size:var(--fz-base);font-weight:500;}
 /* a paid bundle the player hasn't bought: the button is the price, in the site's gold */
 .bundle-card .bplay.bbuy{background:#4a3a14;color:#f0c45c;border-color:#a8842e;}
-/* BUNDLE FAMILIES (db/013): a family = header + its chapters side by side */
-.fam-block{width:100%;max-width:720px;margin:0 0 22px;}
-.fam-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px 12px;margin:0 0 10px;}
-.fam-head .fam-name{font-size:var(--fz-xl);color:#e0d0ff;font-weight:500;}
-.fam-head .fam-meta{font-size:var(--fz-sm);color:#9a86b8;letter-spacing:.04em;}
-.fam-row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;}
+/* SUITES (db/013 "families"; shown to players as Suites since 2026-12-02) — the BOX SET
+   (Jed picked option C): each Suite is one panel, a coloured SPINE carrying its name and
+   reach, its chapters in a row beside it that scrolls sideways (snap) once it outgrows the
+   panel. Scroll DOWN between Suites, ACROSS within one — the same shape a phone app needs.
+   On a phone the spine folds into a header band across the top and the next card peeks. */
+.fam-block{width:100%;max-width:920px;margin:0 0 18px;display:flex;background:#100820;border:0.5px solid #3d2060;border-radius:16px;overflow:hidden;}
+.fam-head{flex:none;width:180px;padding:20px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;text-align:left;}
+.fam-head .fam-name{font-size:var(--fz-xl);color:#fff;font-weight:500;line-height:1.2;}
+.fam-head .fam-meta{font-size:var(--fz-xs);color:rgba(255,255,255,.78);letter-spacing:.08em;text-transform:uppercase;line-height:1.5;}
+.fam-row{flex:1;min-width:0;display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px 16px 14px;scroll-padding:16px;
+  scrollbar-width:thin;scrollbar-color:#3d2060 transparent;}
+.fam-row::-webkit-scrollbar{height:6px;}.fam-row::-webkit-scrollbar-thumb{background:#3d2060;border-radius:3px;}
 .fam-row > div:empty{display:none;}
 #fam-native-more{display:contents;}
 #community-bundles{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;}
-.fam-row .bundle-card{max-width:330px;padding:28px 26px;}
+#community-bundles .fam-block{margin:0 0 4px;}   /* the column's 14px gap does the spacing */
+.fam-row .bundle-card{flex:none;width:270px;max-width:none;padding:24px 20px;scroll-snap-align:start;}
+.fam-row .bundle-card:hover{transform:none;}      /* no lift inside a scroller (it would clip) — the border glow is enough */
+@media (max-width:640px){
+  .fam-block{flex-direction:column;}
+  .fam-head{width:auto;flex-direction:row;align-items:baseline;flex-wrap:wrap;padding:12px 16px;gap:4px 12px;}
+  .fam-row .bundle-card{width:78%;}               /* the next chapter peeks in: "there's more this way" */
+}
 .bundle-card .fam-ch{font-size:var(--fz-xs);color:#9a86b8;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;}
 .bundle-card .fam-lock{font-size:var(--fz-sm);color:#f0c070;margin-top:12px;line-height:1.4;}
 .bundle-card.fam-shut h2{color:#8a79aa;}
@@ -3261,9 +3274,9 @@ function renderProductsList(){
   BUNDLE_ORIENTS.forEach(o=>runs[o].forEach(r=>{ if(r.name===null) loose=true; else if(!names.includes(r.name)) names.push(r.name); }));
   if(createFamilyPick!==null && !(createFamilyPick===''?loose:names.includes(createFamilyPick))) createFamilyPick=null;  // a pick that's gone = All
   const chip=(label,val,on)=>'<button class="'+(on?'on':'')+'" onclick="pickCreateFamily('+(val===null?'null':jsArg(val))+')">'+escHtml(label)+'</button>';
-  html+='<div class="fam-pick">'+chip('All families',null,createFamilyPick===null)+
+  html+='<div class="fam-pick">'+chip('All suites',null,createFamilyPick===null)+
         names.map(n=>chip(n,n,createFamilyPick===n)).join('')+
-        (loose?chip('No family','',createFamilyPick===''):'')+'</div>';
+        (loose?chip('No suite','',createFamilyPick===''):'')+'</div>';
   const shown=r=>createFamilyPick===null||(createFamilyPick===''?r.name===null:r.name===createFamilyPick);
   // With one family picked, only its column shows (centred), the other orientation would be empty.
   const cols=createFamilyPick===null?BUNDLE_ORIENTS:BUNDLE_ORIENTS.filter(o=>runs[o].some(shown));
@@ -3274,7 +3287,7 @@ function renderProductsList(){
     visible.forEach(r=>{
       const native=r.name===NATIVE_FAMILY, n=r.bundles.length+(native?PRODUCTS.length:0);
       html+='<div class="cf-box'+(native?' native':'')+(r.name===null?' loose':'')+'">'+
-        '<div class="cf-head"><div class="cf-name">'+escHtml(r.name===null?'No family':r.name)+'</div>'+
+        '<div class="cf-head"><div class="cf-name">'+escHtml(r.name===null?'No suite':r.name)+'</div>'+
         '<div class="cf-count">'+n+' '+(r.name===null?(n===1?'bundle':'bundles'):(n===1?'chapter':'chapters'))+'</div></div>'+
         (native?builtIn():'')+r.bundles.map(card).join('')+'</div>';
     });
@@ -3640,12 +3653,12 @@ function pickFamilyAndName(orient){
     const fams=diskFamilies(orient), gate=document.getElementById('submit-gate'), box=document.getElementById('submit-gate-box');
     const rng=(a)=>'levels '+a+'–'+(a+BUNDLE_SIZE-1);
     let h='<h3>New '+orient+' bundle</h3>'
-      +'<p><b>1. Family</b>: your game path. Its bundles are numbered straight through, and players open each one after 3-starring the one before.</p>'
+      +'<p><b>1. Suite</b>: your game path. Its bundles are numbered straight through, and players open each one after 3-starring the one before.</p>'
       +'<div id="fam-opts" style="display:flex;flex-direction:column;gap:6px;margin:0 0 12px;">';
     fams.forEach((f,i)=>{ h+='<label style="display:flex;gap:8px;align-items:baseline;cursor:pointer;"><input type="radio" name="fam-pick" value="'+i+'"'+(i===0?' checked':'')+'>'
       +'<span><b>'+escHtml(f.name)+'</b> <span style="color:#887a9a">· chapter '+f.next+' · '+rng(f.firstLevel)+'</span></span></label>'; });
     h+='<label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="radio" name="fam-pick" value="new"'+(fams.length?'':' checked')+'>'
-      +'<span>New family:</span><input id="fam-new" maxlength="60" placeholder="family name" style="flex:1;min-width:0;padding:6px 8px;background:#0d0a14;border:0.5px solid #3d2060;border-radius:6px;color:#e0d0ff;font-family:var(--font-sans);"></label>'
+      +'<span>New suite:</span><input id="fam-new" maxlength="60" placeholder="suite name" style="flex:1;min-width:0;padding:6px 8px;background:#0d0a14;border:0.5px solid #3d2060;border-radius:6px;color:#e0d0ff;font-family:var(--font-sans);"></label>'
       +'</div>'
       +'<p><b>2. Bundle name</b>: this chapter\'s own title.</p>'
       +'<input id="fam-bname" maxlength="80" placeholder="bundle name" style="width:100%;box-sizing:border-box;padding:8px 10px;margin:0 0 6px;background:#0d0a14;border:0.5px solid #3d2060;border-radius:6px;color:#e0d0ff;font-family:var(--font-sans);">'
@@ -3661,7 +3674,7 @@ function pickFamilyAndName(orient){
       let family;
       if(sel==='new'){
         const fn=q('#fam-new').value.trim();
-        if(!fn){ err.textContent='Name the new family (or pick one above).'; return; }
+        if(!fn){ err.textContent='Name the new suite (or pick one above).'; return; }
         const same=fams.find(f=>f.name.toLowerCase()===fn.toLowerCase());   // typed an existing name → that family's next chapter
         family=same?{name:same.name,seq:same.next,firstLevel:same.firstLevel}:{name:fn,seq:1,firstLevel:1};
       }else{ const f=fams[+sel]; family={name:f.name,seq:f.next,firstLevel:f.firstLevel}; }
@@ -10458,7 +10471,7 @@ function renderBundles(){
     // GROUND ZERO family block: its header, chapter 1 (the built-in Akashic Flow), then
     // its later chapters, which renderCommunityBundleList drops into #fam-native-more.
     '<div class="fam-block">'+
-      '<div class="fam-head" id="fam-native-head">'+famHead(NATIVE_FAMILY,'landscape',1,NATIVE_LEVELS)+'</div>'+
+      '<div class="fam-head" id="fam-native-head" style="'+suiteSpine(NATIVE_FAMILY)+'">'+famHead(NATIVE_FAMILY,'landscape',1,NATIVE_LEVELS)+'</div>'+
       '<div class="fam-row">'+
       '<div class="bundle-card" onclick="renderGrid()">'+
         '<div class="fam-ch">'+TXT('fam_chapter')(1)+' · '+TXT('fam_levels')(1,NATIVE_LEVELS)+'</div>'+
@@ -10515,13 +10528,23 @@ async function renderCommunityBundleList(){
   const fams=[...new Set(rows.filter(b=>b.family_id&&b.family_name!==NATIVE_FAMILY).map(b=>b.family_id))];
   fams.forEach(fid=>{
     const ch=rows.filter(b=>b.family_id===fid), l=ch[ch.length-1];
-    h+='<div class="fam-block"><div class="fam-head">'+famHead(ch[0].family_name,ch[0].orientation,ch[0].first_level||1,(l.first_level||1)+(l.levels||0)-1)+'</div><div class="fam-row">'+ch.map(card).join('')+'</div></div>';
+    h+='<div class="fam-block"><div class="fam-head" style="'+suiteSpine(ch[0].family_name,fid)+'">'+famHead(ch[0].family_name,ch[0].orientation,ch[0].first_level||1,(l.first_level||1)+(l.levels||0)-1)+'</div><div class="fam-row">'+ch.map(card).join('')+'</div></div>';
   });
   const solo=rows.filter(b=>!b.family_id);
   if(solo.length) h+='<div class="home-bundles-label">'+TXT('community_bundles_label')+'</div>'+solo.map(card).join('');
   host.innerHTML=h;
 }
-// A family's header line: name · orientation · level range (· furthest level reached).
+// THE SPINE COLOUR of a Suite's box set: Ground Zero is the house violet; every other
+// Suite gets one of a few rich gradients, picked by its id (families.id, sequential), so
+// Suites made one after another never share a colour, and each keeps its colour on every
+// visit and every device (an Architect-chosen colour can replace this later).
+const SUITE_HUES=[['#5b2ea0','#2a1650'],['#1f7a74','#0f3b3a'],['#a3532a','#4a2210'],['#2f4ea0','#15224a'],['#6b7a2a','#2e3510'],['#a02e6a','#4a1530'],['#3f5a6e','#1a2733']];
+function suiteSpine(name,id){
+  const i=(name===NATIVE_FAMILY)?0:1+(Math.abs(+id||0)%(SUITE_HUES.length-1));
+  const [a,b]=SUITE_HUES[i];
+  return 'background:linear-gradient(135deg,'+a+','+b+')';
+}
+// A Suite's spine text: name, then orientation · level range (· furthest level reached).
 function famHead(name,orient,a,b,reach){
   return '<span class="fam-name">'+escHtml(name)+'</span>'+
     '<span class="fam-meta">'+TXT(orient==='portrait'?'fam_portrait':'fam_landscape')+' · '+TXT('fam_levels')(a,b)+
