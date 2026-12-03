@@ -1923,6 +1923,19 @@ window.runInvariants = async function(){
       }
       ok('aim · the board holds still while the player is choosing', moved===0, moved+' cells changed under the reticle');
       ok('aim · and no refill is running underneath it', !_fallActive&&!_fallQueue.length, {_fallActive,q:_fallQueue.length});
+      // Jed 2026-12-02 (Ball ⇄ Dragonfly): both cells went BLANK while waiting and the
+      // lasers fired out of an empty cell. Now the pair stays put, throbbing, until the pick.
+      ok('aim · both power-ups stay in their swapped cells while waiting',
+         board[3][3].pu==='rainbow'&&board[3][4].pu==='helicopter', {ball:board[3][3].pu,partner:board[3][4].pu});
+      render();
+      const throbs=[[3,3],[3,4]].map(([r,c])=>{const el=document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);return !!(el&&el.classList.contains('combo-throb'));});
+      ok('aim · and both throb', throbs.every(Boolean), throbs);
+      // The pick consumes the pair and starts the conversion from the Ball's cell.
+      let pr=-1,pc=-1;
+      for(let r=0;r<R&&pr<0;r++)for(let c=0;c<C;c++)if(board[r][c].gem!==null&&!board[r][c].pu){pr=r;pc=c;break;}
+      if(pr>=0)playTap(pr,pc);
+      ok('aim · the colour pick consumes the pair', !board[3][3].pu&&!board[3][4].pu&&!choosingRainbow, {ball:board[3][3].pu,partner:board[3][4].pu,choosing:!!choosingRainbow});
+      endShowNow();
       choosingRainbow=null; choosingGrasshopper=null; Motion.releaseAll(); playing=false;
     }
 

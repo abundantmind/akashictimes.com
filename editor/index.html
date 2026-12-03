@@ -517,6 +517,8 @@ body.player-playing #board-wrap{overflow:hidden;}
 @keyframes fog-born{0%{opacity:0;transform:scale(.35);}70%{opacity:1;transform:scale(1.08);}100%{transform:scale(1);}}
 .fog-born>div{animation:fog-born .55s ease-out;}   /* Desert Fog creeping into a cell */
 @keyframes throb{0%,100%{transform:scale(1);}50%{transform:scale(1.12);filter:brightness(1.3);}}
+/* Ball-family combo waiting on the colour pick: BOTH power-ups stay in their swapped cells and throb (Jed 2026-12-02) */
+.cell.combo-throb .gem-inner{animation:throb .6s ease-in-out infinite;}
 .cell.bounce-back{animation:bounce-back 280ms ease-out;}
 @keyframes bounce-back{0%{transform:translateX(0);}30%{transform:translateX(var(--bx,0)) translateY(var(--by,0));}100%{transform:translateX(0) translateY(0);}}
 .gem-fly{position:absolute;pointer-events:none;z-index:10;transition:none;}
@@ -2670,6 +2672,34 @@ const SFX = {
   // match, tail trimmed to 0.65s, -3 dB to sit beside the pop. Several PUs made by one
   // pass = one sound (playClip's 50ms same-instant rule).
   powerUp()   { this.playClip('./sfx/power-up.mp3', 0.85); },
+  // COMBO SPIN (Jed 2026-12-02): Pixabay "spin whoosh 1" #186596 (floraphonic; Pixabay
+  // Content License, commercial use OK) — a fan whirled on a rope: louder and higher to a
+  // peak, then back down. Jed: half the spins → the last 3.7s of the 7.5s file, with a
+  // 1.5s fade-in so it rises from silence the way it falls. Plays while a Ball-family
+  // combo pair throbs waiting for the colour pick; the pick fades it out (0.3s) so it
+  // doesn't run under the laser zzz.
+  _spin: null,
+  async comboSpin() {
+    const ctx = this._live(); if (!ctx) return;
+    this.comboSpinStop();                                            // never two spins at once
+    const clip = this._clipBytes('./sfx/combo-spin.mp3');
+    if (!clip.buf) {
+      const bytes = await clip.bytes; if (!bytes) return;            // offline / missing: silent
+      try { clip.buf = await ctx.decodeAudioData(bytes.slice(0)); } catch (e) { return; }
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = clip.buf; g.gain.value = 0.9;
+    src.connect(g).connect(ctx.destination); src.start();
+    const me = { src, g }; this._spin = me;
+    src.onended = () => { if (this._spin === me) this._spin = null; };
+  },
+  comboSpinStop() {
+    const sp = this._spin; if (!sp) return; this._spin = null;
+    const ctx = this._live(); if (!ctx) return;
+    const t = ctx.currentTime;
+    sp.g.gain.setValueAtTime(sp.g.gain.value, t); sp.g.gain.linearRampToValueAtTime(0, t + 0.3);
+    try { sp.src.stop(t + 0.32); } catch (e) {}
+  },
   scarab()    { this.playClip('./sfx/scarab-boom.mp3', 0.85); },
   // ── LEAF HIT (Jed 2026-11-30) ────────────────────────────────────────────────
   // Every hit point a leaf loses (match splash, blast, laser — the last hit too) plays
@@ -4981,6 +5011,7 @@ function buildCellEl(r,c,dropping){
   }
   if(selCell&&selCell[0]===r&&selCell[1]===c)el.classList.add('throb');
   if(choosingRainbow&&cd.gem!==null&&!cd.pu)el.classList.add('rainbow-pick');
+  if(choosingRainbow&&choosingRainbow.pair&&choosingRainbow.pair.some(([pr,pc])=>pr===r&&pc===c))el.classList.add('combo-throb'); // the combo pair, waiting
   if(choosingGrasshopper&&!choosingGrasshopper.excluded.has(r+','+c)&&(cd.gem!==null||cd.pu||cd.obs||isTire(r,c)))el.classList.add('hopper-pick'); // a tire is a legal landing (Jed 2026-10-12)
   // Armed booster: same crosshair reticle as Grasshopper/Akasha Ball targeting
   // (Jed 2026-07-21). Applies to all boosters — each is arm-then-tap-a-target.
@@ -8374,11 +8405,18 @@ function startPUCombo(dr,dc,sr,sc,chain){
     applyEffects(all,dr,dc,[],chain,{zeerOnce:true});
   }else{                          // #3/#5/#6 — Ball family: vibe → chosen color BECOMES the partner
     const ball=pick('ball'),partner=ball===a?b:a;
-    consume(a);consume(b);
+    // BOTH STAY ON THE BOARD while the player picks a colour (Jed 2026-12-02): they used
+    // to be consumed here, leaving two blank cells and lasers firing out of an empty one.
+    // Now — like the solo Ball, which waits on its own cell — the pair throbs in its
+    // swapped cells (render tags `pair` with .combo-throb) to the combo spin, and both are
+    // consumed at the pick (playTap). The board is held still while choosing, so nothing
+    // falls into or out of those cells meanwhile.
     // Choosing state first, THEN release — see the note above: the other order let
     // the refill start under the player's own colour pick.
     choosingRainbow={r:ball.r,c:ball.c,
-      convertTo:partner.pu==='helicopter'?'helicopter':partner.pu==='bomb'?'bomb':'rocket'};
+      convertTo:partner.pu==='helicopter'?'helicopter':partner.pu==='bomb'?'bomb':'rocket',
+      pair:[[a.r,a.c],[b.r,b.c]], pus:[a.pu,b.pu]};
+    SFX.comboSpin();
     Motion.releaseChain(chain);
     afterFallsLand(()=>render());
   }
@@ -8750,7 +8788,12 @@ function playTap(r,c){
     const src=choosingRainbow; // lasers originate from the Ball's cell
     choosingRainbow=null;
     // Ball-family combo (#3/#5/#6): the pick converts instead of clearing
-    if(src.convertTo){comboConvertAndDetonate(src,board[r][c].gem);return;}
+    if(src.convertTo){
+      // the waiting pair is consumed NOW (goal events with it); the Ball actor takes over its cell
+      src.pair.forEach(([pr,pc],k)=>{ if(board[pr][pc].pu===src.pus[k]){ board[pr][pc].pu=null; puFired(src.pus[k]); } });
+      SFX.comboSpinStop();
+      comboConvertAndDetonate(src,board[r][c].gem);return;
+    }
     // player-picked color rides the queue entry; chains it causes play out after
     const pickGem=board[r][c].gem;
     if(board[src.r][src.c].pu==='rainbow')board[src.r][src.c].pu=null; // the Ball waited on its cell — consumed NOW (detBall shows it through the sweep)
@@ -11990,8 +12033,9 @@ function clearChoosing(){
   // The state is only half of it — the CELLS carry the reticle as classes, and they
   // keep throbbing until something re-renders. Strip them here rather than depend on
   // a render that may not come (or may come after the player has already seen it).
-  document.querySelectorAll('.hopper-pick,.rainbow-pick,.booster-pick,.throb')
-    .forEach(e=>e.classList.remove('hopper-pick','rainbow-pick','booster-pick','throb'));
+  document.querySelectorAll('.hopper-pick,.rainbow-pick,.booster-pick,.throb,.combo-throb')
+    .forEach(e=>e.classList.remove('hopper-pick','rainbow-pick','booster-pick','throb','combo-throb'));
+  if(window.SFX)SFX.comboSpinStop();   // leaving mid-combo: the spin goes with it
 }
 function exitToGrid(){
   clearChoosing();   // no reticle survives leaving the board
