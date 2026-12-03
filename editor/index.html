@@ -2837,16 +2837,16 @@ const SFX = {
   // it fades only when the LAST sweep stops (a user count, not a single owner). A sweep
   // longer than the clip loops its steady middle; the stop fades over 80ms (no click).
   // SOFTENED FOR HEARING AIDS (Jed 2026-12-03): full volume was harsh. The zap now opens at
-  // 25% of LASER_GAIN, swells to LASER_PEAK at the middle of the sweep, and is back to 25%
+  // 10% of LASER_GAIN, swells to LASER_PEAK at the middle of the sweep, and is back to 25%
   // when the last laser lands — a triangle over the sweep's known length (laserStart(sec)).
-  // A sweep that outlasts its estimate just holds 25% until laserStop.
+  // A sweep that outlasts its estimate just holds 10% until laserStop.
   _laserBytes: fetch('./sfx/ball-laser.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   _laserBuf: null,
   _laserSrc: null,
   _laserUsers: 0,
   LASER_GAIN: 0.8,
-  LASER_EDGE: 0.25,   // start/end, as a share of LASER_GAIN
-  LASER_PEAK: 0.5,    // middle of the sweep — Jed picks 0.5 or 0.75 (previews in AkashicCEO/Clips/sfx-previews)
+  LASER_EDGE: 0.10,   // start/end, as a share of LASER_GAIN (Jed picked 10%: 25% was still a jolt)
+  LASER_PEAK: 0.5,    // middle of the sweep (Jed picked 50%; previews in AkashicCEO/Clips/sfx-previews)
   async laserStart(sec) {
     const ctx = this._live(); if (!ctx) return;
     if (this._laserUsers++ > 0) return;                              // already zapping: just join it
@@ -8744,17 +8744,28 @@ function startComboOrbit(pair,pus){
     wrap.appendChild(a);
     return a;
   });
+  // SPIN LIKE A SKATER (Jed 2026-12-03): the angular speed rises as the radius shrinks —
+  // ω = K / r. K is set so the AVERAGE lap rate is ORBIT_X × the original 1.4s lap.
+  // r(t) = a + b·sin²(πt/B) in cells (a=.5, b=.6); the time-average of 1/r over a breath is
+  // 1/√(a(a+b)), so K = Ω_avg·√(a(a+b)) keeps the average exact. ?orbit=2|3|4 picks the
+  // multiplier while Jed compares (default 2).
+  const A=0.5, Bw=0.6, BREATH_MS=1100;               // radius at rest / swell / one in-out breath
+  const qx=+new URLSearchParams(location.search).get('orbit');
+  const ORBIT_X=[2,3,4].includes(qx)?qx:2;
+  const OMEGA_AVG=ORBIT_X*2*Math.PI/1400;            // rad per ms, averaged over a breath
+  const K=OMEGA_AVG*Math.sqrt(A*(A+Bw));
   const t0=performance.now();
-  const ROT_MS=1400, BREATH_MS=1100;                 // one lap / one in-out breath
+  let last=t0, ang=null;                             // angle integrates frame to frame
   const step=now=>{
     if(!comboOrbit||comboOrbit.actors!==actors)return;   // stopped (or replaced) meanwhile
     const p0=cellPos(pair[0][0],pair[0][1]), p1=cellPos(pair[1][0],pair[1][1]);
     const mx=(p0.x+p1.x)/2, my=(p0.y+p1.y)/2;
-    const base=Math.atan2(p0.y-my,p0.x-mx);          // actor 0 starts on its own cell
-    const t=(now-t0)*spd();
-    const ang=base+2*Math.PI*t/ROT_MS;
+    if(ang===null)ang=Math.atan2(p0.y-my,p0.x-mx);   // actor 0 starts on its own cell
+    const t=(now-t0)*spd(), dt=(now-last)*spd(); last=now;
     // radius: half a cell at rest, swelling to ~1.1 cells and back (sin² keeps it ≥ start)
-    const rad=CELL_SIZE*(0.5+0.6*Math.pow(Math.sin(Math.PI*t/BREATH_MS),2));
+    const rc=A+Bw*Math.pow(Math.sin(Math.PI*t/BREATH_MS),2);   // in cells
+    ang+=K/rc*Math.min(dt,50);                       // tighter = faster; cap a stalled frame's jump
+    const rad=CELL_SIZE*rc;
     actors.forEach((a,k)=>{
       const th=ang+k*Math.PI;                        // partner rides directly opposite
       a.style.left=(mx+rad*Math.cos(th)-CELL_SIZE/2)+'px';
