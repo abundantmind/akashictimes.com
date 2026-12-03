@@ -2665,6 +2665,11 @@ const SFX = {
     src.connect(g).connect(ctx.destination); src.start();
   },
   dragonfly() { this.playClip('./sfx/dragonfly-whoosh.mp3', 0.8); },
+  // POWER-UP FORMED (Jed 2026-12-02): Pixabay "video game power up" #468892 (ejah_music;
+  // Pixabay Content License, commercial use OK). Lead-in silence cut so it lands on the
+  // match, tail trimmed to 0.65s, -3 dB to sit beside the pop. Several PUs made by one
+  // pass = one sound (playClip's 50ms same-instant rule).
+  powerUp()   { this.playClip('./sfx/power-up.mp3', 0.85); },
   scarab()    { this.playClip('./sfx/scarab-boom.mp3', 0.85); },
   // ── LEAF HIT (Jed 2026-11-30) ────────────────────────────────────────────────
   // Every hit point a leaf loses (match splash, blast, laser — the last hit too) plays
@@ -9009,6 +9014,9 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   if(!chosen.length){ cascadeEnd(chain); return; }
   const toClear=[];
   SFX.pop(); // ONE pop for the pass — simultaneous matches are one event, not a stutter
+  // A pass that forms any power-up (Grasshopper/Dragonfly/Scarab/Ball) also plays the
+  // power-up chime, once, on top of the pop. Generator drops aren't "made", so stay quiet.
+  if(chosen.some(p=>['helicopter','rocket_h','rocket_v','bomb','rainbow'].includes(p.type)))SFX.powerUp();
   chosen.forEach(p=>{
   // SPREAD CLOVER: the match is one clear event — if any matched cell sits on
   // clover, the whole matched set plants (anchor cell included: a PU created
