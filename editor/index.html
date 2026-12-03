@@ -2675,6 +2675,31 @@ const SFX = {
   // match, tail trimmed to 0.65s, -3 dB to sit beside the pop. Several PUs made by one
   // pass = one sound (playClip's 50ms same-instant rule).
   powerUp()   { this.playClip('./sfx/power-up.mp3', 0.85); },
+  // The same chime ON REPEAT while a Ball+PU pair circles, waiting on the colour pick
+  // (Jed 2026-12-03: it keeps going until the reticle lands). orbitLoopStop fades it (0.1s).
+  _orbitLoop: null,
+  async orbitLoop() {
+    const ctx = this._live(); if (!ctx) return;
+    this.orbitLoopStop();                                            // never two at once
+    const me = {}; this._orbitLoop = me;                             // claim first: a stop during decode wins
+    const clip = this._clipBytes('./sfx/power-up.mp3');
+    if (!clip.buf) {
+      const bytes = await clip.bytes; if (!bytes) return;
+      try { clip.buf = await ctx.decodeAudioData(bytes.slice(0)); } catch (e) { return; }
+    }
+    if (this._orbitLoop !== me) return;                              // picked (or left) while decoding
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = clip.buf; src.loop = true; g.gain.value = 0.85;     // back-to-back, same level as the one-shot
+    src.connect(g).connect(ctx.destination); src.start();
+    me.src = src; me.g = g;
+  },
+  orbitLoopStop() {
+    const L = this._orbitLoop; if (!L) return; this._orbitLoop = null;
+    if (!L.src) return;                                              // still decoding: the claim drop is enough
+    const t = this.ctx.currentTime;
+    L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(0.0001, t + 0.1);
+    try { L.src.stop(t + 0.11); } catch (e) {}
+  },
   // COMBO SPIN (Jed 2026-12-02): Pixabay "spin whoosh 1" #186596 (floraphonic; Pixabay
   // Content License, commercial use OK) — a fan whirled on a rope: louder and higher to a
   // peak, then back down. Jed: half the spins → the last 3.7s of the 7.5s file, with a
@@ -2811,12 +2836,18 @@ const SFX = {
   // SHARED: two Balls sweeping at once (a chain catches a second Ball) keep ONE zap going;
   // it fades only when the LAST sweep stops (a user count, not a single owner). A sweep
   // longer than the clip loops its steady middle; the stop fades over 80ms (no click).
+  // SOFTENED FOR HEARING AIDS (Jed 2026-12-03): full volume was harsh. The zap now opens at
+  // 25% of LASER_GAIN, swells to LASER_PEAK at the middle of the sweep, and is back to 25%
+  // when the last laser lands — a triangle over the sweep's known length (laserStart(sec)).
+  // A sweep that outlasts its estimate just holds 25% until laserStop.
   _laserBytes: fetch('./sfx/ball-laser.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   _laserBuf: null,
   _laserSrc: null,
   _laserUsers: 0,
   LASER_GAIN: 0.8,
-  async laserStart() {
+  LASER_EDGE: 0.25,   // start/end, as a share of LASER_GAIN
+  LASER_PEAK: 0.5,    // middle of the sweep — Jed picks 0.5 or 0.75 (previews in AkashicCEO/Clips/sfx-previews)
+  async laserStart(sec) {
     const ctx = this._live(); if (!ctx) return;
     if (this._laserUsers++ > 0) return;                              // already zapping: just join it
     if (!this._laserBuf) {
@@ -2827,7 +2858,11 @@ const SFX = {
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._laserBuf;
     src.loop = true; src.loopStart = 0.2; src.loopEnd = 1.8;         // loop the steady middle if the sweep runs long
-    g.gain.value = this.LASER_GAIN;
+    // the 25% → peak → 25% triangle, scheduled on the audio clock over the sweep's length
+    const t0 = ctx.currentTime, d = Math.max(0.2, sec || 1), G = this.LASER_GAIN;
+    g.gain.setValueAtTime(G * this.LASER_EDGE, t0);
+    g.gain.linearRampToValueAtTime(G * this.LASER_PEAK, t0 + d / 2);
+    g.gain.linearRampToValueAtTime(G * this.LASER_EDGE, t0 + d);
     src.connect(g).connect(ctx.destination); src.start();
     this._laserSrc = { src, g };
   },
@@ -2836,6 +2871,7 @@ const SFX = {
     if (this._laserUsers > 0) return;                                // another sweep is still running
     const L = this._laserSrc; if (!L) return; this._laserSrc = null;
     const t = this.ctx.currentTime;
+    L.g.gain.cancelScheduledValues(t);                              // drop what's left of the triangle
     L.g.gain.setValueAtTime(L.g.gain.value, t);
     L.g.gain.linearRampToValueAtTime(0.0001, t + 0.08);             // fade, don't click
     L.src.stop(t + 0.09);
@@ -8276,7 +8312,7 @@ function detBall(sr,sc,color,phase,queue,next,charged){
   cells.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   let i=0;
   const HIT_MS=110; // pace between laser hits
-  if(cells.length)SFX.laserStart();   // the tesla-coil "zzz" for the whole sweep (shared with Ball+PU)
+  if(cells.length)SFX.laserStart(cells.length*HIT_MS/1000);   // the tesla-coil "zzz" for the whole sweep (shared with Ball+PU); length shapes its swell
   const ballGone=cells.length?makeBallActor(sr,sc):()=>{};   // the Ball stays in sight while it zaps
   const step=()=>{
     if(i>=cells.length){if(cells.length)SFX.laserStop();ballGone();next();return;}   // last laser landed: zzz ends, Ball fades
@@ -8423,7 +8459,7 @@ function startPUCombo(dr,dc,sr,sc,chain){
       convertTo:partner.pu==='helicopter'?'helicopter':partner.pu==='bomb'?'bomb':'rocket',
       pair:[[a.r,a.c],[b.r,b.c]], pus:[a.pu,b.pu]};
     startComboOrbit(choosingRainbow.pair,choosingRainbow.pus);
-    SFX.powerUp();   // placeholder voice for the orbit (Jed: the power-up chime, for now)
+    SFX.orbitLoop(); // the power-up chime on repeat until the colour pick (placeholder voice, Jed)
     Motion.releaseChain(chain);
     afterFallsLand(()=>render());
   }
@@ -8462,7 +8498,7 @@ function comboConvertAndDetonate(src,gemIdx){
   for(let k=convertOrder.length-1;k>0;k--){const j=(Math.random()*(k+1))|0;[convertOrder[k],convertOrder[j]]=[convertOrder[j],convertOrder[k]];}
   const HIT_MS=110; // same pace as the solo Ball's laser sweep
   let i=0;
-  if(convertOrder.length)SFX.laserStart();   // the tesla-coil "zzz" runs for the whole sweep
+  if(convertOrder.length)SFX.laserStart(convertOrder.length*HIT_MS/1000);   // the tesla-coil "zzz" runs for the whole sweep; length shapes its swell
   // The Ball AND its partner throb in their own swapped cells while the PUs are handed out,
   // then clear (ballGone, at the end of the sweep) before the first converted PU detonates.
   const ballGone=src.pair?makeComboPairActors(src.pair,src.pus)
@@ -8870,7 +8906,7 @@ function playTap(r,c){
     if(src.convertTo){
       // the waiting pair is consumed NOW (goal events with it); the Ball actor takes over its cell
       src.pair.forEach(([pr,pc],k)=>{ if(board[pr][pc].pu===src.pus[k]){ board[pr][pc].pu=null; puFired(src.pus[k]); } });
-      stopComboOrbit();   // the circling ends; comboConvertAndDetonate puts the pair back in its cells, throbbing
+      stopComboOrbit(); SFX.orbitLoopStop();   // the circling (and its chime) ends; comboConvertAndDetonate puts the pair back in its cells, throbbing
       comboConvertAndDetonate(src,board[r][c].gem);return;
     }
     // player-picked color rides the queue entry; chains it causes play out after
@@ -12115,6 +12151,7 @@ function clearChoosing(){
   document.querySelectorAll('.hopper-pick,.rainbow-pick,.booster-pick,.throb,.combo-orbit')
     .forEach(e=>e.classList.remove('hopper-pick','rainbow-pick','booster-pick','throb','combo-orbit'));
   stopComboOrbit();                    // leaving mid-combo: the circling pair goes with it
+  if(window.SFX)SFX.orbitLoopStop();   // and its repeating chime
   if(window.SFX)SFX.comboSpinStop();   // and a Ball+Ball whoosh still running
 }
 function exitToGrid(){
