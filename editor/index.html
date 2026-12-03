@@ -517,8 +517,11 @@ body.player-playing #board-wrap{overflow:hidden;}
 @keyframes fog-born{0%{opacity:0;transform:scale(.35);}70%{opacity:1;transform:scale(1.08);}100%{transform:scale(1);}}
 .fog-born>div{animation:fog-born .55s ease-out;}   /* Desert Fog creeping into a cell */
 @keyframes throb{0%,100%{transform:scale(1);}50%{transform:scale(1.12);filter:brightness(1.3);}}
-/* Ball-family combo waiting on the colour pick: BOTH power-ups stay in their swapped cells and throb (Jed 2026-12-02) */
-.cell.combo-throb .gem-inner{animation:throb .6s ease-in-out infinite;}
+/* Ball+PU combo (Jed 2026-12-03). WAITING on the colour pick: the pair's cells go blank-looking
+   (.combo-orbit hides their art) while two actors circle the midpoint of the swap. DISTRIBUTING:
+   the pair throbs back in its own cells (.combo-throb-actor) until the last converted PU lands. */
+.cell.combo-orbit .gem-inner{visibility:hidden;}
+.combo-throb-actor>div{animation:throb .6s ease-in-out infinite;}
 .cell.bounce-back{animation:bounce-back 280ms ease-out;}
 @keyframes bounce-back{0%{transform:translateX(0);}30%{transform:translateX(var(--bx,0)) translateY(var(--by,0));}100%{transform:translateX(0) translateY(0);}}
 .gem-fly{position:absolute;pointer-events:none;z-index:10;transition:none;}
@@ -2675,9 +2678,9 @@ const SFX = {
   // COMBO SPIN (Jed 2026-12-02): Pixabay "spin whoosh 1" #186596 (floraphonic; Pixabay
   // Content License, commercial use OK) — a fan whirled on a rope: louder and higher to a
   // peak, then back down. Jed: half the spins → the last 3.7s of the 7.5s file, with a
-  // 1.5s fade-in so it rises from silence the way it falls. Plays while a Ball-family
-  // combo pair throbs waiting for the colour pick; the pick fades it out (0.3s) so it
-  // doesn't run under the laser zzz.
+  // 1.5s fade-in so it rises from silence the way it falls. Jed 2026-12-03: it belongs to
+  // BALL+BALL (plays out in full; still a touch long). comboSpinStop fades it (0.3s) when
+  // the player leaves the board mid-whoosh.
   _spin: null,
   async comboSpin() {
     const ctx = this._live(); if (!ctx) return;
@@ -5011,7 +5014,7 @@ function buildCellEl(r,c,dropping){
   }
   if(selCell&&selCell[0]===r&&selCell[1]===c)el.classList.add('throb');
   if(choosingRainbow&&cd.gem!==null&&!cd.pu)el.classList.add('rainbow-pick');
-  if(choosingRainbow&&choosingRainbow.pair&&choosingRainbow.pair.some(([pr,pc])=>pr===r&&pc===c))el.classList.add('combo-throb'); // the combo pair, waiting
+  if(choosingRainbow&&choosingRainbow.pair&&choosingRainbow.pair.some(([pr,pc])=>pr===r&&pc===c))el.classList.add('combo-orbit'); // the combo pair, circling (actors carry the art)
   if(choosingGrasshopper&&!choosingGrasshopper.excluded.has(r+','+c)&&(cd.gem!==null||cd.pu||cd.obs||isTire(r,c)))el.classList.add('hopper-pick'); // a tire is a legal landing (Jed 2026-10-12)
   // Armed booster: same crosshair reticle as Grasshopper/Akasha Ball targeting
   // (Jed 2026-07-21). Applies to all boosters — each is arm-then-tap-a-target.
@@ -8395,6 +8398,7 @@ function startPUCombo(dr,dc,sr,sc,chain){
     afterFallsLand(()=>render()); // and the vibe lands on cells that have stopped
   }else if(key==='ball+ball'){    // #10 — one hit point to the ENTIRE board
     consume(a);consume(b);
+    SFX.comboSpin();      // the fan-on-a-rope whoosh belongs to Ball+Ball (Jed 2026-12-03; still a touch long)
     ballBallSmoke(dr,dc); // eye-candy: charcoal circle swells to cover the whole grid, then collapses (overlay only)
     // EVERY active cell takes ONE DIRECT HIT (Jed 2026-11-29): 1-HP objects are wiped out,
     // every other object loses 1 HP (one hit per phase, so splash never adds a second); a Zeer
@@ -8407,16 +8411,19 @@ function startPUCombo(dr,dc,sr,sc,chain){
     const ball=pick('ball'),partner=ball===a?b:a;
     // BOTH STAY ON THE BOARD while the player picks a colour (Jed 2026-12-02): they used
     // to be consumed here, leaving two blank cells and lasers firing out of an empty one.
-    // Now — like the solo Ball, which waits on its own cell — the pair throbs in its
-    // swapped cells (render tags `pair` with .combo-throb) to the combo spin, and both are
-    // consumed at the pick (playTap). The board is held still while choosing, so nothing
-    // falls into or out of those cells meanwhile.
+    // WHILE WAITING (Jed 2026-12-03) the Ball and its partner CIRCLE the midpoint of the
+    // two swapped cells on a breathing radius (startComboOrbit; render tags the pair's
+    // cells .combo-orbit so their own art hides under the actors). Both are consumed at
+    // the pick (playTap), where they settle back into their cells and throb through the
+    // distribution. The board is held still while choosing, so nothing falls into or out
+    // of those cells meanwhile.
     // Choosing state first, THEN release — see the note above: the other order let
     // the refill start under the player's own colour pick.
     choosingRainbow={r:ball.r,c:ball.c,
       convertTo:partner.pu==='helicopter'?'helicopter':partner.pu==='bomb'?'bomb':'rocket',
       pair:[[a.r,a.c],[b.r,b.c]], pus:[a.pu,b.pu]};
-    SFX.comboSpin();
+    startComboOrbit(choosingRainbow.pair,choosingRainbow.pus);
+    SFX.powerUp();   // placeholder voice for the orbit (Jed: the power-up chime, for now)
     Motion.releaseChain(chain);
     afterFallsLand(()=>render());
   }
@@ -8456,7 +8463,10 @@ function comboConvertAndDetonate(src,gemIdx){
   const HIT_MS=110; // same pace as the solo Ball's laser sweep
   let i=0;
   if(convertOrder.length)SFX.laserStart();   // the tesla-coil "zzz" runs for the whole sweep
-  const ballGone=convertOrder.length?makeBallActor(src.r,src.c):()=>{};   // the Ball stays in sight while it converts
+  // The Ball AND its partner throb in their own swapped cells while the PUs are handed out,
+  // then clear (ballGone, at the end of the sweep) before the first converted PU detonates.
+  const ballGone=src.pair?makeComboPairActors(src.pair,src.pus)
+    :(convertOrder.length?makeBallActor(src.r,src.c):()=>{});
   const convertNext=()=>{
     if(i>=convertOrder.length){SFX.laserStop();ballGone();setTimeout(deploy,180/spd());return;}   // last laser landed: zzz ends, Ball fades
     const [r,c]=convertOrder[i++];
@@ -8677,6 +8687,75 @@ function makeBallActor(r,c){
     setTimeout(()=>actor.remove(),180);
   };
 }
+// ── BALL+PU ORBIT (Jed 2026-12-03) ────────────────────────────────────────────
+// While the player picks a colour, the Ball and its partner circle the MIDPOINT of the
+// two swapped cells, opposite each other, on a radius that breathes out and back in.
+// At t=0 the radius is half a cell, so each actor starts exactly on its own cell — no
+// jump. Pure DOM overlay in board-wrap; the board data never moves. cellPos is read
+// every frame, so a resize/rotate mid-orbit stays on target.
+let comboOrbit=null;   // {raf, actors} while circling
+function startComboOrbit(pair,pus){
+  stopComboOrbit();                                  // never two orbits
+  const wrap=document.getElementById('board-wrap');
+  if(!wrap)return;
+  const actors=pair.map(([r,c],k)=>{
+    const p=cellPos(r,c);                            // parked on its own cell until the first frame
+    const a=document.createElement('div');
+    a.style.cssText=`position:absolute;width:${CELL_SIZE}px;height:${CELL_SIZE}px;`
+      +`pointer-events:none;z-index:22;display:flex;align-items:center;justify-content:center;`
+      +`left:${p.x-CELL_SIZE/2}px;top:${p.y-CELL_SIZE/2}px;`;
+    a.innerHTML=puSVG(pus[k],gemSize());
+    wrap.appendChild(a);
+    return a;
+  });
+  const t0=performance.now();
+  const ROT_MS=1400, BREATH_MS=1100;                 // one lap / one in-out breath
+  const step=now=>{
+    if(!comboOrbit||comboOrbit.actors!==actors)return;   // stopped (or replaced) meanwhile
+    const p0=cellPos(pair[0][0],pair[0][1]), p1=cellPos(pair[1][0],pair[1][1]);
+    const mx=(p0.x+p1.x)/2, my=(p0.y+p1.y)/2;
+    const base=Math.atan2(p0.y-my,p0.x-mx);          // actor 0 starts on its own cell
+    const t=(now-t0)*spd();
+    const ang=base+2*Math.PI*t/ROT_MS;
+    // radius: half a cell at rest, swelling to ~1.1 cells and back (sin² keeps it ≥ start)
+    const rad=CELL_SIZE*(0.5+0.6*Math.pow(Math.sin(Math.PI*t/BREATH_MS),2));
+    actors.forEach((a,k)=>{
+      const th=ang+k*Math.PI;                        // partner rides directly opposite
+      a.style.left=(mx+rad*Math.cos(th)-CELL_SIZE/2)+'px';
+      a.style.top =(my+rad*Math.sin(th)-CELL_SIZE/2)+'px';
+    });
+    comboOrbit.raf=requestAnimationFrame(step);
+  };
+  comboOrbit={raf:requestAnimationFrame(step),actors};
+}
+function stopComboOrbit(){
+  if(!comboOrbit)return;
+  cancelAnimationFrame(comboOrbit.raf);
+  comboOrbit.actors.forEach(a=>a.remove());
+  comboOrbit=null;
+}
+// The pair back in its own cells, THROBBING, while the Ball hands out the partner PUs.
+// Returns gone(): fade + shrink both away (called before the first converted PU fires).
+function makeComboPairActors(pair,pus){
+  const wrap=document.getElementById('board-wrap');
+  if(!wrap)return()=>{};
+  const actors=pair.map(([r,c],k)=>{
+    const p=cellPos(r,c);
+    const a=document.createElement('div');
+    a.className='combo-throb-actor';
+    a.style.cssText=`position:absolute;width:${CELL_SIZE}px;height:${CELL_SIZE}px;`
+      +`pointer-events:none;z-index:22;display:flex;align-items:center;justify-content:center;`
+      +`left:${p.x-CELL_SIZE/2}px;top:${p.y-CELL_SIZE/2}px;transition:opacity 160ms ease-out,transform 160ms ease-out;`;
+    a.innerHTML=`<div>${puSVG(pus[k],gemSize())}</div>`;   // inner div throbs; outer fades
+    wrap.appendChild(a);
+    return a;
+  });
+  let gone=false;
+  return ()=>{
+    if(gone)return; gone=true;
+    actors.forEach(a=>{a.style.opacity='0';a.style.transform='scale(0.4)';setTimeout(()=>a.remove(),180);});
+  };
+}
 function hopperJumpTo(r,c,tr,tc,onLand){
   hopperFlight(makeHopperActor(r,c),r,c,tr,tc,onLand);
 }
@@ -8791,7 +8870,7 @@ function playTap(r,c){
     if(src.convertTo){
       // the waiting pair is consumed NOW (goal events with it); the Ball actor takes over its cell
       src.pair.forEach(([pr,pc],k)=>{ if(board[pr][pc].pu===src.pus[k]){ board[pr][pc].pu=null; puFired(src.pus[k]); } });
-      SFX.comboSpinStop();
+      stopComboOrbit();   // the circling ends; comboConvertAndDetonate puts the pair back in its cells, throbbing
       comboConvertAndDetonate(src,board[r][c].gem);return;
     }
     // player-picked color rides the queue entry; chains it causes play out after
@@ -12033,9 +12112,10 @@ function clearChoosing(){
   // The state is only half of it — the CELLS carry the reticle as classes, and they
   // keep throbbing until something re-renders. Strip them here rather than depend on
   // a render that may not come (or may come after the player has already seen it).
-  document.querySelectorAll('.hopper-pick,.rainbow-pick,.booster-pick,.throb,.combo-throb')
-    .forEach(e=>e.classList.remove('hopper-pick','rainbow-pick','booster-pick','throb','combo-throb'));
-  if(window.SFX)SFX.comboSpinStop();   // leaving mid-combo: the spin goes with it
+  document.querySelectorAll('.hopper-pick,.rainbow-pick,.booster-pick,.throb,.combo-orbit')
+    .forEach(e=>e.classList.remove('hopper-pick','rainbow-pick','booster-pick','throb','combo-orbit'));
+  stopComboOrbit();                    // leaving mid-combo: the circling pair goes with it
+  if(window.SFX)SFX.comboSpinStop();   // and a Ball+Ball whoosh still running
 }
 function exitToGrid(){
   clearChoosing();   // no reticle survives leaving the board
