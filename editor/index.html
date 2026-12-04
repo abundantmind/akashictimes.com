@@ -5050,7 +5050,7 @@ function buildCellEl(r,c,dropping){
   }
   if(selCell&&selCell[0]===r&&selCell[1]===c)el.classList.add('throb');
   if(choosingRainbow&&cd.gem!==null&&!cd.pu)el.classList.add('rainbow-pick');
-  if(choosingRainbow&&choosingRainbow.pair&&choosingRainbow.pair.some(([pr,pc])=>pr===r&&pc===c))el.classList.add('combo-orbit'); // the combo pair, circling (actors carry the art)
+  if(comboOrbit&&comboOrbit.pair.some(([pr,pc])=>pr===r&&pc===c))el.classList.add('combo-orbit'); // a combo pair circling (actors carry the art)
   if(choosingGrasshopper&&!choosingGrasshopper.excluded.has(r+','+c)&&(cd.gem!==null||cd.pu||cd.obs||isTire(r,c)))el.classList.add('hopper-pick'); // a tire is a legal landing (Jed 2026-10-12)
   // Armed booster: same crosshair reticle as Grasshopper/Akasha Ball targeting
   // (Jed 2026-07-21). Applies to all boosters — each is arm-then-tap-a-target.
@@ -8405,7 +8405,24 @@ function startPUCombo(dr,dc,sr,sc,chain){
   // another tap. Engine 1 hid this: `animating=false` cleared everyone's state.
   chain=chain||Motion.newChain('combo');
   Motion.claim(chain+'/combo-swap');
-
+  // EVERY COMBO CIRCLES FIRST (Jed 2026-12-04). The swapped pair orbits the midpoint of
+  // its two cells (startComboOrbit). Combos that wait on the player (Ball+PU colour pick,
+  // Grasshopper+PU landing pick) circle until the pick. The rest have no question to ask,
+  // so they circle for ONE BREATH (COMBO_ORBIT_MS: the radius swells and comes back to
+  // half a cell) and then fire exactly as before. The board stays claimed meanwhile, and
+  // both PUs stay in the data until their branch consumes them.
+  const pair=[[a.r,a.c],[b.r,b.c]], pus=[a.pu,b.pu];
+  const timed=['fly+fly','fly+scarab','scarab+scarab','hopper+hopper','ball+ball'].includes(key);
+  if(timed){
+    if(key==='ball+ball')SFX.comboSpin();   // the fan-on-a-rope whoosh belongs to Ball+Ball (Jed 2026-12-03)
+    else SFX.orbitLoop();                   // everyone else: the power-up chime on repeat while circling
+    startComboOrbit(pair,pus,{ms:COMBO_ORBIT_MS,then:()=>{SFX.orbitLoopStop();fireCombo();}});
+  }else{
+    startComboOrbit(pair,pus);              // circles until the player's pick stops it
+    SFX.orbitLoop();
+  }
+  if(!timed)fireCombo();                    // the choosing combos set up their reticle now
+  function fireCombo(){
   if(key==='fly+fly'){            // #7 — cross: full row + full column from the destination
     consume(a);consume(b);
     applyEffects([],dr,dc,[{pu:'rocket_h',r:dr,c:dc},{pu:'rocket_v',r:dr,c:dc}],chain);
@@ -8434,7 +8451,6 @@ function startPUCombo(dr,dc,sr,sc,chain){
     afterFallsLand(()=>render()); // and the vibe lands on cells that have stopped
   }else if(key==='ball+ball'){    // #10 — one hit point to the ENTIRE board
     consume(a);consume(b);
-    SFX.comboSpin();      // the fan-on-a-rope whoosh belongs to Ball+Ball (Jed 2026-12-03; still a touch long)
     ballBallSmoke(dr,dc); // eye-candy: charcoal circle swells to cover the whole grid, then collapses (overlay only)
     // EVERY active cell takes ONE DIRECT HIT (Jed 2026-11-29): 1-HP objects are wiped out,
     // every other object loses 1 HP (one hit per phase, so splash never adds a second); a Zeer
@@ -8457,13 +8473,13 @@ function startPUCombo(dr,dc,sr,sc,chain){
     // the refill start under the player's own colour pick.
     choosingRainbow={r:ball.r,c:ball.c,
       convertTo:partner.pu==='helicopter'?'helicopter':partner.pu==='bomb'?'bomb':'rocket',
-      pair:[[a.r,a.c],[b.r,b.c]], pus:[a.pu,b.pu]};
-    startComboOrbit(choosingRainbow.pair,choosingRainbow.pus);
-    SFX.orbitLoop(); // the power-up chime on repeat until the colour pick (placeholder voice, Jed)
+      pair, pus};   // orbit + chime already running (top of startPUCombo) until the pick
     Motion.releaseChain(chain);
     afterFallsLand(()=>render());
   }
+  }   // fireCombo
 }
+const COMBO_ORBIT_MS=1100;   // one breath of the orbit before a no-question combo fires
 
 // Ball-family conversion (#3/#5/#6) — STAGED (Jed's redesign, 2026-07-09).
 // Phase A: the Ball lasers each chosen-color tile IN READING ORDER; each hit
@@ -8729,8 +8745,11 @@ function makeBallActor(r,c){
 // At t=0 the radius is half a cell, so each actor starts exactly on its own cell — no
 // jump. Pure DOM overlay in board-wrap; the board data never moves. cellPos is read
 // every frame, so a resize/rotate mid-orbit stays on target.
-let comboOrbit=null;   // {raf, actors} while circling
-function startComboOrbit(pair,pus){
+var comboOrbit=null;   // {raf, actors, pair, timer} while circling — var: render() may read it before this line runs
+// opts.ms + opts.then: a TIMED orbit (combos with no reticle) — circles for ms, stops
+// itself, then fires. stopComboOrbit() from anywhere else (leaving the board) cancels the
+// timer WITHOUT firing, so a combo never detonates onto a board it no longer belongs to.
+function startComboOrbit(pair,pus,opts){
   stopComboOrbit();                                  // never two orbits
   const wrap=document.getElementById('board-wrap');
   if(!wrap)return;
@@ -8747,11 +8766,10 @@ function startComboOrbit(pair,pus){
   // SPIN LIKE A SKATER (Jed 2026-12-03): the angular speed rises as the radius shrinks —
   // ω = K / r. K is set so the AVERAGE lap rate is ORBIT_X × the original 1.4s lap.
   // r(t) = a + b·sin²(πt/B) in cells (a=.5, b=.6); the time-average of 1/r over a breath is
-  // 1/√(a(a+b)), so K = Ω_avg·√(a(a+b)) keeps the average exact. ?orbit=2|3|4 picks the
-  // multiplier while Jed compares (default 2).
+  // 1/√(a(a+b)), so K = Ω_avg·√(a(a+b)) keeps the average exact.
+  // Jed picked 3× (2026-12-04).
   const A=0.5, Bw=0.6, BREATH_MS=1100;               // radius at rest / swell / one in-out breath
-  const qx=+new URLSearchParams(location.search).get('orbit');
-  const ORBIT_X=[2,3,4].includes(qx)?qx:2;
+  const ORBIT_X=3;
   const OMEGA_AVG=ORBIT_X*2*Math.PI/1400;            // rad per ms, averaged over a breath
   const K=OMEGA_AVG*Math.sqrt(A*(A+Bw));
   const t0=performance.now();
@@ -8773,10 +8791,16 @@ function startComboOrbit(pair,pus){
     });
     comboOrbit.raf=requestAnimationFrame(step);
   };
-  comboOrbit={raf:requestAnimationFrame(step),actors};
+  comboOrbit={raf:requestAnimationFrame(step),actors,pair,timer:null};
+  if(opts&&opts.ms)comboOrbit.timer=setTimeout(()=>{ // timed: circle, then land and fire
+    if(!comboOrbit||comboOrbit.actors!==actors)return;
+    comboOrbit.timer=null; stopComboOrbit(); render(null);
+    opts.then&&opts.then();
+  },opts.ms/spd());
 }
 function stopComboOrbit(){
   if(!comboOrbit)return;
+  if(comboOrbit.timer)clearTimeout(comboOrbit.timer); // a timed combo cancelled: it never fires
   cancelAnimationFrame(comboOrbit.raf);
   comboOrbit.actors.forEach(a=>a.remove());
   comboOrbit=null;
@@ -8934,6 +8958,7 @@ function playTap(r,c){
     if(!cd2||!cd2.active||choosingGrasshopper.excluded.has(k)||(cd2.gem===null&&!cd2.pu&&!cd2.obs&&!isTire(r,c))) return; // a tire is a legal target: the landing knocks off one HP
     const hop=choosingGrasshopper;
     choosingGrasshopper=null;
+    if(hop.comboPartner){ stopComboOrbit(); SFX.orbitLoopStop(); }   // a combo pair stops circling at the landing pick
     const chain=Motion.newChain('hopper');
     Motion.claim(chain+'/hopper-jump');
     // The Grasshopper stayed visible while the player chose — NOW he jumps:
