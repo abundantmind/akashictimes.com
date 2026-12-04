@@ -18,6 +18,10 @@ window.runInvariants = async function(){
   // makes them flaky (they assert on hint layering that a stray render() disturbs).
   // Play-only vs editor-only never collide in real use — only here. Restored below.
   try{ if(window.__stallInterval){ clearInterval(window.__stallInterval); window.__stallInterval=null; } }catch(e){}
+  // THE SUITE RUNS SILENT (Jed 2026-12-04, mid-movie: chimes and thuds from a test run
+  // aren't something to listen to). Mute in memory only — never touches the saved
+  // mute setting — and restore whatever it was in the finally below.
+  const _wasMuted=window.SFX?SFX.muted:false; if(window.SFX)SFX.muted=true;
   const results=[]; let pass=0, fail=0;
   const ok=(name,cond,detail)=>{ const p=!!cond; results.push({name,pass:p,detail}); p?pass++:fail++; };
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1942,6 +1946,41 @@ window.runInvariants = async function(){
       choosingRainbow=null; choosingGrasshopper=null; Motion.releaseAll(); playing=false;
     }
 
+    // ═══ 11p2. EVERY COMBO CIRCLES FIRST ═════════════════════════════════════
+    // Jed 2026-12-04: the orbit belongs to every PU combination. A combo with no
+    // question to ask (Fly⇄Fly here) circles for one breath, THEN fires; leaving the
+    // board mid-orbit cancels it without firing onto whatever board comes next.
+    {
+      const setup=async()=>{
+        await startPlayerLevel(1,false); await wait(45); Motion.releaseAll();
+        for(let r=0;r<R;r++)for(let c=0;c<C;c++){const cd=board[r][c];
+          cd.active=true;cd.obs=null;cd.item=null;cd.pu=null;cd.puClover=false;cd.startEmpty=false;cd.sub=null;
+          cd.gem=GEM_POOL[(r+c)%3];}
+        playing=true; playerMode=true; selCell=null; choosingRainbow=null; choosingGrasshopper=null;
+        board[3][3].gem=null; board[3][3].pu='rocket_h';
+        board[3][4].gem=null; board[3][4].pu='rocket_v';
+        startPUCombo(3,4,3,3,Motion.newChain('swap'));
+      };
+      await setup(); await wait(120);
+      ok('orbit · a Fly⇄Fly pair circles before it fires',
+         !!(comboOrbit&&comboOrbit.actors.length===2)&&board[3][3].pu==='rocket_h'&&board[3][4].pu==='rocket_v',
+         {orbit:!!comboOrbit,pus:[board[3][3].pu,board[3][4].pu]});
+      for(let i=0;i<40&&comboOrbit;i++) await wait(50);
+      ok('orbit · after one breath it stops and the combo fires', !comboOrbit&&!board[3][3].pu&&!board[3][4].pu,
+         {orbit:!!comboOrbit,pus:[board[3][3].pu,board[3][4].pu]});
+      // let the first combo's beams finish — a row-3 rocket still in flight would take the next pair
+      // (settled AND nothing claimed — the first combo's chain still had timers pending after the board looked still)
+      for(let i=0;i<160&&(Motion.tags().length||!boardSettled());i++) await wait(50);
+      await wait(400);
+      endShowNow(); Motion.releaseAll();
+      await setup(); await wait(120);
+      clearChoosing();   // leaving the board mid-orbit
+      await wait(COMBO_ORBIT_MS+300);
+      ok('orbit · leaving mid-orbit cancels the combo (nothing fires)', !comboOrbit&&board[3][3].pu==='rocket_h'&&board[3][4].pu==='rocket_v',
+         {orbit:!!comboOrbit,pus:[board[3][3].pu,board[3][4].pu]});
+      choosingRainbow=null; choosingGrasshopper=null; Motion.releaseAll(); playing=false;
+    }
+
     // ═══ 11q. A WON LEVEL PLAYS OUT, THEN CELEBRATES ══════════════════════════
     // REVERSED 2026-11-18 (Jed: "Let's not start the victory display until the game
     // board cascades have completely finished."). The win now waits for the board to
@@ -2773,7 +2812,7 @@ window.runInvariants = async function(){
     }
 
   } catch(e){ ok('SUITE THREW', false, e.message); }
-  finally { window.requestAnimationFrame=_raf; window.removeEventListener('error',onerr); }
+  finally { window.requestAnimationFrame=_raf; window.removeEventListener('error',onerr); if(window.SFX)SFX.muted=_wasMuted; }
   ok('no uncaught console errors during run', errs.length===0, errs.slice(0,4));
   return {pass, fail, total:pass+fail, failures:results.filter(r=>!r.pass)};
 };
