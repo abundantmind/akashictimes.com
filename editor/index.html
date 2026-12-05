@@ -2966,6 +2966,15 @@ const SFX = {
   // Pixabay "cartoon boing" #92413 (uploader freesound_community; Pixabay Content License):
   // the clip holds three boings (0.24s, 3.08s, 6.76s), each cut to 0.42s, 80ms fade, +13dB.
   tireHit(n)   { this.scatter('./sfx/tire-boing-' + n + '.mp3', 0.8, 3); },
+  // WINDOW WARP — a gem leaving through a blue Exit for its orange Re-entry (Jed 2026-12-05).
+  // Pixabay "teleport" #14639 (uploader freesound_community; Pixabay Content License): the
+  // whole 0.52s clip (Jed's pick), 50ms fade, -6dB. At most 2 at once: a refill can stream
+  // several gems through windows in the same wave.
+  windowWarp() { this.scatter('./sfx/window-warp.mp3', 0.6, 2); },
+  // BARRIER BREAK — a yellow barrier broken by a blast (Jed 2026-12-05). Pixabay "small rock
+  // break" #194553 (uploader lordsonny; Pixabay Content License): 0.04s +0.70s (Jed's pick
+  // of 0.40/0.70/1.00), 150ms fade, -7dB. One per barrier, at most 3 at once.
+  barrierBreak(){ this.scatter('./sfx/barrier-break.mp3', 0.7, 3); },
   // ── AKASHA BALL LASER (Jed 2026-11-29) ───────────────────────────────────────────
   // A real recording, Pixabay "big tesla coil sound (cut)" #71907 (uploader freesound_community;
   // Pixabay Content License: free for commercial use, no attribution needed). It replaced
@@ -6824,6 +6833,7 @@ function breakBarriers(cells){
     if(cd.wallE==='breakable'&&inSet.has(r+','+(c+1))){ cd.wallE=null; broke++; if(window.spawnFragments)spawnFragments(r,c,4,'#f2c230'); }
     if(cd.wallS==='breakable'&&inSet.has((r+1)+','+c)){ cd.wallS=null; broke++; if(window.spawnFragments)spawnFragments(r,c,4,'#f2c230'); }
   });
+  for(let i=0;i<Math.min(broke,3);i++)SFX.barrierBreak();   // a brick break per barrier, at most 3 at once (Jed 2026-12-05)
   return broke;
 }
 // ═══ WINDOWS (Jed 2026-10-07; were "portals") ═════════════════════════════════
@@ -9694,6 +9704,7 @@ function gravityWithMap(){
       if(!emptyActive(nr,nc))return;
       const [dr,dc]=vecAt(r,c), [edr,edc]=vecAt(nr,nc);
       step(r,c,nr,nc,[{r:r+dr,c:c+dc},{r:nr-edr,c:nc-edc,jump:true}]);
+      SFX.windowWarp();   // through the window (Jed 2026-12-05)
       progress=true;
     });
     // 2) DIAGONAL SLIP — into cells whose straight feed is blocked FOREVER,
