@@ -2625,18 +2625,30 @@ const SFX = {
   _popBuf: null,
   _popLast: 1,
   POP_GAIN: 0.9,
-  async pop() {
+  // CASCADE CLIMB (Jed 2026-12-05, picked "B" whole steps): each match pass in the SAME
+  // chain (one move and its cascade) pops a whole step higher than the last — base, +2,
+  // +4, +6, +8 semitones — and holds at the top from the 5th pass on. A new move is a new
+  // chain, so it starts back at the base. The random wobble is kept but small (±1%) so
+  // the steps stay clear.
+  POP_STEPS: [0, 2, 4, 6, 8],                                        // semitones per pass
+  _popPass: {},                                                      // chain id → passes so far
+  popEnd(chain) { delete this._popPass[chain]; },                    // the chain has settled
+  async pop(chain) {
     const ctx = this._live(); if (!ctx) return;
+    const n = chain ? (this._popPass[chain] || 0) : 0;
+    if (chain) this._popPass[chain] = n + 1;                         // count even before decode
     if (!this._popBuf) {
       const bytes = await this._popBytes; if (!bytes) return;       // offline / missing: silent
       try { this._popBuf = await ctx.decodeAudioData(bytes.slice(0)); } catch (e) { return; }
     }
+    const step = this.POP_STEPS[Math.min(n, this.POP_STEPS.length - 1)];
     let rate = 1;
-    for (let k = 0; k < 6; k++) {                                    // a new pitch, not the last one's
-      rate = 0.96 + Math.random() * 0.08;
-      if (Math.abs(rate - this._popLast) > 0.015) break;
+    for (let k = 0; k < 6; k++) {                                    // a new wobble, not the last one's
+      rate = 0.99 + Math.random() * 0.02;
+      if (Math.abs(rate - this._popLast) > 0.004) break;
     }
     this._popLast = rate;
+    rate *= Math.pow(2, step / 12);                                  // up the ladder
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._popBuf; src.playbackRate.value = rate; g.gain.value = this.POP_GAIN;
     src.connect(g).connect(ctx.destination); src.start();
@@ -7988,6 +8000,7 @@ window._stallTick=stallTick;
 
 function cascadeEnd(chain){
   updStats();
+  SFX.popEnd(chain);   // the cascade climb starts over on the next move
   // If a player-activated Grasshopper is waiting for fly-to target, enter choosing state
   // Only the chain that swapped the Grasshopper may open its reticle (see the
   // stamp in doSwap). A pending choose belonging to another chain waits for it.
@@ -9345,7 +9358,7 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   // nothing for THIS pass to do, and it must end its chain rather than loop.
   if(!chosen.length){ cascadeEnd(chain); return; }
   const toClear=[];
-  SFX.pop(); // ONE pop for the pass — simultaneous matches are one event, not a stutter
+  SFX.pop(chain); // ONE pop for the pass — simultaneous matches are one event; each later pass of this chain climbs a whole step
   // A pass that forms any power-up (Grasshopper/Dragonfly/Scarab/Ball) also plays the
   // power-up chime, once, on top of the pop. Generator drops aren't "made", so stay quiet.
   if(chosen.some(p=>['helicopter','rocket_h','rocket_v','bomb','rainbow'].includes(p.type)))SFX.powerUp();
