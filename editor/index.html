@@ -2975,6 +2975,11 @@ const SFX = {
   // break" #194553 (uploader lordsonny; Pixabay Content License): 0.04s +0.70s (Jed's pick
   // of 0.40/0.70/1.00), 150ms fade, -7dB. One per barrier, at most 3 at once.
   barrierBreak(){ this.scatter('./sfx/barrier-break.mp3', 0.7, 3); },
+  // GOAL BELL (Jed 2026-12-05) — rings for EACH Ankh collected, and when ANY goal is met.
+  // Pixabay "bell sound effect" #613873 (uploader soundreality; Pixabay Content License):
+  // 0.04s +1.0s (Jed's pick of 0.6/1.0/1.4), fading over its last 0.4s, -3dB. Decided per
+  // HUD update by goalBells(), so several goals ticking together ring once (cap 1).
+  goalBell()   { this.scatter('./sfx/goal-bell.mp3', 0.75, 1); },
   // ── AKASHA BALL LASER (Jed 2026-11-29) ───────────────────────────────────────────
   // A real recording, Pixabay "big tesla coil sound (cut)" #71907 (uploader freesound_community;
   // Pixabay Content License: free for commercial use, no attribution needed). It replaced
@@ -11988,7 +11993,22 @@ function dismissQIntro(){
 
 function playerTally(gemIdx){ playerGoals.forEach(g=>{ if(g.gemIdx===gemIdx) g.have++; }); }
 
+// GOAL BELL — which goal ticks ring (Jed 2026-12-05, option "a"): every Ankh collected,
+// plus the moment ANY goal reaches its count (gem goals tick dozens of times, so they ring
+// only when done). g._rang = the 'have' already heard; it rides along in Undo snapshots,
+// so rewinding never re-rings, and redoing the move rings again.
+function goalBells(){
+  if(!playerMode)return;
+  let ring=false;
+  playerGoals.forEach(g=>{
+    const prev=g._rang||0;
+    if(g.have>prev&&(g.kind==='key'||(g.have>=g.need&&prev<g.need)))ring=true;
+    g._rang=g.have;
+  });
+  if(ring)SFX.goalBell();
+}
 function updatePlayerHUD(){
+  goalBells();   // ring before a possible win (the last goal met still gets its bell)
   // A goal may have just been met by whatever called us — end it here rather than
   // waiting for the board to go quiet, which on a swarm is many seconds of a decided
   // game (see winNow / Jed's Township note).
