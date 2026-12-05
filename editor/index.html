@@ -2704,10 +2704,11 @@ const SFX = {
   // Content License, commercial use OK) — a fan whirled on a rope: louder and higher to a
   // peak, then back down. Jed: half the spins → the last 3.7s of the 7.5s file, with a
   // 1.5s fade-in so it rises from silence the way it falls. Jed 2026-12-03: it belongs to
-  // BALL+BALL (plays out in full; still a touch long). comboSpinStop fades it (0.3s) when
-  // the player leaves the board mid-whoosh.
+  // BALL+BALL. Jed 2026-12-05: cut to 1.0s (0.6–1.6s of the old file, the loudest spins,
+  // 0.3s fade-in / 0.4s fade-out), played 3× back to back while the Balls circle
+  // (comboSpin(3)). comboSpinStop fades it (0.3s) when the player leaves the board mid-whoosh.
   _spin: null,
-  async comboSpin() {
+  async comboSpin(times) {
     const ctx = this._live(); if (!ctx) return;
     this.comboSpinStop();                                            // never two spins at once
     const clip = this._clipBytes('./sfx/combo-spin.mp3');
@@ -2717,7 +2718,10 @@ const SFX = {
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = clip.buf; g.gain.value = 0.9;
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(ctx.destination);
+    const n = Math.max(1, times || 1);                               // back-to-back whooshes
+    if (n > 1) { src.loop = true; src.start(); src.stop(ctx.currentTime + n * clip.buf.duration); }
+    else src.start();
     const me = { src, g }; this._spin = me;
     src.onended = () => { if (this._spin === me) this._spin = null; };
   },
@@ -8502,9 +8506,16 @@ function startPUCombo(dr,dc,sr,sc,chain){
   const pair=[[a.r,a.c],[b.r,b.c]], pus=[a.pu,b.pu];
   const timed=['fly+fly','fly+scarab','scarab+scarab','hopper+hopper','ball+ball'].includes(key);
   if(timed){
-    if(key==='ball+ball')SFX.comboSpin();   // the fan-on-a-rope whoosh belongs to Ball+Ball (Jed 2026-12-03)
-    else SFX.orbitLoop();                   // everyone else: the power-up chime on repeat while circling
-    startComboOrbit(pair,pus,{ms:COMBO_ORBIT_MS,then:()=>{SFX.orbitLoopStop();fireCombo();}});
+    if(key==='ball+ball'){
+      // BALL+BALL (Jed 2026-12-05): the 1.0s whoosh plays 3× while the Balls circle, one
+      // whoosh per breath of the orbit (BALLBALL_BREATH_MS), then the wipe fires.
+      SFX.comboSpin(BALLBALL_SPINS);
+      startComboOrbit(pair,pus,{ms:BALLBALL_SPINS*BALLBALL_BREATH_MS,breath:BALLBALL_BREATH_MS,
+        then:()=>{SFX.comboSpinStop();fireCombo();}});   // stop = no-op at normal speed (it's just ended)
+    }else{
+      SFX.orbitLoop();                      // everyone else: the power-up chime on repeat while circling
+      startComboOrbit(pair,pus,{ms:COMBO_ORBIT_MS,then:()=>{SFX.orbitLoopStop();fireCombo();}});
+    }
   }else{
     startComboOrbit(pair,pus);              // circles until the player's pick stops it
     SFX.orbitLoop();
@@ -8568,6 +8579,7 @@ function startPUCombo(dr,dc,sr,sc,chain){
   }   // fireCombo
 }
 const COMBO_ORBIT_MS=1100;   // one breath of the orbit before a no-question combo fires
+const BALLBALL_SPINS=3, BALLBALL_BREATH_MS=1000;   // Ball+Ball: 3 breaths × the 1.0s whoosh (Jed 2026-12-05)
 
 // Ball-family conversion (#3/#5/#6) — STAGED (Jed's redesign, 2026-07-09).
 // Phase A: the Ball lasers each chosen-color tile IN READING ORDER; each hit
@@ -8856,7 +8868,8 @@ function startComboOrbit(pair,pus,opts){
   // r(t) = a + b·sin²(πt/B) in cells (a=.5, b=.6); the time-average of 1/r over a breath is
   // 1/√(a(a+b)), so K = Ω_avg·√(a(a+b)) keeps the average exact.
   // Jed picked 3× (2026-12-04).
-  const A=0.5, Bw=0.6, BREATH_MS=1100;               // radius at rest / swell / one in-out breath
+  const A=0.5, Bw=0.6;                               // radius at rest / swell (cells)
+  const BREATH_MS=(opts&&opts.breath)||1100;         // one in-out breath (Ball+Ball: 1000, one per whoosh)
   const ORBIT_X=3;
   const OMEGA_AVG=ORBIT_X*2*Math.PI/1400;            // rad per ms, averaged over a breath
   const K=OMEGA_AVG*Math.sqrt(A*(A+Bw));
