@@ -2914,6 +2914,41 @@ const SFX = {
     src.connect(g).connect(ctx.destination);
     src.start(ctx.currentTime + Math.random() * 0.05);               // scattered, not in lockstep
   },
+  // ── SCATTERED ONE-SHOTS (Jed 2026-12-05) ─────────────────────────────────────────
+  // Shared player for hit sounds that can land several at once (chains, crates, clover):
+  // each play gets a small random delay (0–50ms), pitch and level so simultaneous hits read
+  // as several things, not one louder one — the Shedeh-jar idea. At most `cap` start in any
+  // 60ms window (a blast hitting 9 crates is 3 cracks, not 9 stacked).
+  _scatterRecent: {},
+  async scatter(url, gain, cap) {
+    const ctx = this._live(); if (!ctx) return;                      // muted / no tap yet: silent
+    const now = performance.now();
+    const rec = (this._scatterRecent[url] || []).filter(t => now - t < 60);
+    if (rec.length >= (cap || 3)) { this._scatterRecent[url] = rec; return; }
+    rec.push(now); this._scatterRecent[url] = rec;
+    const clip = this._clipBytes(url);
+    if (!clip.buf) {
+      const bytes = await clip.bytes; if (!bytes) return;            // offline / missing: silent
+      try { clip.buf = await ctx.decodeAudioData(bytes.slice(0)); } catch (e) { return; }
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = clip.buf; src.playbackRate.value = 0.92 + Math.random() * 0.16;
+    g.gain.value = gain * (0.8 + Math.random() * 0.2);
+    src.connect(g).connect(ctx.destination);
+    src.start(ctx.currentTime + Math.random() * 0.05);
+  },
+  // CHAIN HIT — every hit point off a chain. Pixabay "chain rattling prison" #370007
+  // (uploader tanweraman; Pixabay Content License, commercial use OK): its first rattle,
+  // 0.20s +0.45s (Jed's pick of 0.30/0.45/0.60), 80ms fade, +6dB.
+  chainHit()   { this.scatter('./sfx/chain-hit.mp3', 0.7, 3); },
+  // CRATE HIT — every hit point off a crate. Pixabay "wood crack 1" #105890 (uploader
+  // freesound_community; Pixabay Content License): its first crack, 0.10s +0.60s (Jed's
+  // pick of 0.25/0.40/0.60), 100ms fade. The clip peaks at full scale, so gain is low.
+  crateHit()   { this.scatter('./sfx/crate-hit.mp3', 0.5, 3); },
+  // CLOVER PLANT — one dig per cell planted (capped 3 at once). Pixabay "shovel" #36732
+  // (uploader freesound_community; Pixabay Content License): the dig, 0.30s +0.30s (Jed's
+  // pick of 0.20/0.30/0.40), 60ms fade, +9dB.
+  cloverPlant(){ this.scatter('./sfx/clover-plant.mp3', 0.8, 3); },
   // ── AKASHA BALL LASER (Jed 2026-11-29) ───────────────────────────────────────────
   // A real recording, Pixabay "big tesla coil sound (cut)" #71907 (uploader freesound_community;
   // Pixabay Content License: free for commercial use, no attribution needed). It replaced
@@ -6827,6 +6862,8 @@ function damageChain(r,c){
   const wasLeaf=isLeafy(r,c);
   if(wasLeaf)SFX.leafHit(); // every hit point off a leaf = the crash (last hit included)
   const wasCrate=isCrate(r,c); // capture BEFORE obs is walked down — the crate-goal tick fires on its full break
+  if(wasCrate)SFX.crateHit();                                       // every hit point off a crate = the wood crack (Jed 2026-12-05)
+  else if(/^bind/.test(board[r][c].obs||''))SFX.chainHit();       // every hit point off a chain = the rattle (Jed 2026-12-05)
   const wasFog=isFog(r,c);
   const left=CHAIN_DOWN[board[r][c].obs];
   board[r][c].obs=left;
@@ -7312,6 +7349,7 @@ function plantClover(cells,force){
     if(isCrate(r,c)||isFog(r,c)||isTire(r,c)||isZeer(r,c))return;
     cd.sub='clover';planted++;
   });
+  for(let i=0;i<Math.min(planted,3);i++)SFX.cloverPlant();   // a dig per cell planted, at most 3 at once (Jed 2026-12-05)
   if(planted&&playerMode){
     playerGoals.forEach(g=>{if(g.kind==='plant')g.have=Math.min(g.need,g.have+planted);});
     updatePlayerHUD();
