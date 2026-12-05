@@ -2961,6 +2961,11 @@ const SFX = {
   // (uploader freesound_community; Pixabay Content License): the dig, 0.30s +0.30s (Jed's
   // pick of 0.20/0.30/0.40), 60ms fade, +9dB.
   cloverPlant(){ this.scatter('./sfx/clover-plant.mp3', 0.8, 3); },
+  // TIRE HIT — a cartoon boing per hit, a DIFFERENT boing for each of the tire's three hits
+  // (Jed 2026-12-05): hit off a 3 = boing 1, off a 2 = boing 2, the clearing hit = boing 3.
+  // Pixabay "cartoon boing" #92413 (uploader freesound_community; Pixabay Content License):
+  // the clip holds three boings (0.24s, 3.08s, 6.76s), each cut to 0.42s, 80ms fade, +13dB.
+  tireHit(n)   { this.scatter('./sfx/tire-boing-' + n + '.mp3', 0.8, 3); },
   // ── AKASHA BALL LASER (Jed 2026-11-29) ───────────────────────────────────────────
   // A real recording, Pixabay "big tesla coil sound (cut)" #71907 (uploader freesound_community;
   // Pixabay Content License: free for commercial use, no attribution needed). It replaced
@@ -6774,6 +6779,7 @@ function isTire(r,c){return isTireId(board[r][c].item);}
 // One hit off a tire: 3 → 2 → 1 → gone (the cell is then empty and gravity refills it).
 // Detonations (clearCell) and adjacent MATCHES (the resolver's splash) both land here.
 function damageTire(r,c){
+  SFX.tireHit({tire3:1,tire2:2,tire1:3}[board[r][c].item]||3);   // each hit its own boing (Jed 2026-12-05)
   const left=TIRE_DOWN[board[r][c].item];
   board[r][c].item=left;
   if(left)return;
