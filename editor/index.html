@@ -1772,7 +1772,7 @@ en:{
   plantHelp:n=>({title:'Plant '+n+' Clover',
     text:'Make a match with a gem standing on clover to plant clover under every gem in the match. Power-up blasts that touch clover plant their whole area — and a Grasshopper plants wherever it lands. Cover the board!'}),
   eggHelp:n=>({title:'Find '+n+' Easter Eggs',
-    text:'Easter eggs are hidden under leaves — any color counts. Match right next to a leaf (or hit it with a power-up blast) to tear it away — the last hit frees the egg and collects it. Leaves without eggs hold gems hostage the same way.'}),
+    text:'Easter eggs are hidden under covers — any color counts. Match right next to a cover (or hit it with a power-up blast) to tear it away — the last hit frees the egg and collects it. Covers without eggs hold gems hostage the same way.'}),
   keyHelp:n=>({title:'Collect '+n+' Keys',
     text:'Keys drop straight down. Clear the gems beneath a key so it falls, and the moment it reaches the bottom it exits and is collected. Open a clean path to the bottom for each key.'}),
   shedehHelp:n=>({title:'Collect '+n+' Shedeh',
@@ -5675,14 +5675,16 @@ const OBS_TYPES=[
   {id:'bind1',   label:'CH1', color:'#8a8a8a', desc:'Chain 1HP',         layer:'obs', hp:1},
   {id:'bind2',   label:'CH2', color:'#6a6a6a', desc:'Chain 2HP',         layer:'obs', hp:2},
   {id:'bind3',   label:'CH3', color:'#4a4a4a', desc:'Chain 3HP',         layer:'obs', hp:3},
-  {id:'leaf1',   splash:'soft', label:'LF1', color:'#4a8a3a', desc:'Leaf 1HP',          layer:'obs', hp:1},
-  {id:'leaf2',   splash:'soft', label:'LF2', color:'#2a6a1a', desc:'Leaf 2HP',          layer:'obs', hp:2},
-  {id:'leaf3',   splash:'soft', label:'LF3', color:'#1a5a0a', desc:'Leaf 3HP',          layer:'obs', hp:3},
+  // COVER (Jed 2026-12-05): player/editor-facing name is "cover" — no other game's terms.
+  // The internal id stays 'leaf1..3' so every saved level, draft and published bundle still loads.
+  {id:'leaf1',   splash:'soft', label:'CV1', color:'#4a8a3a', desc:'Cover 1HP',         layer:'obs', hp:1},
+  {id:'leaf2',   splash:'soft', label:'CV2', color:'#2a6a1a', desc:'Cover 2HP',         layer:'obs', hp:2},
+  {id:'leaf3',   splash:'soft', label:'CV3', color:'#1a5a0a', desc:'Cover 3HP',         layer:'obs', hp:3},
   {id:'crate1',  splash:'hard', label:'BX1', color:'#8a6a3a', desc:'Crate 1HP',         layer:'obs', solid:true, hp:1, stageResident:true},
   {id:'crate2',  splash:'hard', label:'BX2', color:'#7a5a2a', desc:'Crate 2HP',         layer:'obs', solid:true, hp:2, stageResident:true},
   {id:'crate3',  splash:'hard', label:'BX3', color:'#6a4a1a', desc:'Crate 3HP',         layer:'obs', solid:true, hp:3, stageResident:true},
   {id:'key',     label:'ANK', color:'#d4aa40', desc:'Ankh (falls)',        layer:'item', stageResident:true},
-  {id:'egg',   label:'EGG', color:'#7a5a2a', desc:'Easter egg (collect — hide it under a leaf)', layer:'item', stageResident:true},
+  {id:'egg',   label:'EGG', color:'#7a5a2a', desc:'Easter egg (collect — hide it under a cover)', layer:'item', stageResident:true},
   // TIRES (Jed 2026-10-10/12) — Contents items like keys: they FLOW like gems, slide aside in a
   // swap like a key, never match; detonations and adjacent matches (like crates) knock one HP
   // off (3→2→1→gone). HP rides in the id, the same
@@ -6867,7 +6869,7 @@ function winMouthOpen(r,c,kind){
 function fixBareEggs(){
   const bare=[]; for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; if(cd.active&&cd.item==='egg'&&!isLeafy(r,c))bare.push([r,c]); }
   if(!bare.length)return true;
-  if(!confirm(bare.length+' egg'+(bare.length>1?'s have':' has')+' no leaf over '+(bare.length>1?'them':'it')+' — a bare egg can never be collected, so the level could not be won.\n\nOK = give each a 1-hit leaf and save.   Cancel = don\'t save (fix by hand).'))return false;
+  if(!confirm(bare.length+' egg'+(bare.length>1?'s have':' has')+' no cover over '+(bare.length>1?'them':'it')+' — a bare egg can never be collected, so the level could not be won.\n\nOK = give each a 1-hit cover and save.   Cancel = don\'t save (fix by hand).'))return false;
   bare.forEach(([r,c])=>{board[r][c].obs='leaf1';}); render();
   return true;
 }
