@@ -158,8 +158,8 @@
        return '<span class="ei-small">'+row(col('rocket_h'),col('bomb'),col('rainbow'))+'</span>'; }},
     {id:'fog', title:'Desert Fog',
      // Jed's locked rule (2026-11-24): ONE lift freezes ALL fog — only a move that lifts no
-     // fog at all lets every patch creep. (The old copy said each untouched patch creeps.)
-     text:'Fog is solid. Match beside it or blast it and it lifts. But after any move that lifts no fog at all, every patch creeps into one more cell.',
+     // fog at all lets the fog creep ONE cell in total (Jed 2026-12-06: not one per patch).
+     text:'Fog is solid. Match beside it or blast it and it lifts. But after any move that lifts no fog at all, the fog creeps into one more cell.',
      has:cd=>cd.obs==='fog', goals:['fog'],
      // Before ↓ after: fog beside two gems; a move that lifts no fog → it has crept onto the
      // middle gem.
@@ -175,7 +175,7 @@
                     line([cloud2,tile(gem(3))],'fog creeps')); }},
     {id:'honey', title:'Honey',
      // Honey plays by Desert Fog's creep rule (CREEPERS in index.html), on its own patches.
-     text:'Honey is solid. Match beside it or blast it and it lifts. But after any move that lifts no honey at all, every patch oozes into one more cell.',
+     text:'Honey is solid. Match beside it or blast it and it lifts. But after any move that lifts no honey at all, the honey oozes into one more cell.',
      has:cd=>cd.obs==='honey', goals:['honey'],
      // Before ↓ after, the Fog card's twin: honey beside two gems; a move that lifts no honey
      // → it has oozed onto the middle gem.

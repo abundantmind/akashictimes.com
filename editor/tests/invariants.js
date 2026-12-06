@@ -772,8 +772,8 @@ window.runInvariants = async function(){
     await startPlayerLevel(1,false); await wait(45);
 
     // ═══ DESERT FOG (Jed 2026-11-23) ═══════════════════════════════════════════
-    // A solid 1-hit cell (no gem), lifted by an adjacent match or any blast. Once per move,
-    // every fog REGION that lost no cell creeps into ONE neighbouring plain-gem cell, and the
+    // A solid 1-hit cell (no gem), lifted by an adjacent match or any blast. Once per move that
+    // lifts no fog, the fog creeps into ONE neighbouring cell in total (not one per patch), and the
     // fog goal's target rises by one. Fog never takes a power-up/key/tire cell, never crosses
     // a barrier, and leaves clover underneath alone.
     await startPlayerLevel(1,false); await wait(45); playing=false;
@@ -805,9 +805,8 @@ window.runInvariants = async function(){
       reset(); fog(1,1); fog(1,2); fog(5,5); fogHits.add('1,0');      // the left patch lost a cell this move
       turn();
       ok('fog · a move that lifts fog in ONE patch freezes EVERY patch (Jed\'s "12" level)', fogs().length===3&&isFog(1,1)&&isFog(1,2)&&isFog(5,5), fogs());
-      reset(); fog(1,1); fog(5,5);
-      turn();
-      ok('fog · a move that lifts no fog lets every patch creep', fogs().length===4, fogs());
+      reset(); fog(1,1); fog(5,5); fog(3,6);
+      ok('fog · a move that lifts no fog adds ONE cell in total, not one per patch (Jed 2026-12-06)', turn()===1&&fogs().length===4, fogs());
       reset(); fog(3,3); fogMoveSeen=moves; { const pl=playing; playing=true; fogTurn(); playing=pl; }
       ok('fog · no new move, no creep', fogs().length===1, fogs());
       reset(); fog(3,3); board[2][3].pu='bomb'; board[2][3].gem=null; board[4][3].item='key'; board[4][3].gem=null; board[3][2].item='tire1'; board[3][2].gem=null; board[3][4].obs='crate1'; board[3][4].gem=null;
@@ -872,6 +871,8 @@ window.runInvariants = async function(){
       turn();
       ok('honey · a move that lifts honey freezes EVERY honey patch…', cells('honey').length===2, cells('honey'));
       ok('honey · …while untouched fog still creeps (each creeper keeps its own rule)', cells('fog').length===2, cells('fog'));
+      reset(); put(1,1,'honey'); put(5,5,'honey'); put(1,5,'fog'); put(5,1,'fog'); playerGoals=[];
+      ok('honey · two honey + two fog patches: ONE new honey and ONE new fog per move', turn()===2&&cells('honey').length===3&&cells('fog').length===3, [cells('honey'),cells('fog')]);
       reset(); put(1,1,'honey'); put(1,2,'honey'); put(2,1,'honey'); playerGoals=[{kind:'honey',need:3,have:0,name:'honey'}];
       const _t=autoGrasshopperTarget(5,5,new Set()); ok('honey · a honey goal sends Grasshoppers to the honey', _t&&isHoney(_t[0],_t[1]), _t);
       ok('honey · honey holds its stage while the honey goal is open', holdsStage(1,1));
