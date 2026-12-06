@@ -166,6 +166,15 @@
      art:()=>{ const F=()=>tile(over(overlaySVG('fog',T)));
        return stack(line([F(),tile(gem(1)),tile(gem(3))],'a move that lifts no fog'),
                     line([F(),F(),tile(gem(3))],'fog creeps')); }},
+    {id:'honey', title:'Honey',
+     // Honey plays by Desert Fog's creep rule (CREEPERS in index.html), on its own patches.
+     text:'Honey is solid. Match beside it or blast it and it lifts. But after any move that lifts no honey at all, every patch oozes into one more cell.',
+     has:cd=>cd.obs==='honey', goals:['honey'],
+     // Before ↓ after, the Fog card's twin: honey beside two gems; a move that lifts no honey
+     // → it has oozed onto the middle gem.
+     art:()=>{ const H=()=>tile(over(overlaySVG('honey',T)));
+       return stack(line([H(),tile(gem(1)),tile(gem(3))],'a move that lifts no honey'),
+                    line([H(),H(),tile(gem(3))],'honey oozes')); }},
     {id:'zeer', title:'Shedeh Zeer',
      // Copy matches the in-game Shedeh goal help: jars go per matched gem touching the Zeer
      // (and per Zeer cell a power-up hits), and an empty Zeer opens its space to the flow.
