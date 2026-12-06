@@ -1400,6 +1400,7 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
           <button class="tb" onclick="addObjective('tire')">+ Tire</button>
           <button class="tb" onclick="addObjective('shedeh')">+ Shedeh</button>
           <button class="tb" onclick="addObjective('fog')">+ Fog</button>
+          <button class="tb" onclick="addObjective('honey')">+ Honey</button>
           <button class="tb" onclick="addObjective('pu')">+ Power-up</button>
         </div>
         <div class="objbtns">
@@ -1656,6 +1657,7 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 <script src="./cloud-drafts.js"></script>
 <script src="./zeer-art.js"></script>   <!-- Shedeh Zeer art (zeerSVG / shedehJarSVG) -->
 <script src="./fog-art.js"></script>    <!-- Desert Fog art (fogSVG / fogIconSVG) -->
+<script src="./honey-art.js"></script>  <!-- Honey art (honeySVG / honeyIconSVG) -->
 <script src="./mastery.js"></script>    <!-- 75/75 Akashic Flow mastery splash + Erase Stars -->
 <script src="./element-intro.js"></script>  <!-- first-meeting cards for new board elements -->
 <script src="./preview.js"></script>    <!-- paid-bundle preview: level pictures + 10-move test -->
@@ -1816,6 +1818,8 @@ en:{
     text:'Ankhs drop straight down. Clear the gems beneath an Ankh so it falls, and the moment it reaches the bottom it exits and is collected. Open a clean path to the bottom for each Ankh.'}),
   shedehHelp:n=>({title:'Collect '+n+' Shedeh',
     text:'Shedeh is the pharaohs\' pomegranate drink, kept cold in a clay Zeer. The first match beside a Zeer opens its doors. After that, every matched gem touching it — and every Zeer cell a power-up hits — takes out a jar. Grasshoppers fly to the Zeers. Empty a Zeer and gems flow into its space.'}),
+  honeyHelp:n=>({title:'Clear '+n+' Honey',
+    text:'Honey is solid — no gem inside. Match right beside it or hit it with a power-up and it lifts. But it creeps: after any move that lifts no honey at all, every patch oozes into one more gem cell, and the count goes up. Lift some honey every move and none of it spreads. Grasshoppers fly to the honey.'}),
   fogHelp:n=>({title:'Clear '+n+' Desert Fog',
     text:'Desert Fog is solid — no gem inside. Match right beside it or hit it with a power-up and it lifts. But it creeps: after any move that lifts no fog at all, every patch rolls into one more gem cell, and the count goes up. Lift some fog every move and none of it spreads. Grasshoppers fly to the fog.'}),
   tireHelp:n=>({title:'Clear '+n+' Tires',
@@ -5352,6 +5356,7 @@ function objKind(o){
   if(o.type==='plant')return 'clover';
   if(o.type==='clear'&&o.obstacle==='tire')return 'tire';   // clear-N-tires goal (Jed 2026-10-12)
   if(o.type==='clear'&&o.obstacle==='fog')return 'fog';     // clear-the-Desert-Fog goal (Jed 2026-11-23)
+  if(o.type==='clear'&&o.obstacle==='honey')return 'honey'; // clear-the-Honey goal (Jed 2026-12-06)
   if(o.type==='clear'&&o.obstacle==='crate')return 'crate'; // clear-N-crates goal
   if(o.type==='collect'&&o.item==='key')return 'key';
   if(o.type==='collect'&&o.item==='egg')return 'egg';
@@ -5399,7 +5404,7 @@ function renderPalette(){
 //           — the bare ground clover can still spread onto (Jed's formula).
 //  key / egg = items currently on the board.
 function boardCounts(){
-  let clover=0,key=0,egg=0,crate=0,tire=0,shedeh=0,fog=0;
+  let clover=0,key=0,egg=0,crate=0,tire=0,shedeh=0,fog=0,honey=0;
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){
     const cd=board[r][c]; if(!cd||!cd.active)continue;
     if(!isSolid(r,c)&&cd.sub!=='clover')clover++;
@@ -5409,8 +5414,9 @@ function boardCounts(){
     if(isTire(r,c))tire++;                         // any-HP tire = one to clear
     if(cd.zeer)shedeh+=cd.zeer.jars;              // every jar in every Zeer (anchor cell holds the count)
     if(isFog(r,c))fog++;                           // every fog cell painted at the start
+    if(isHoney(r,c))honey++;                       // every honey cell painted at the start
   }
-  return {clover,key,egg,crate,tire,shedeh,fog};
+  return {clover,key,egg,crate,tire,shedeh,fog,honey};
 }
 // Render the objectives list into #objlist.
 function renderObjectives(){
@@ -5427,7 +5433,7 @@ function renderObjectives(){
     const row=document.createElement('div');row.className='objrow';
     // icon
     const ic=document.createElement('span');ic.className='oicon';
-    ic.innerHTML = k==='clover'?cloverIconSVG(20):k==='key'?keyIconSVG(20):k==='egg'?eggIconSVG(20):k==='tire'?tireIconSVG(20):k==='shedeh'?shedehJarSVG(20):k==='fog'?fogIconSVG(20):k==='crate'?crateIconSVG(20):k==='pu'?puSVG(goalPuIcon(o.pu||'helicopter'),20):gemSVG(GEMMAP[o.gem]??3,20);
+    ic.innerHTML = k==='clover'?cloverIconSVG(20):k==='key'?keyIconSVG(20):k==='egg'?eggIconSVG(20):k==='tire'?tireIconSVG(20):k==='shedeh'?shedehJarSVG(20):k==='fog'?fogIconSVG(20):k==='honey'?honeyIconSVG(20):k==='crate'?crateIconSVG(20):k==='pu'?puSVG(goalPuIcon(o.pu||'helicopter'),20):gemSVG(GEMMAP[o.gem]??3,20);
     row.appendChild(ic);
     // label, or a selector for goals with a variant (gem color / which power-up)
     if(k==='gem'){
@@ -5449,7 +5455,7 @@ function renderObjectives(){
       row.appendChild(sel);
     }else{
       const lb=document.createElement('span');lb.className='olabel';
-      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?'Clear tires':k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':'Free eggs';
+      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?'Clear tires':k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
       row.appendChild(lb);
     }
     // count (manual override — always editable)
@@ -5457,7 +5463,7 @@ function renderObjectives(){
     cnt.onchange=()=>{o.count=Math.max(1,parseInt(cnt.value)||1);};
     row.appendChild(cnt);
     // board-derived auto count (clover/key/egg only) — click to accept
-    const auto = k==='clover'?bc.clover:k==='key'?bc.key:k==='egg'?bc.egg:k==='crate'?bc.crate:k==='tire'?bc.tire:k==='shedeh'?bc.shedeh:k==='fog'?bc.fog:null;
+    const auto = k==='clover'?bc.clover:k==='key'?bc.key:k==='egg'?bc.egg:k==='crate'?bc.crate:k==='tire'?bc.tire:k==='shedeh'?bc.shedeh:k==='fog'?bc.fog:k==='honey'?bc.honey:null;
     if(auto!=null){
       const a=document.createElement('span');a.className='oauto';a.textContent='auto '+auto;a.title='Click to set the count from the board';
       a.onclick=()=>{o.count=auto;renderObjectives();};
@@ -5488,6 +5494,7 @@ function addObjective(kind){
   else if(kind==='tire')  editorObjectives.push({type:'clear',obstacle:'tire',count:bc.tire||1});
   else if(kind==='shedeh')editorObjectives.push({type:'collect',item:'shedeh',count:bc.shedeh||8});
   else if(kind==='fog')   editorObjectives.push({type:'clear',obstacle:'fog',count:bc.fog||1});
+  else if(kind==='honey') editorObjectives.push({type:'clear',obstacle:'honey',count:bc.honey||1});
   else if(kind==='pu')    editorObjectives.push({type:'detonate',pu:'helicopter',count:2});
   renderObjectives();
 }
@@ -5503,6 +5510,7 @@ function recommendObjectives(){
   if(bc.tire>0)  ensure(o=>o.type==='clear'&&o.obstacle==='tire',  ()=>({type:'clear',obstacle:'tire',count:bc.tire}));
   if(bc.shedeh>0)ensure(o=>o.type==='collect'&&o.item==='shedeh', ()=>({type:'collect',item:'shedeh',count:bc.shedeh}));
   if(bc.fog>0)   ensure(o=>o.type==='clear'&&o.obstacle==='fog',   ()=>({type:'clear',obstacle:'fog',count:bc.fog}));
+  if(bc.honey>0) ensure(o=>o.type==='clear'&&o.obstacle==='honey', ()=>({type:'clear',obstacle:'honey',count:bc.honey}));
   renderObjectives();
 }
 // (Removed: serializeObjectives() + copyObjectivesJSON() — the old "Copy JSON"
@@ -5545,6 +5553,7 @@ function serializeLevel(){
         return 'z';
       }
       if(isFog(r,c))return 'f';                               // Desert Fog: a solid cell, no gem
+      if(isHoney(r,c))return 'h';                             // Honey: a solid cell, no gem (lowercase h; PU 'H' is a Dragonfly)
       if(cd.pu)return PU_CH[cd.pu]||'?';
       if(cd.item==='key')return 'k';
       if(cd.item==='egg')return 'a';
@@ -5764,6 +5773,11 @@ const OBS_TYPES=[
   // DESERT FOG (Jed 2026-11-23) — a solid 1-hit cell like a crate (no gem inside), cleared by
   // an adjacent match or any blast. It SPREADS: after each move, every fog REGION (a connected
   // patch) that lost no cell creeps into one neighbouring plain-gem cell (fogTurn).
+  // HONEY (Jed 2026-12-06) — Egypt's tomb honey; replaces another game's "motor oil". The SAME
+  // creep rule as Desert Fog, its own patches (CREEPERS below): one lift freezes all HONEY,
+  // and only a move that lifts no honey lets every honey patch ooze one cell. Later: the Clay
+  // Hive, which bursts and floods a 3×3 with honey.
+  {id:'honey',   splash:'soft', label:'HNY', color:'#e09a1c', desc:'Honey — solid, 1 hit; after any move that lifts no honey, every patch oozes into one more gem cell', layer:'obs', solid:true, hp:1, stageResident:true},
   {id:'fog',     splash:'soft', label:'FOG', color:'#b9a988', desc:'Desert Fog — solid, 1 hit; after any move that lifts no fog, every patch creeps into one more gem cell', layer:'obs', solid:true, hp:1, stageResident:true},
 ];
 // ── STAGE RESIDENTS — the gate for multi-stage (flyover) levels ──────────────
@@ -5790,6 +5804,7 @@ function residentKind(id){
   if(isTireId(id))return 'tire';
   if(id==='zeer')return 'shedeh';      // a Zeer holds its stage while a Shedeh goal is open
   if(id==='fog')return 'fog';          // fog holds its stage while a fog goal is open
+  if(id==='honey')return 'honey';      // ...and honey while a honey goal is open
   return null;
 }
 function holdsStage(r,c){
@@ -5884,6 +5899,7 @@ function overlaySVG(obsId,size){
   }
   if(obsId==='zeer')return zeerSVG({doors:'shut',jars:8},size);   // palette swatch: the whole 2×2 Zeer, shrunk
   if(obsId==='fog')return fogSVG(size);                            // Desert Fog fills its cell
+  if(obsId==='honey')return honeySVG(size);                        // Honey fills its cell
   if(obsId==='crate1'||obsId==='crate2'||obsId==='crate3'){
     // Solid wooden crate — more planks/crossbars for higher HP
     const hp=obsId==='crate3'?3:obsId==='crate2'?2:1;
@@ -6714,6 +6730,7 @@ function togglePlay(sandbox=true){
         if(o.type==='clear'&&o.obstacle==='tire') return {kind:'tire',need:o.count,have:0,name:'tire'};
         if(o.type==='collect'&&o.item==='shedeh') return {kind:'shedeh',need:o.count,have:0,name:'shedeh'};
         if(o.type==='clear'&&o.obstacle==='fog') return {kind:'fog',need:o.count,have:0,name:'fog'};
+        if(o.type==='clear'&&o.obstacle==='honey') return {kind:'honey',need:o.count,have:0,name:'honey'};
         if(o.type==='plant') return {kind:'plant',need:o.count,have:0,name:'clover'};
         if(o.type==='detonate'&&o.pu) return {kind:'detonate',pu:o.pu,need:o.count,have:0,name:o.pu};
         if(o.type==='create'&&o.pu) return {kind:'create',pu:o.pu,need:o.count,have:0,name:o.pu};
@@ -6797,6 +6814,7 @@ const CHAIN_DOWN={bind1:null,bind2:'bind1',bind3:'bind2',
                   crate1:null,crate2:'crate1',crate3:'crate2',
                   // Desert Fog: one hit and it lifts (same absorb path as a 1-HP crate)
                   fog:null,
+                  honey:null,                          // Honey: one hit and it lifts, like fog
                   // Natron: 2 → 1 → gone; what's under it (gem, Ankh, power-up) SURVIVES, like a chain's gem
                   natron1:null,natron2:'natron1'};
 function isChained(r,c){return !!(board[r][c].obs&&CHAIN_DOWN.hasOwnProperty(board[r][c].obs));}
@@ -6814,6 +6832,16 @@ function matchGem(r,c){
 }
 function isCrate(r,c){return !!(board[r][c].obs&&board[r][c].obs.startsWith('crate'));}
 function isFog(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs==='fog');}
+function isHoney(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs==='honey');}
+// CREEPERS (2026-12-06): every element that plays by Desert Fog's creep rule, keyed by its obs
+// id. Each keeps its OWN patches and its own "lifted this move" set — one lift freezes all
+// cells of THAT kind. goal = the goal kind it ticks; frag = the puff colour when it lifts;
+// creep / lift = its sounds. (Honey borrows fog's two sounds until Jed picks its own.)
+const CREEPERS={
+  fog:  {goal:'fog',   frag:'#cdbf9f', creep:()=>SFX.fog(), lift:()=>SFX.fogLift()},
+  honey:{goal:'honey', frag:'#e09a1c', creep:()=>SFX.fog(), lift:()=>SFX.fogLift()},
+};
+function isCreeper(r,c){return !!(board[r]&&board[r][c]&&CREEPERS[board[r][c].obs]);}
 // ── SHEDEH ZEER — the first 2×2 object (Jed 2026-11-22) ──────────────────────
 // Four cells, one object. obs:'zeer' on all four (so every existing "is this cell a
 // wall?" check sees it); the anchor (top-left) holds zeer:{jars}, the others point at it.
@@ -6914,7 +6942,7 @@ function damageTire(r,c){
 // n, k}: `every` = N (the ceiling), `n` = drops this cycle, `k` = this cycle's rolled
 // special drop. n/k are runtime only — not saved; undo (a board snapshot) rewinds them.
 function isGen(r,c){return !!board[r][c].gen;}
-function isSolid(r,c){return isCrate(r,c)||isGen(r,c)||isZeer(r,c)||isFog(r,c);} // "a wall" for gravity, swaps, fills
+function isSolid(r,c){return isCrate(r,c)||isGen(r,c)||isZeer(r,c)||isCreeper(r,c);} // "a wall" for gravity, swaps, fills
 // ═══ BARRIERS (Layer 7 seams; Jed 2026-10-07/08) ══════════════════════════════
 // A barrier sits on the SEAM between two cells, stored on the cell to its left/above:
 // cd.wallE = the seam on a cell's RIGHT, cd.wallS = the seam BELOW it, each
@@ -7013,18 +7041,20 @@ function damageChain(r,c){
   else if(/^bind/.test(board[r][c].obs||''))SFX.chainHit();       // every hit point off a chain = the rattle (Jed 2026-12-05)
   const wasNatron=isNatron(r,c);
   if(wasNatron)SFX.natronHit();                                     // every hit point off Natron = the crust crack (Jed's parked ice crack)
-  const wasFog=isFog(r,c);
+  const creep=CREEPERS[board[r][c].obs]?board[r][c].obs:null;   // fog / honey — captured before the walk-down
   const left=CHAIN_DOWN[board[r][c].obs];
   board[r][c].obs=left;
   if(left)return;
   // DESERT FOG lifted: dusty puff, one off the fog goal, and the move is marked as having
   // lifted fog, so NO region creeps at the next fogTurn (Jed's rule). Any power-up the fog
   // had covered stays gone — the empty cell is filled by flow, like any other cleared cell.
-  if(wasFog){
-    if(window.SFX)SFX.fogLift();   // the air whoosh as the fog clears (Jed 2026-12-05)
-    if(window.spawnFragments)spawnFragments(r,c,0,'#cdbf9f');
-    fogHits.add(r+','+c);
-    if(playerMode){ playerGoals.forEach(g=>{if(g.kind==='fog')g.have=Math.min(g.need,g.have+1);}); updatePlayerHUD(); }
+  // (Same for every CREEPER — honey too: its puff, its goal, its own lifted set.)
+  if(creep){
+    const cr=CREEPERS[creep];
+    if(window.SFX)cr.lift();       // fog: the air whoosh as it clears (Jed 2026-12-05)
+    if(window.spawnFragments)spawnFragments(r,c,0,cr.frag);
+    creepHits[creep].add(r+','+c);
+    if(playerMode){ playerGoals.forEach(g=>{if(g.kind===cr.goal)g.have=Math.min(g.need,g.have+1);}); updatePlayerHUD(); }
     return;
   }
   // BREAK: shattered bits rain off — gold links for chains, green for leaves, brown planks for crates
@@ -7095,7 +7125,7 @@ function clearCell(r,c,phaseSet,reach){
     if(phaseSet.chainHits.has(k))return;
     // ONE HIT PER PHASE, direct OR splash (2026-11-29): a crate/fog a cleared gem already
     // splashed this phase isn't hit again by the beam that reaches it (and vice versa — gemSplash).
-    if((isCrate(r,c)||isFog(r,c)||isLeafy(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
+    if((isCrate(r,c)||isCreeper(r,c)||isLeafy(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
     phaseSet.chainHits.add(k);
     damageChain(r,c);
     return;
@@ -7314,7 +7344,7 @@ function autoGrasshopperTarget(r,c,excludeSet,mode){
     : o.item==='egg' ? {kind:'egg',need:o.count,have:0}
     : o.item==='key'   ? {kind:'key',need:o.count,have:0}
     : o.item==='shedeh'? {kind:'shedeh',need:o.count,have:0}
-    : o.type==='clear' ? {kind:o.obstacle==='tire'?'tire':o.obstacle==='fog'?'fog':'crate',need:o.count,have:0}
+    : o.type==='clear' ? {kind:o.obstacle==='tire'?'tire':o.obstacle==='fog'?'fog':o.obstacle==='honey'?'honey':'crate',need:o.count,have:0}
     : o.type==='detonate'? {kind:'detonate',pu:o.pu,need:o.count,have:0}
     : o.type==='create' ? {kind:'create',pu:o.pu,need:o.count,have:0}
     :                    {kind:'collect',gemIdx:0,need:o.count,have:0});
@@ -7323,7 +7353,7 @@ function autoGrasshopperTarget(r,c,excludeSet,mode){
   // fog, eggs, keys and Shedeh only move when something hits them (or beside them), while
   // clover spreads on its own with every match that touches it and gem colours fill from
   // any match. Among goals of the same kind, the one with the most left still leads.
-  const HIT_ONLY={crate:1,tire:1,fog:1,egg:1,key:1,shedeh:1};
+  const HIT_ONLY={crate:1,tire:1,fog:1,honey:1,egg:1,key:1,shedeh:1};
   let goal=null,bestNeed=0,bestHit=false;
   goals.forEach(g=>{
     const rem=g.need-g.have; if(rem<=0)return;
@@ -7340,6 +7370,7 @@ function autoGrasshopperTarget(r,c,excludeSet,mode){
     if(goal.kind==='key')    return cd.item==='key';
     if(goal.kind==='shedeh') return cd.obs==='zeer';                   // any Zeer cell (a Zeer exists only while it holds jars); claims spread a swarm over its cells
     if(goal.kind==='fog')    return isFog(nr,nc);                    // any fog cell; claims spread a swarm over the patch
+    if(goal.kind==='honey')  return isHoney(nr,nc);                  // any honey cell, same as fog
     if(goal.kind==='crate')  return isCrate(nr,nc);                  // hunt the nearest crate (lands → clearCell → damageChain cracks it)
     if(goal.kind==='tire')   return isTire(nr,nc)&&!(excludeSet&&excludeSet.tireHits&&excludeSet.tireHits.has(nr+','+nc)); // nearest tire this event hasn't dented yet
     // "Use N <power-up>" — hunt that power-up ON THE BOARD. A hopper landing on a
@@ -7495,7 +7526,7 @@ function plantClover(cells,force){
     // Zeer is not ground clover can reach. It waits until the obstacle is gone AND a gem has
     // filled the cell; then a later clear plants it by the normal rules. (Callers plant
     // before they clear, so the blast that breaks the cover doesn't plant it either.)
-    if(isCrate(r,c)||isFog(r,c)||isTire(r,c)||isZeer(r,c))return;
+    if(isCrate(r,c)||isCreeper(r,c)||isTire(r,c)||isZeer(r,c))return;
     cd.sub='clover';planted++;
   });
   for(let i=0;i<Math.min(planted,3);i++)SFX.cloverPlant();   // a dig per cell planted, at most 3 at once (Jed 2026-12-05)
@@ -7946,21 +7977,23 @@ let _inQuiet=false;
 // that turn — not just the region that was hit. Only a move that lifts no fog lets every
 // region creep.
 const fogHits=new Set();
+const creepHits={fog:fogHits, honey:new Set()};   // per creeper kind: cells lifted since its last turn
 let fogMoveSeen=0;                                   // the move count at the last fog turn
 // Randomness has ONE door so a seeded generator can replace it when proof-of-win replays
 // moves (ARCHITECT-ROADMAP #8); gem refills use Math.random today, so fog matches them.
 function fogRand(n){ return Math.floor(Math.random()*n); }
-function fogRegions(){
+function fogRegions(kind){
+  const is=kind==='honey'?isHoney:isFog;            // which creeper's patches (default: fog)
   const seen=new Set(), regions=[];
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){
     const k0=r+','+c;
-    if(seen.has(k0)||!isFog(r,c)||!inPlayWindow(r,c))continue;
+    if(seen.has(k0)||!is(r,c)||!inPlayWindow(r,c))continue;
     const cells=[], stack=[[r,c]]; seen.add(k0);
     while(stack.length){
       const [cr,cc]=stack.pop(); cells.push([cr,cc]);
       for(const [nr,nc] of [[cr-1,cc],[cr+1,cc],[cr,cc-1],[cr,cc+1]]){
         const k=nr+','+nc;
-        if(nr<0||nr>=R||nc<0||nc>=C||seen.has(k)||!isFog(nr,nc)||!inPlayWindow(nr,nc))continue;
+        if(nr<0||nr>=R||nc<0||nc>=C||seen.has(k)||!is(nr,nc)||!inPlayWindow(nr,nc))continue;
         seen.add(k); stack.push([nr,nc]);
       }
     }
@@ -7977,13 +8010,21 @@ function fogCanTake(r,c){
   const cd=board[r][c];
   return !!(cd.active&&inPlayWindow(r,c)&&(cd.gem!==null||cd.pu)&&!cd.item&&!cd.obs&&!cd.gen);
 }
+// fogTurn runs the creep for EVERY creeper kind (fog, honey), each under the same rule with its
+// own patches and lifted set; returns how many cells crept in total.
 function fogTurn(){
   if(!playing)return 0;
-  if(moves<=fogMoveSeen){ fogMoveSeen=moves; fogHits.clear(); return 0; } // no new move (or Undo / a fresh start): resync only
+  if(moves<=fogMoveSeen){ fogMoveSeen=moves; Object.values(creepHits).forEach(h=>h.clear()); return 0; } // no new move (or Undo / a fresh start): resync only
   fogMoveSeen=moves;
+  let total=0;
+  Object.keys(CREEPERS).forEach(kind=>{ total+=creepTurn(kind); });
+  return total;
+}
+function creepTurn(kind){
+  const hits=creepHits[kind], cr=CREEPERS[kind];
   const born=[];
-  if(fogHits.size){ fogHits.clear(); return 0; }   // this move lifted fog somewhere: ALL fog holds still
-  fogRegions().forEach(cells=>{
+  if(hits.size){ hits.clear(); return 0; }         // this move lifted some of THIS kind: all of it holds still
+  fogRegions(kind).forEach(cells=>{
     const opts=[], dup=new Set();
     cells.forEach(([r,c])=>[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([nr,nc])=>{
       const k=nr+','+nc;
@@ -7992,14 +8033,14 @@ function fogTurn(){
     }));
     if(!opts.length)return;                          // boxed in: nowhere to creep
     const [tr,tc]=opts[fogRand(opts.length)];
-    board[tr][tc].gem=null; board[tr][tc].pu=null; board[tr][tc].puClover=false; board[tr][tc].obs='fog'; // a covered PU is lost; clover (cd.sub) underneath is left alone
+    board[tr][tc].gem=null; board[tr][tc].pu=null; board[tr][tc].puClover=false; board[tr][tc].obs=kind; // a covered PU is lost; clover (cd.sub) underneath is left alone
     born.push([tr,tc]);
   });
-  fogHits.clear();
+  hits.clear();
   if(!born.length)return 0;
-  if(playerMode) playerGoals.forEach(g=>{ if(g.kind==='fog') g.need+=born.length; }); // the count goes UP
+  if(playerMode) playerGoals.forEach(g=>{ if(g.kind===cr.goal) g.need+=born.length; }); // the count goes UP
   render();
-  SFX.fog();                                         // the foamy creep sound — once per turn, however many patches crept
+  cr.creep();                                        // the creep sound — once per kind per turn, however many patches crept
   born.forEach(([r,c])=>{                            // roll it in, so the player sees where it crept
     const el=document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
     if(el)el.classList.add('fog-born');
@@ -8065,6 +8106,7 @@ window.freezeReport=function(){
     if(cd.obs&&/crate/.test(cd.obs))return 'X';
     if(cd.obs==='zeer')return 'Z';
     if(cd.obs==='fog')return 'F';
+    if(cd.obs==='honey')return 'Y';
     if(cd.obs&&/bind/.test(cd.obs))return 'B';
     if(cd.obs&&/leaf/.test(cd.obs))return 'L';
     if(cd.obs&&/natron/.test(cd.obs))return 'N';
@@ -9888,7 +9930,7 @@ function gravityWithMap(){
         // a crate BEFORE the window test: a crate cell holds no gem, so a crated Re-entry
         // looked "empty" and the walk waited on its window — L17's R0C4/R0C6 crates sit
         // right on the mouths, and the heart beside them never slipped (Jed 2026-11-07)
-        if(isCrate(br,bc)||isZeer(br,bc)||isFog(br,bc)){blockedForever=true;break;} // solid box (crate, or a Shedeh Zeer still holding jars): gems route around it like a hole
+        if(isCrate(br,bc)||isZeer(br,bc)||isCreeper(br,bc)){blockedForever=true;break;} // solid box (crate, or a Shedeh Zeer still holding jars): gems route around it like a hole
         if(winIn.has(br+','+bc)&&!occ(br,bc)){         // an empty Re-entry upstream: follow its window back to the Exit
           if(thruWin.has(br+','+bc))break;             // walked round a loop of windows: assume the feed is live (old behaviour)
           thruWin.add(br+','+bc);
@@ -10826,7 +10868,7 @@ function updEditorFrame(){
       // done, from the same playerGoals the real game ticks (goalDone()).
       g.innerHTML=playerGoals.map(pg=>{
         const done=goalDone(pg);
-        const icon=pg.kind==='plant'?cloverIconSVG(44):pg.kind==='egg'?eggIconSVG(44):pg.kind==='key'?keyIconSVG(44):pg.kind==='tire'?tireIconSVG(44):pg.kind==='shedeh'?shedehJarSVG(44):pg.kind==='fog'?fogIconSVG(44):pg.kind==='crate'?crateIconSVG(44):(pg.kind==='detonate'||pg.kind==='create')?puSVG(goalPuIcon(pg.pu||'helicopter'),44):gemSVG(pg.gemIdx??3,44);
+        const icon=pg.kind==='plant'?cloverIconSVG(44):pg.kind==='egg'?eggIconSVG(44):pg.kind==='key'?keyIconSVG(44):pg.kind==='tire'?tireIconSVG(44):pg.kind==='shedeh'?shedehJarSVG(44):pg.kind==='fog'?fogIconSVG(44):pg.kind==='honey'?honeyIconSVG(44):pg.kind==='crate'?crateIconSVG(44):(pg.kind==='detonate'||pg.kind==='create')?puSVG(goalPuIcon(pg.pu||'helicopter'),44):gemSVG(pg.gemIdx??3,44);
         const remaining=Math.max(0,pg.need-pg.have);
         return '<div class="ehud-goalrow'+(done?' done':'')+'"><div class="phud-icon">'+icon+'</div><div class="phud-gcount">'+(done?'✓':remaining)+'</div></div>';
       }).join('');
@@ -10834,7 +10876,7 @@ function updEditorFrame(){
       // Static preview — editing, not testing: shows the AUTHORED target count.
       g.innerHTML=(editorObjectives||[]).map(o=>{
         const k=objKind(o);
-        const icon=k==='clover'?cloverIconSVG(44):k==='key'?keyIconSVG(44):k==='egg'?eggIconSVG(44):k==='tire'?tireIconSVG(44):k==='shedeh'?shedehJarSVG(44):k==='fog'?fogIconSVG(44):k==='crate'?crateIconSVG(44):k==='pu'?puSVG(goalPuIcon(o.pu||'helicopter'),44):gemSVG(GEMMAP[o.gem]??3,44);
+        const icon=k==='clover'?cloverIconSVG(44):k==='key'?keyIconSVG(44):k==='egg'?eggIconSVG(44):k==='tire'?tireIconSVG(44):k==='shedeh'?shedehJarSVG(44):k==='fog'?fogIconSVG(44):k==='honey'?honeyIconSVG(44):k==='crate'?crateIconSVG(44):k==='pu'?puSVG(goalPuIcon(o.pu||'helicopter'),44):gemSVG(GEMMAP[o.gem]??3,44);
         return '<div class="ehud-goalrow"><div class="phud-icon">'+icon+'</div><div class="phud-gcount">'+(o.count||0)+'</div></div>';
       }).join('');
     }
@@ -11368,6 +11410,7 @@ function loadCanonicalLayers(json){
         if(ct==='x'){const hp=(cprops['R'+r+'C'+c]||{}).hp||1;cell.obs='crate'+hp;} // solid box
         else if(ct==='Z'){cell.obs='zeer';cell.zeer={jars:(cprops['R'+r+'C'+c]||{}).jars||ZEER_JARS};} // Zeer top-left
         else if(ct==='z'){cell.obs='zeer';}
+        else if(ct==='h'){cell.obs='honey';}                   // Honey — solid, no gem
         else if(ct==='f'){cell.obs='fog';}                     // Desert Fog — solid, no gem                    // a Zeer's other cell — linked to its anchor below
         else if(ct==='G'){                                     // generator — permanent fixture
           const g=(cprops['R'+r+'C'+c]||{}).gen||{};
@@ -11502,6 +11545,8 @@ function loadLevelData(json,num){
         return {kind:'shedeh',need:o.count,have:0,name:'shedeh'};
       if(o.type==='clear'&&o.obstacle==='fog')
         return {kind:'fog',need:o.count,have:0,name:'fog'};
+      if(o.type==='clear'&&o.obstacle==='honey')
+        return {kind:'honey',need:o.count,have:0,name:'honey'};
       if(o.type==='plant')
         return {kind:'plant',need:o.count,have:0,name:'clover'};
       if(o.type==='detonate'&&o.pu)
@@ -12177,25 +12222,25 @@ function updatePlayerHUD(){
   document.getElementById('phud-moves').textContent=previewMode?moves+' / '+PREVIEW_MOVES:moves; // preview: the free moves left
   const goalEl=document.getElementById('phud-goal');
   if(!playerGoals.length){goalEl.innerHTML='';return;}
-  if(playerGoals.length===1&&(playerGoals[0].kind==='collect'||playerGoals[0].kind==='plant'||playerGoals[0].kind==='egg'||playerGoals[0].kind==='key'||playerGoals[0].kind==='crate'||playerGoals[0].kind==='tire'||playerGoals[0].kind==='shedeh'||playerGoals[0].kind==='fog'||playerGoals[0].kind==='detonate'||playerGoals[0].kind==='create')){
+  if(playerGoals.length===1&&(playerGoals[0].kind==='collect'||playerGoals[0].kind==='plant'||playerGoals[0].kind==='egg'||playerGoals[0].kind==='key'||playerGoals[0].kind==='crate'||playerGoals[0].kind==='tire'||playerGoals[0].kind==='shedeh'||playerGoals[0].kind==='fog'||playerGoals[0].kind==='honey'||playerGoals[0].kind==='detonate'||playerGoals[0].kind==='create')){
     // Single collect/plant/egg/key/crate/detonate/create goal — classic big-icon layout. Counts DOWN, 0 = done.
     const g=playerGoals[0];
     const remaining=Math.max(0,g.need-g.have);
     const isPu=g.kind==='detonate'||g.kind==='create';
-    const icon=g.kind==='plant'?cloverIconSVG(48):g.kind==='egg'?eggIconSVG(48):g.kind==='key'?keyIconSVG(48):g.kind==='tire'?tireIconSVG(48):g.kind==='shedeh'?shedehJarSVG(48):g.kind==='fog'?fogIconSVG(48):g.kind==='crate'?crateIconSVG(48):isPu?puSVG(goalPuIcon(g.pu),48):gemSVG(g.gemIdx,48);
-    goalEl.innerHTML='<div class="phud-cap">'+(g.kind==='collect'||g.kind==='key'||g.kind==='shedeh'?TXT('cap_collect'):g.kind==='egg'?TXT('cap_free'):(g.kind==='crate'||g.kind==='tire'||g.kind==='fog')?TXT('cap_clear'):g.kind==='detonate'?TXT('verb_fire'):g.kind==='create'?TXT('verb_make'):TXT('cap_plant'))+'</div>'+
+    const icon=g.kind==='plant'?cloverIconSVG(48):g.kind==='egg'?eggIconSVG(48):g.kind==='key'?keyIconSVG(48):g.kind==='tire'?tireIconSVG(48):g.kind==='shedeh'?shedehJarSVG(48):g.kind==='fog'?fogIconSVG(48):g.kind==='honey'?honeyIconSVG(48):g.kind==='crate'?crateIconSVG(48):isPu?puSVG(goalPuIcon(g.pu),48):gemSVG(g.gemIdx,48);
+    goalEl.innerHTML='<div class="phud-cap">'+(g.kind==='collect'||g.kind==='key'||g.kind==='shedeh'?TXT('cap_collect'):g.kind==='egg'?TXT('cap_free'):(g.kind==='crate'||g.kind==='tire'||g.kind==='fog'||g.kind==='honey')?TXT('cap_clear'):g.kind==='detonate'?TXT('verb_fire'):g.kind==='create'?TXT('verb_make'):TXT('cap_plant'))+'</div>'+
       '<div class="phud-icon">'+icon+'</div>'+
       '<div class="phud-gcount">'+remaining+'</div>';
     return;
   }
   // Multi-goal (entrance) — one row per goal: verb, icon, remaining/✓, and a "?" help button.
   // Two-stage 'pu' goals show "Make" until the power-up exists, then flip to "Fire".
-  const VERBS={collect:TXT('verb_get'),create:TXT('verb_make'),detonate:TXT('verb_fire'),plant:TXT('verb_plant'),egg:TXT('verb_free'),key:TXT('verb_get'),crate:TXT('verb_clear'),tire:TXT('verb_clear'),shedeh:TXT('verb_get'),fog:TXT('verb_clear')};
+  const VERBS={collect:TXT('verb_get'),create:TXT('verb_make'),detonate:TXT('verb_fire'),plant:TXT('verb_plant'),egg:TXT('verb_free'),key:TXT('verb_get'),crate:TXT('verb_clear'),tire:TXT('verb_clear'),shedeh:TXT('verb_get'),fog:TXT('verb_clear'),honey:TXT('verb_clear')};
   let html='<div class="phud-cap">'+TXT('goals_cap')+'</div>';
   playerGoals.forEach((g,i)=>{
     const done=goalDone(g);
     const verb=g.kind==='pu'?(g.made?TXT('verb_fire'):TXT('verb_make')):(VERBS[g.kind]||'');
-    const icon=g.kind==='collect'?gemSVG(g.gemIdx,30):g.kind==='plant'?cloverIconSVG(30):g.kind==='egg'?eggIconSVG(30):g.kind==='key'?keyIconSVG(30):g.kind==='tire'?tireIconSVG(30):g.kind==='shedeh'?shedehJarSVG(30):g.kind==='fog'?fogIconSVG(30):g.kind==='crate'?crateIconSVG(30):puSVG(goalPuIcon(g.pu),30);
+    const icon=g.kind==='collect'?gemSVG(g.gemIdx,30):g.kind==='plant'?cloverIconSVG(30):g.kind==='egg'?eggIconSVG(30):g.kind==='key'?keyIconSVG(30):g.kind==='tire'?tireIconSVG(30):g.kind==='shedeh'?shedehJarSVG(30):g.kind==='fog'?fogIconSVG(30):g.kind==='honey'?honeyIconSVG(30):g.kind==='crate'?crateIconSVG(30):puSVG(goalPuIcon(g.pu),30);
     const status=done?'<span class="goal-done">✓</span>'
       :g.kind==='pu'?'<span class="goal-count"></span>'
       :'<span class="goal-count">'+Math.max(0,g.need-g.have)+'</span>';
@@ -12305,6 +12350,7 @@ function showGoalHelp(i){
   else if(g.kind==='tire'){h=TXT('tireHelp')(g.need);}
   else if(g.kind==='shedeh'){h=TXT('shedehHelp')(g.need);}
   else if(g.kind==='fog'){h=TXT('fogHelp')(g.need);}
+  else if(g.kind==='honey'){h=TXT('honeyHelp')(g.need);}
   else if(g.kind==='detonate'){h=TXT('det')[g.pu];}
   else if(g.kind==='pu'){ // help matches the current stage: make → fire
     h=g.made?TXT('det')[g.pu]:TXT('gh')[g.pu];

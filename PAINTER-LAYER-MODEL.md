@@ -38,8 +38,8 @@ a layer.
 | 1 | **Board** | Active · Hole | — |
 | 2 | **Flow** | ↓ ↑ ← → (default ↓) | — |
 | 3 | **Source/Window** | Inlet · Drain · Window-A↔B | window link id |
-| 4 | **Substrate** | Clover · Oil · none | — |
-| 5 | **Contents** | Gem · Empty · Power-up · Item · Block(crate/weight/LP-record) · Generator | HP (crate/record); generator emission-table |
+| 4 | **Substrate** | Clover · none ("Oil" became Honey, 2026-12-06: a Contents block that creeps like Desert Fog) | — |
+| 5 | **Contents** | Gem · Empty · Power-up · Item · Block(crate/weight/LP-record/Desert Fog/Honey) · Generator | HP (crate/record); generator emission-table |
 | 6 | **Overlay** | Chain · Leaf (cover) · Natron (ex-Ice) · Soap · none | HP |
 
 ### Edge layer (indexed by seams)
