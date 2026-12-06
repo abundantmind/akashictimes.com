@@ -843,6 +843,48 @@ window.runInvariants = async function(){
         editorObjectives=eo; }
       playerMode=pm; playerGoals=pg;
     }
+    // HONEY (Jed 2026-12-06): Desert Fog's creep rule under its own name and look — a separate
+    // creeper kind (CREEPERS) with its own patches, goal and "lifted this move" set.
+    await startPlayerLevel(1,false); await wait(45); playing=false;
+    {
+      const reset=()=>{ for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; delete cd.zeer; delete cd.zeerOf; cd.item=null; cd.pu=null; cd.wallE=null; cd.wallS=null; cd.source=null; cd.win=null; cd.gen=null; cd.startEmpty=false; cd.sub=null; cd.gem=(r+2*c)%4; } flow.forEach(row=>row.fill('down')); Object.values(creepHits).forEach(h=>h.clear()); };
+      const put=(r,c,k)=>{ board[r][c].gem=null; board[r][c].obs=k; };
+      const cells=k=>{ const o=[]; for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].obs===k)o.push(r+','+c); return o; };
+      const turn=()=>{ const pl=playing; playing=true; fogMoveSeen=moves; moves++; const n=fogTurn(); playing=pl; return n; };
+      const pm=playerMode, pg=playerGoals; playerMode=true;
+      reset(); put(3,3,'honey'); playerGoals=[{kind:'honey',need:1,have:0,name:'honey'}];
+      ok('honey · a honey cell is solid', isSolid(3,3));
+      await fireDet('bomb',3,2);
+      ok('honey · a Scarab blast covering it lifts it and ticks the honey goal', !isHoney(3,3)&&playerGoals[0].have===1, [board[3][3].obs,playerGoals[0].have]);
+      await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
+      reset(); for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].gem===4) board[r][c].gem=0;
+      board[3][0].gem=board[3][1].gem=board[3][2].gem=4; put(4,1,'honey');
+      resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
+      ok('honey · a match right beside it lifts it (soft, 1 hit)', !isHoney(4,1), board[4][1].obs);
+      await wait(1500);
+      await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
+      reset(); put(3,3,'honey'); playerGoals=[{kind:'honey',need:1,have:0,name:'honey'}];
+      const n1=turn();
+      ok('honey · an untouched patch oozes into exactly one neighbouring cell, goal count UP', n1===1&&cells('honey').length===2&&playerGoals[0].need===2, [cells('honey'),playerGoals[0].need]);
+      // its own rule: lifting HONEY freezes all honey, but not the fog (and vice versa)
+      reset(); put(1,1,'honey'); put(5,5,'honey'); put(1,4,'fog'); playerGoals=[];
+      creepHits.honey.add('9,9');                                  // this move lifted some honey
+      turn();
+      ok('honey · a move that lifts honey freezes EVERY honey patch…', cells('honey').length===2, cells('honey'));
+      ok('honey · …while untouched fog still creeps (each creeper keeps its own rule)', cells('fog').length===2, cells('fog'));
+      reset(); put(1,1,'honey'); put(1,2,'honey'); put(2,1,'honey'); playerGoals=[{kind:'honey',need:3,have:0,name:'honey'}];
+      const _t=autoGrasshopperTarget(5,5,new Set()); ok('honey · a honey goal sends Grasshoppers to the honey', _t&&isHoney(_t[0],_t[1]), _t);
+      ok('honey · honey holds its stage while the honey goal is open', holdsStage(1,1));
+      { const eo=editorObjectives; editorObjectives=[]; addObjective('honey');
+        ok('honey goal · + Honey seeds its count from the board', editorObjectives[0].type==='clear'&&editorObjectives[0].obstacle==='honey'&&editorObjectives[0].count===3, editorObjectives[0]);
+        const ser=serializeLevel();
+        ok('honey · saves as contents "h"', ser.layers.contents[1][1]==='h'&&ser.layers.contents[2][1]==='h', ser.layers.contents.slice(0,3));
+        reset(); loadLevelData(JSON.parse(JSON.stringify(ser)),1);
+        ok('honey · loads back as honey', isHoney(1,1)&&isHoney(1,2)&&isHoney(2,1)&&board[1][1].gem===null, cells('honey'));
+        ok('honey · serialize→load→serialize is a fixed point', JSON.stringify(serializeLevel())===JSON.stringify(ser), 'diverged');
+        editorObjectives=eo; }
+      playerMode=pm; playerGoals=pg;
+    }
     await startPlayerLevel(1,false); await wait(45);
 
     // TIRES (Jed 2026-10-10/12): 1-3 HP items (tire1/2/3) that FLOW like gems, slide aside in a
