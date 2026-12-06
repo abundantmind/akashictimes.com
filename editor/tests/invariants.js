@@ -873,6 +873,24 @@ window.runInvariants = async function(){
       ok('honey · …while untouched fog still creeps (each creeper keeps its own rule)', cells('fog').length===2, cells('fog'));
       reset(); put(1,1,'honey'); put(5,5,'honey'); put(1,5,'fog'); put(5,1,'fog'); playerGoals=[];
       ok('honey · two honey + two fog patches: ONE new honey and ONE new fog per move', turn()===2&&cells('honey').length===3&&cells('fog').length===3, [cells('honey'),cells('fog')]);
+      // FOG/HONEY GOALS READ THE BOARD (Jed 2026-12-06, Bugging L5: fireworks with fog left).
+      { reset(); put(2,2,'fog'); put(4,4,'honey');
+        const gf={kind:'fog',need:1,have:1,name:'fog'}, gh={kind:'honey',need:3,have:0,name:'honey'};
+        playerGoals=[gf,gh];
+        ok('goal · a fog goal whose count says "done" is NOT done while fog is still on the board', !goalDone(gf)&&gf.need===2, gf);
+        board[2][2].obs=null; board[2][2].gem=0;
+        ok('goal · …and IS done once the last fog cell is gone', goalDone(gf), gf);
+        ok('goal · a honey goal\'s need = cleared + cells still on the board (stale count 3 → 1)', !goalDone(gh)&&gh.need===1, gh);
+        // editor: painting / erasing fog moves the objective's count; it is written from the board
+        const eo=editorObjectives; editorObjectives=[{type:'clear',obstacle:'fog',count:1},{type:'clear',obstacle:'honey',count:9}];
+        put(1,1,'fog'); put(1,2,'fog'); put(1,3,'fog'); syncCreeperObjectives();
+        ok('editor · painting 3 fog cells sets the fog goal to 3 (and honey to its 1 cell)', editorObjectives[0].count===3&&editorObjectives[1].count===1, editorObjectives);
+        board[1][3].obs=null; board[1][3].gem=0; syncCreeperObjectives();
+        ok('editor · erasing one drops it to 2', editorObjectives[0].count===2, editorObjectives[0]);
+        board[1][2].obs=null; board[1][2].gem=0;
+        const ser=serializeLevel(); const so=ser.objectives.find(o=>o.obstacle==='fog');
+        ok('editor · the saved level carries the board count, not a stale one', so&&so.count===1, ser.objectives);
+        editorObjectives=eo; playerGoals=[]; }
       // CREEP WAITS FOR TRUE REST (Jed 2026-12-06): a swapped Grasshopper that has not been aimed
       // yet means the move is still going — the board's quiet event must not creep fog or honey.
       { reset(); put(1,1,'fog'); put(5,5,'honey');

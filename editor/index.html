@@ -5199,6 +5199,7 @@ function animateLaser(sr,sc,tr,tc,onDone){
 }
 
 function render(dropping){
+  if(!playing&&!playerMode&&syncCreeperObjectives())renderObjectives();   // fog/honey goal counts follow the board (editing only)
   const bd=document.getElementById('board');
   bd.style.gridTemplateColumns=`repeat(${C},${CELL_SIZE}px)`;
   bd.innerHTML='';
@@ -5530,8 +5531,17 @@ function boardCounts(){
   }
   return {clover,key,egg,crate,tire,shedeh,fog,honey};
 }
+// FOG + HONEY counts are not a setting, they ARE the board (Jed 2026-12-06): every painted or
+// erased fog/honey cell moves its goal's count. Returns true if any count changed.
+function syncCreeperObjectives(){
+  const bc=boardCounts(); let changed=false;
+  editorObjectives.forEach(o=>{ const k=objKind(o);
+    if((k==='fog'||k==='honey')&&o.count!==bc[k]){ o.count=bc[k]; changed=true; } });
+  return changed;
+}
 // Render the objectives list into #objlist.
 function renderObjectives(){
+  syncCreeperObjectives();
   const box=document.getElementById('objlist'); if(!box)return;
   const bc=boardCounts();
   box.innerHTML='';
@@ -5573,10 +5583,11 @@ function renderObjectives(){
     // count (manual override — always editable)
     const cnt=document.createElement('input');cnt.type='number';cnt.min='1';cnt.className='sinput ocount';cnt.value=o.count||0;
     cnt.onchange=()=>{o.count=Math.max(1,parseInt(cnt.value)||1);};
+    if(k==='fog'||k==='honey'){ cnt.readOnly=true; cnt.title='Follows the board: paint or erase '+(k==='fog'?'fog':'honey')+' to change it'; cnt.style.opacity='0.75'; }
     row.appendChild(cnt);
     // board-derived auto count (clover/key/egg only) — click to accept
     const auto = k==='clover'?bc.clover:k==='key'?bc.key:k==='egg'?bc.egg:k==='crate'?bc.crate:k==='tire'?bc.tire:k==='shedeh'?bc.shedeh:k==='fog'?bc.fog:k==='honey'?bc.honey:null;
-    if(auto!=null){
+    if(auto!=null&&k!=='fog'&&k!=='honey'){   // fog/honey already ARE the board count
       const a=document.createElement('span');a.className='oauto';a.textContent='auto '+auto;a.title='Click to set the count from the board';
       a.onclick=()=>{o.count=auto;renderObjectives();};
       row.appendChild(a);
@@ -5681,6 +5692,7 @@ function serializeLevel(){
       return '.';                                              // crate lives in Contents, not here
     }),
   };
+  syncCreeperObjectives();                           // fog/honey counts are written from the board, never stale
   const objectives=editorObjectives.map(o=>
     o.type==='plant'?{type:'plant',obstacle:o.obstacle||'clover',count:o.count}
     :o.type==='clear'?{type:'clear',obstacle:o.obstacle||'crate',count:o.count}
@@ -6550,6 +6562,7 @@ function paintCell(r,c){
     [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([a,b])=>{ if(a>=0&&a<R&&b>=0&&b<C&&POOL_LOOK[board[a][b].obs])renderCell(a,b); });
   }
   markLevelBrushes(); // keep the level-presence rings current as the board changes
+  if(syncCreeperObjectives())renderObjectives();     // painted/erased fog or honey moves its goal count
 }
 
 function doRandom(){save();for(let r=0;r<R;r++)for(let c=0;c<C;c++){board[r][c].gem=randGem();board[r][c].pu=null;}clean();render();markLevelBrushes();}
@@ -8157,7 +8170,7 @@ function creepTurn(kind){
   }
   hits.clear();
   if(!born.length)return 0;
-  if(playerMode) playerGoals.forEach(g=>{ if(g.kind===cr.goal) g.need+=born.length; }); // the count goes UP
+  if(playerMode) syncCreeperGoals();               // the count goes UP: need = cleared + cells now on the board
   render();
   cr.creep();                                        // the creep sound — once per kind per turn
   born.forEach(([r,c])=>{                            // roll it in, so the player sees where it crept
@@ -10689,7 +10702,16 @@ function puFired(type){
 }
 
 // One predicate for "is this goal complete", across all goal kinds
-function goalDone(g){return g.kind==='pu'?(g.made&&g.fired):g.have>=g.need;}
+// FOG + HONEY GOALS READ THE BOARD (Jed 2026-12-06, Bugging L5: fireworks with fog still on
+// screen). A stored count drifts — painted cells added after the goal, creep, a double-counted
+// lift — so for these two the board is the only truth: the goal is done when NONE of that kind is
+// left anywhere on the board, and its "need" is always cleared-so-far + cells still standing.
+function creeperLeft(kind){ let n=0; for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r]&&board[r][c]; if(cd&&cd.active&&cd.obs===kind)n++; } return n; }
+function syncCreeperGoals(){ (playerGoals||[]).forEach(g=>{ if(g.kind==='fog'||g.kind==='honey') g.need=g.have+creeperLeft(g.kind); }); }
+function goalDone(g){
+  if(g.kind==='fog'||g.kind==='honey'){ g.need=g.have+creeperLeft(g.kind); return creeperLeft(g.kind)===0; }
+  return g.kind==='pu'?(g.made&&g.fired):g.have>=g.need;
+}
 
 // progress store (separate key from the editor's own prefs)
 // Per-level living state (STAR CANON, era 1): s = stars, rec = personal move
@@ -12332,6 +12354,7 @@ function goalBells(){
   if(ring)SFX.goalBell();
 }
 function updatePlayerHUD(){
+  syncCreeperGoals();   // fog/honey "need" = cleared + still on the board, before anything reads it
   goalBells();   // ring before a possible win (the last goal met still gets its bell)
   // A goal may have just been met by whatever called us — end it here rather than
   // waiting for the board to go quiet, which on a swarm is many seconds of a decided
