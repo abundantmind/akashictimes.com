@@ -556,6 +556,24 @@ window.runInvariants = async function(){
           playerMode=pm; }
         curBundle=cb; } }
     await wait(300); flyover=null; flyLock=false;
+
+    // BUGGING L6 (Jed 2026-12-05, Township L58 rebuild): a TALL two-stage level whose windows
+    // join stage 1 to stage 2, where stage 2 has its OWN Ankh from the start. The first swap
+    // used to fly the camera down with every stage-1 goal open. Stage 1 = rows 0–8.
+    {
+      const fj=await (await fetch('/editor/tests/fixtures/bugging-l6.json?'+Date.now())).json();
+      const cb=curBundle; curBundle={id:'__l58',title:'l58',levels:[fj],first_level:101}; startCommunityLevel(1); await wait(200);
+      flyGo(0,0);                                   // camera arrives at stage 1 ONCE (records the Ankh baseline)
+      const stay=()=>{ flyLock=false; return flyScrollCheck(); };
+      ok('flyover · L58: a stage-2 Ankh joined by windows does NOT turn stage 1 at the start', stay()===false&&flyStop===0, flyStop);
+      // the stage-1 Ankhs leave through the windows, but eggs are still under the covers
+      board[0][0].item=null; board[0][0].gem=randGem(); board[0][10].item=null; board[0][10].gem=randGem();
+      board[12][2].item='key'; board[12][2].gem=null; board[12][8].item='key'; board[12][8].gem=null;
+      ok('flyover · L58: Ankhs gone but eggs left — the camera WAITS for the eggs', stay()===false&&flyStop===0, flyStop);
+      for(let r=0;r<=8;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; if(cd.item==='egg'){ cd.item=null; cd.obs=null; cd.gem=randGem(); } }
+      ok('flyover · L58: Ankhs out + eggs freed — stage 1 turns', flyScrollCheck()===true&&flyStop===1, flyStop);
+      await wait(1200); flyover=null; flyLock=false; curBundle=cb;
+    }
     await startPlayerLevel(1,false); await wait(45);
 
     // ═══ SHEDEH ZEER IN PLAY (Jed 2026-11-22/23) ═══════════════════════════════

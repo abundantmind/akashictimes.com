@@ -11567,9 +11567,25 @@ function flyWindow(){
 }
 
 // Move the camera to a stop. dur=0 snaps (also re-anchors after a refit).
+// Ankhs at/below a tall view's bottom row that are JOINED to the view (orthogonally or
+// through windows) — the ones that could have fallen out of it.
+function keysBelowView(top,viewBottom){
+  const joined=viewReach(top,viewBottom); let n=0;
+  for(let r=viewBottom;r<R;r++)for(let c=0;c<C;c++)
+    if(board[r][c].active&&board[r][c].item==='key'&&joined.has(r+','+c))n++;
+  return n;
+}
+// The keysBelowView count when the camera ARRIVED at this stop — Ankhs already down there
+// (the next stage's own) never count as "fallen". Recorded by flyGo; measured lazily if a
+// stop was entered some other way (tests set flyStop directly).
+function flyKeyBase(stop,top,viewBottom){
+  if(!flyover._keyBase||flyover._keyBase.stop!==stop) flyover._keyBase={stop,n:keysBelowView(top,viewBottom)};
+  return flyover._keyBase.n;
+}
 function flyGo(stop,dur,ease){
   if(!flyover)return;
   flyStop=stop;
+  if(flyover.axis!=='x'){ const top=flyover.stops[stop]; flyover._keyBase={stop,n:keysBelowView(top,top+flyover.viewRows-1)}; } // see flyKeyBase
   const bd=document.getElementById('board');
   bd.style.transition=dur?('transform '+dur+'ms '+(ease||'ease-in-out')):'none';
   bd.style.transform=flyTransform(stop);
@@ -11835,11 +11851,19 @@ function flyScrollCheck(){
       // zone's own keys sitting below the first view from the start; without this the
       // camera jumped straight to stage 2 on load. On a continuous board (L20) every cell
       // is joined, so nothing changes there.
-      const joined=viewReach(top,viewBottom);
-      for(let r=viewBottom;r<R&&!followed;r++)for(let c=0;c<C;c++)
-        if(board[r][c].active&&board[r][c].item==='key'&&joined.has(r+','+c)){followed=true;break;}
-      for(let r=top;r<=viewBottom&&r<R&&!holdsInView;r++)for(let c=0;c<C;c++)
-        if(holdsStage(r,c)){holdsInView=true;break;}
+      //
+      // BUGGING L6 (Jed 2026-12-05, Township L58): windows join stage 1 to stage 2, so stage 2's
+      // OWN Ankh — sitting below the view from the start — counted as "fallen", and the first
+      // swap flew the camera down with every stage-1 goal open. Two guards now:
+      //  · only an Ankh that fell out SINCE THE STAGE BEGAN counts: the joined-key count below
+      //    the view must rise above what it was when the camera arrived (flyKeyBase);
+      //  · a falling Ankh never drags the camera away from eggs, crates, tires, fog… still
+      //    waiting in the view — those must be cleared first ((b) below takes over).
+      const below=keysBelowView(top,viewBottom);
+      let otherHolds=false;                       // a non-Ankh resident (egg, crate, …) in the view
+      for(let r=top;r<=viewBottom&&r<R;r++)for(let c=0;c<C;c++)
+        if(holdsStage(r,c)){ holdsInView=true; if(board[r][c].item!=='key')otherHolds=true; }
+      followed=!otherHolds && below>flyKeyBase(target,top,viewBottom);
       if(followed||!holdsInView)target++;else break;
     }
   }
