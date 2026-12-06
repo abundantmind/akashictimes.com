@@ -111,6 +111,12 @@ body.font-lg{--base-font:20px;}
 .profile-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:5px;background:transparent;color:#c8b8e0;cursor:pointer;font-family:var(--font-sans);font-size:var(--fz-sm);}
 .profile-item:hover{background:#1a1030;color:#e0d0ff;}
 .pi-ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+/* Game Effects volume slider (editor top bar + Profile menu) */
+.sfxvol{display:flex;align-items:center;gap:6px;}
+.sfxvol-range{width:110px;accent-color:#c792ea;cursor:pointer;}
+.sfxvol-val{min-width:34px;font-size:var(--fz-xs);color:#c792ea;text-align:right;font-variant-numeric:tabular-nums;}
+.profile-drop .sfxvol{padding:2px 10px 6px;}
+.profile-drop .sfxvol-range{flex:1;width:auto;}
 .profile-langlabel{font-size:var(--fz-xs);color:#887a9a;text-transform:uppercase;letter-spacing:0.06em;padding:10px 10px 4px;text-align:left;}
 .profile-langrow{display:flex;gap:6px;padding:2px 6px 4px;}
 .profile-langrow button{flex:1;padding:6px 4px;border:0.5px solid #3d2060;border-radius:5px;background:transparent;color:#c792ea;cursor:pointer;font-family:var(--font-sans);font-size:var(--fz-xs);}
@@ -1058,6 +1064,9 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
                browser never show it otherwise, which made recording the "how to qualify" video a fight). -->
           <button class="profile-item admin-entry" style="display:none" onclick="adminPlayQualifying()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Qualifying Level</span></button>
           <button class="profile-item profile-auth" onclick="profileAuth()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="profile-auth-label"></span></button>
+          <!-- Game Effects volume (Jed 2026-12-06) — snaps to 0/25/50/75/100% -->
+          <div class="profile-langlabel">Game Effects</div>
+          <div class="sfxvol"><input type="range" class="sfxvol-range" min="0" max="100" step="25" list="sfxvol-ticks" aria-label="Game effects volume" oninput="onSfxVol(this)" onchange="onSfxVol(this,true)"><span class="sfxvol-val">100%</span></div>
           <div class="profile-langlabel" data-i18n="language">Language</div>
           <div class="profile-langrow">
             <button data-lang="en" onclick="setLang('en')">EN</button>
@@ -1236,6 +1245,14 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
       <button class="tb" onclick="setFontSize('md')" title="Medium text">M</button>
       <button class="tb" onclick="setFontSize('lg')" title="Large text">L</button>
     </div>
+    <span style="font-size:var(--fz-ui);opacity:0.3;margin:0 4px;">/</span>
+    <!-- Game Effects volume (Jed 2026-12-06) — same control as the Profile menu's -->
+    <div class="tg sfxvol" title="Game effects volume — snaps to 0, 25, 50, 75, 100%">
+      <span style="font-size:var(--fz-ui);opacity:0.6;margin-right:4px;">Effects:</span>
+      <input type="range" class="sfxvol-range" min="0" max="100" step="25" list="sfxvol-ticks" aria-label="Game effects volume" oninput="onSfxVol(this)" onchange="onSfxVol(this,true)"><span class="sfxvol-val">100%</span>
+    </div>
+    <!-- tick marks shared by every Game Effects slider -->
+    <datalist id="sfxvol-ticks"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist>
   </div>
   <div id="emid">
     <div id="lpanel" class="edit-only">
@@ -1461,6 +1478,9 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
                browser never show it otherwise, which made recording the "how to qualify" video a fight). -->
           <button class="profile-item admin-entry" style="display:none" onclick="adminPlayQualifying()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Qualifying Level</span></button>
           <button class="profile-item profile-auth" onclick="profileAuth()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="profile-auth-label"></span></button>
+          <!-- Game Effects volume (Jed 2026-12-06) — snaps to 0/25/50/75/100% -->
+          <div class="profile-langlabel">Game Effects</div>
+          <div class="sfxvol"><input type="range" class="sfxvol-range" min="0" max="100" step="25" list="sfxvol-ticks" aria-label="Game effects volume" oninput="onSfxVol(this)" onchange="onSfxVol(this,true)"><span class="sfxvol-val">100%</span></div>
           <div class="profile-langlabel" data-i18n="language">Language</div>
           <div class="profile-langrow">
             <button data-lang="en" onclick="setLang('en')">EN</button>
@@ -2464,6 +2484,26 @@ function syncPlayerSpeedButtons(){
 const SFX = {
   ctx: null,
   muted: localStorage.getItem('akashic-muted') === '1',
+  // GAME EFFECTS VOLUME (Jed 2026-12-06: "my voice is drowned out by the game's effects" when he
+  // records videos). 0..1, saved per device, set from the slider in the editor top bar and in the
+  // Profile menu (snaps to 0/25/50/75/100%). EVERY effect is routed through one master GainNode
+  // (_out) instead of straight to the speakers, so this one number scales them all.
+  volume: (()=>{ const v=parseFloat(localStorage.getItem('akashic-sfx-volume')); return isNaN(v)?1:Math.max(0,Math.min(1,v)); })(),
+  _master: null,
+  _out() {                                       // the one door to the speakers
+    const ctx = this.ctx;
+    if (!this._master || this._master.context !== ctx) {
+      this._master = ctx.createGain();
+      this._master.gain.value = this.volume;
+      this._master.connect(ctx.destination);
+    }
+    return this._master;
+  },
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v));
+    localStorage.setItem('akashic-sfx-volume', String(this.volume));
+    if (this._master) this._master.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+  },
   // Each entry is a synth spec consumed by play(). Add situations here later.
   bank: {
     // (match was a triangle pluck until 2026-11-29, then the cymbal; since 2026-11-30 it's SFX.pop(), below)
@@ -2493,7 +2533,7 @@ const SFX = {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(spec.gain, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + spec.dur);
-    osc.connect(g).connect(ctx.destination);
+    osc.connect(g).connect(SFX._out());
     osc.start(t);
     osc.stop(t + spec.dur + 0.02);
   },
@@ -2519,12 +2559,12 @@ const SFX = {
     const g = ctx.createGain(), h2g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);   g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     h2g.gain.setValueAtTime(0.0001, t0); h2g.gain.exponentialRampToValueAtTime(gain*0.28, t0 + 0.006); h2g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g).connect(ctx.destination); h2.connect(h2g).connect(ctx.destination);
+    osc.connect(g).connect(SFX._out()); h2.connect(h2g).connect(SFX._out());
     osc.start(t0); osc.stop(t0 + dur + 0.02); h2.start(t0); h2.stop(t0 + dur + 0.02);
     // the 'p': a ~5ms noise transient right at the front
     const cn = ctx.createBufferSource(); cn.buffer = this._noiseBuf(ctx, 0.006);
     const cg = ctx.createGain(); cg.gain.setValueAtTime(gain*0.7, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.02);
-    cn.connect(cg).connect(ctx.destination); cn.start(t0); cn.stop(t0 + 0.03);
+    cn.connect(cg).connect(SFX._out()); cn.start(t0); cn.stop(t0 + 0.03);
   },
   // FIREWORK BURST — a sound for each visual burst in the star celebration, so a
   // captured clip has the pop, not silent sparks. This is the OLD social-clip
@@ -2542,12 +2582,12 @@ const SFX = {
     { const nz = ctx.createBufferSource(); nz.buffer = this._noiseBuf(ctx, 0.09);
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200;
       const g = ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-      nz.connect(hp).connect(g).connect(ctx.destination); nz.start(t); nz.stop(t + 0.11); }
+      nz.connect(hp).connect(g).connect(SFX._out()); nz.start(t); nz.stop(t + 0.11); }
     // BOOM — low sine body whose pitch falls
     { const boom = ctx.createOscillator(), bg = ctx.createGain();
       boom.type = 'sine'; boom.frequency.setValueAtTime(R(150,220), t); boom.frequency.exponentialRampToValueAtTime(R(45,70), t + 0.16);
       bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.18, t + 0.01); bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.30);
-      boom.connect(bg).connect(ctx.destination); boom.start(t); boom.stop(t + 0.32); }
+      boom.connect(bg).connect(SFX._out()); boom.start(t); boom.stop(t + 0.32); }
     // P-PEW — 2-3 descending streamers scattered AFTER the report (when the sparks fly)
     const nPew = 2 + Math.floor(Math.random()*2);
     for (let k = 0; k < nPew; k++) {
@@ -2562,7 +2602,7 @@ const SFX = {
       const at = t + 0.05 + Math.pow(Math.random(), 1.6) * 0.6;
       const nz = ctx.createBufferSource(); nz.buffer = this._noiseBuf(ctx, 0.014);
       const g = ctx.createGain(); g.gain.setValueAtTime(R(0.05,0.10), at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.014);
-      nz.connect(g).connect(ctx.destination); nz.start(at); nz.stop(at + 0.03);
+      nz.connect(g).connect(SFX._out()); nz.start(at); nz.stop(at + 0.03);
     }
   },
   // ── SHUFFLE MUSIC (Jed 2026-10-11: "shuffly music while that animation is showing") ──
@@ -2584,7 +2624,7 @@ const SFX = {
     o.type = type || 'triangle'; o.frequency.setValueAtTime(freq, t0);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+    o.connect(g).connect(SFX._out()); o.start(t0); o.stop(t0 + dur + 0.02);
   },
   _PENTA: [523.25, 587.33, 659.25, 783.99, 880.00, 1046.5],   // C5 D5 E5 G5 A5 C6
   shuffleTick(i, beat) {
@@ -2597,7 +2637,7 @@ const SFX = {
       const at = t + (k / 7) * beat, nz = ctx.createBufferSource(); nz.buffer = this._noiseBuf(ctx, 0.008);
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600 + Math.random()*1400; bp.Q.value = 1.2;
       const g = ctx.createGain(); g.gain.setValueAtTime(0.09, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
-      nz.connect(bp).connect(g).connect(ctx.destination); nz.start(at); nz.stop(at + 0.02);
+      nz.connect(bp).connect(g).connect(SFX._out()); nz.start(at); nz.stop(at + 0.02);
     }
   },
   shuffleSettle(beat) {
@@ -2641,7 +2681,7 @@ const SFX = {
     env.gain.setValueAtTime(0.0001, t);
     env.gain.exponentialRampToValueAtTime(this.CYMBAL_GAIN, t + 0.0015);   // the instant hit
     env.gain.exponentialRampToValueAtTime(0.0001, t + ring);               // ...and the choke
-    hp1.connect(hp2).connect(env).connect(ctx.destination);
+    hp1.connect(hp2).connect(env).connect(SFX._out());
     // the metal: six squares at the clash ratios, 45% of the mix
     const metal = ctx.createGain(); metal.gain.value = 0.45 / 6; metal.connect(hp1);
     this._CYM_RATIOS.forEach(r => {
@@ -2656,7 +2696,7 @@ const SFX = {
     const st = ctx.createBufferSource(), sh = ctx.createBiquadFilter(), sg = ctx.createGain();
     st.buffer = this._cymNoise; sh.type = 'highpass'; sh.frequency.value = 5000;
     sg.gain.setValueAtTime(this.CYMBAL_GAIN * 0.6, t); sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.02);
-    st.connect(sh).connect(sg).connect(ctx.destination); st.start(t, 0.5); st.stop(t + 0.03);
+    st.connect(sh).connect(sg).connect(SFX._out()); st.start(t, 0.5); st.stop(t + 0.03);
   },
   // ── MATCH POP (Jed 2026-11-30) ───────────────────────────────────────────────
   // A real recording: Pixabay "pop" #402324 (uploader Dragon Studio; Pixabay Content
@@ -2694,7 +2734,7 @@ const SFX = {
     rate *= Math.pow(2, step / 12);                                  // up the ladder
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._popBuf; src.playbackRate.value = rate; g.gain.value = this.POP_GAIN;
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
   },
   // ── DRAGONFLY + SCARAB BLASTS (Jed 2026-12-01) ───────────────────────────────
   // Both used to share the generic 'detonate' thud. Now each has its own recording
@@ -2722,7 +2762,7 @@ const SFX = {
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = clip.buf; g.gain.value = gain;
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
   },
   dragonfly() { this.playClip('./sfx/dragonfly-whoosh.mp3', 0.8); },
   // POWER-UP FORMED (Jed 2026-12-02): Pixabay "video game power up" #468892 (ejah_music;
@@ -2745,7 +2785,7 @@ const SFX = {
     if (this._orbitLoop !== me) return;                              // picked (or left) while decoding
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = clip.buf; src.loop = true; g.gain.value = 0.85;     // back-to-back, same level as the one-shot
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
     me.src = src; me.g = g;
   },
   orbitLoopStop() {
@@ -2775,7 +2815,7 @@ const SFX = {
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = clip.buf; g.gain.value = 0.9;
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
     const me = { src, g }; this._spin = me;
     src.onended = () => { if (this._spin === me) this._spin = null; };
   },
@@ -2856,7 +2896,7 @@ const SFX = {
     lfo.frequency.value = beat; depth.gain.value = 0.45;
     lfo.connect(depth).connect(wing.gain);
     const env = ctx.createGain(); env.gain.setValueCurveAtTime(shape, t, dur);
-    osc.connect(lp).connect(wing).connect(env).connect(ctx.destination);
+    osc.connect(lp).connect(wing).connect(env).connect(SFX._out());
     osc.start(t); lfo.start(t); osc.stop(t + dur + 0.02); lfo.stop(t + dur + 0.02);
     osc.onended = () => { const i = this._hopperAir.indexOf(f); if (i >= 0) this._hopperAir.splice(i, 1); };
   },
@@ -2882,7 +2922,7 @@ const SFX = {
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._fogBuf; g.gain.value = this.FOG_GAIN;
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
   },
   // ── ZEER DOOR (Jed 2026-12-05) ───────────────────────────────────────────────────
   // Plays once when a shut Zeer's doors open. Real recording: Pixabay "open door stock sfx"
@@ -2902,7 +2942,7 @@ const SFX = {
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._zeerDoorBuf; g.gain.value = this.ZEER_DOOR_GAIN;
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
   },
   // ── SHEDEH JAR BREAK (Jed 2026-12-05) ────────────────────────────────────────────
   // One per jar out of an open Zeer. Real recording: Pixabay "glass bottle smash" #191998
@@ -2932,7 +2972,7 @@ const SFX = {
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._jarBuf; src.playbackRate.value = rate;
     g.gain.value = this.JAR_GAIN * (0.8 + Math.random() * 0.2);      // each jar a touch louder/softer
-    src.connect(g).connect(ctx.destination);
+    src.connect(g).connect(SFX._out());
     src.start(ctx.currentTime + Math.random() * 0.05);               // scattered, not in lockstep
   },
   // ── DESERT FOG LIFT (Jed 2026-12-05; re-voiced 2026-12-06) ───────────────────────
@@ -2967,7 +3007,7 @@ const SFX = {
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this._fogLiftBuf; src.playbackRate.value = rate;
     g.gain.value = this.FOG_LIFT_GAIN * (0.8 + Math.random() * 0.2);
-    src.connect(g).connect(ctx.destination);
+    src.connect(g).connect(SFX._out());
     src.start(ctx.currentTime + Math.random() * 0.05);               // scattered, not in lockstep
   },
   // ── SCATTERED ONE-SHOTS (Jed 2026-12-05) ─────────────────────────────────────────
@@ -2990,7 +3030,7 @@ const SFX = {
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = clip.buf; src.playbackRate.value = 0.92 + Math.random() * 0.16;
     g.gain.value = gain * (0.8 + Math.random() * 0.2);
-    src.connect(g).connect(ctx.destination);
+    src.connect(g).connect(SFX._out());
     src.start(ctx.currentTime + Math.random() * 0.05);
   },
   // CHAIN HIT — every hit point off a chain. Pixabay "chain rattling prison" #370007
@@ -3072,7 +3112,7 @@ const SFX = {
     g.gain.setValueAtTime(G * this.LASER_EDGE, t0);
     g.gain.linearRampToValueAtTime(G * this.LASER_PEAK, t0 + d / 2);
     g.gain.linearRampToValueAtTime(G * this.LASER_EDGE, t0 + d);
-    src.connect(g).connect(ctx.destination); src.start();
+    src.connect(g).connect(SFX._out()); src.start();
     this._laserSrc = { src, g };
   },
   laserStop() {
@@ -3092,6 +3132,18 @@ const SFX = {
   },
 };
 window.SFX = SFX; // reachable from console + future per-situation sound wiring
+// Every Game Effects slider on the page (editor top bar + each Profile menu) shows the same value.
+// step=25 on the <input> IS the snap: the thumb can only rest on 0, 25, 50, 75 or 100.
+function syncSfxVol(){
+  const pct=Math.round(SFX.volume*100);
+  document.querySelectorAll('.sfxvol-range').forEach(el=>{ el.value=pct; });
+  document.querySelectorAll('.sfxvol-val').forEach(el=>{ el.textContent=pct+'%'; });
+}
+function onSfxVol(el,commit){
+  SFX.setVolume(el.value/100); syncSfxVol();
+  if(commit) SFX.pop();                          // on release: one pop at the new level, so you hear it
+}
+document.addEventListener('DOMContentLoaded',syncSfxVol); syncSfxVol();
 SFX._clipBytes('./sfx/dragonfly-whoosh.mp3'); SFX._clipBytes('./sfx/scarab-boom.mp3'); // fetch the blast recordings at load, so the first blast isn't waiting on the network
 
 let C=0,R=0;
