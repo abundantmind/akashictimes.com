@@ -2998,6 +2998,10 @@ const SFX = {
   chainHit()   { this.scatter('./sfx/chain-hit.mp3', 0.7, 3); },
   // Natron crust crack — Jed's parked ice crack (Pixabay #445027, the "big" cut), 2026-12-06
   natronHit()  { this.scatter('./sfx/natron-crack.mp3', 0.7, 3); },
+  // HONEY CREEP — once per move that honey oozes into a new cell (Jed 2026-12-06). Pixabay
+  // "water drip" #45622 (uploader freesound_community; Pixabay Content License, commercial use
+  // OK): the single drop at 0.04s +0.32s (lead silence + 1s dead tail trimmed), mono, 40ms fade.
+  honeyCreep() { this.scatter('./sfx/honey-drip.mp3', 0.8, 1); },
   // CRATE HIT — every hit point off a crate. Pixabay "wood crack 1" #105890 (uploader
   // freesound_community; Pixabay Content License): its first crack, 0.10s +0.60s (Jed's
   // pick of 0.25/0.40/0.60), 100ms fade. The clip peaks at full scale, so gain is low.
@@ -6894,7 +6898,7 @@ function isHoney(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs==='honey'
 // creep / lift = its sounds. (Honey borrows fog's two sounds until Jed picks its own.)
 const CREEPERS={
   fog:  {goal:'fog',   frag:'#cdbf9f', creep:()=>SFX.fog(), lift:()=>SFX.fogLift()},
-  honey:{goal:'honey', frag:'#e09a1c', creep:()=>SFX.fog(), lift:()=>SFX.fogLift()},
+  honey:{goal:'honey', frag:'#e09a1c', creep:()=>SFX.honeyCreep(), lift:()=>SFX.fogLift()},   // lift still borrows fog's whoosh until Jed picks one
 };
 function isCreeper(r,c){return !!(board[r]&&board[r][c]&&CREEPERS[board[r][c].obs]);}
 // ── SHEDEH ZEER — the first 2×2 object (Jed 2026-11-22) ──────────────────────
