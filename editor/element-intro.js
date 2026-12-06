@@ -23,11 +23,15 @@
   const gem=i=>gemSVG(i,Math.round(T*0.8));
   const row=(...tiles)=>'<span class="ei-row">'+tiles.join('')+'</span>';
   const arrow='<span class="ei-arrow">→</span>';
+  // A row of tiles with a small caption under it.
+  const line=(tiles,cap)=>'<span style="display:flex;flex-direction:column;align-items:center">'+row(...tiles)+'<span class="ei-colcap">'+cap+'</span></span>';
+  // Before ↓ after: two captioned rows stacked (side by side they overflow the card).
+  const stack=(before,after)=>'<span style="display:inline-flex;flex-direction:column;align-items:center;gap:4px">'+before+'<span class="ei-arrow">↓</span>'+after+'</span>';
   // A window mouth on a tile edge: blue Exit on the bottom, orange Re-entry on the top.
   const mouth=exit=>'<span class="ei-mouth" style="background:'+(exit?'#2f6fe0':'#f07a1a')+';'+(exit?'bottom:-1px':'top:-1px')+'"></span>';
   // Two tiles with a barrier on the seam between them (yellow, or the black/yellow stripe).
-  const barrier=striped=>'<span class="ei-row ei-seam">'+tile(gem(1))
-    +'<span class="ei-bar'+(striped?' ei-bar-stripe':'')+'"></span>'+tile(gem(3))+'</span>';
+  const barrier=(striped,a=1,b=3)=>'<span class="ei-row ei-seam">'+tile(gem(a))
+    +'<span class="ei-bar'+(striped?' ei-bar-stripe':'')+'"></span>'+tile(gem(b))+'</span>';
 
   // ── the catalog — order = the order cards appear on a level ─────────────────
   // has(cd) is asked of every ACTIVE cell; goals = goal kinds that also count
@@ -36,55 +40,132 @@
     {id:'clover', title:'Clover',
      text:'Match a gem standing on clover and clover spreads under every gem in that match. Power-up blasts that touch clover plant their whole area.',
      has:cd=>cd.sub==='clover', goals:['plant'],
-     art:()=>row(tile(gem(2),'#3a9a4a'),tile(gem(2),'#3a9a4a'),tile(gem(2)))},
+     // Before ↓ after, stacked: a row of three RED gems (red reads on green; a green
+     // gem vanished on clover) with clover under only the first — then all three
+     // cells clover. Rows stack because two 3-tile rows side by side overflow the card.
+     art:()=>{ const CL='#3a9a4a', r=()=>gem(0);
+       return stack(line([tile(r(),CL),tile(r()),tile(r())],'match on clover'),
+                    line([tile('',CL),tile('',CL),tile('',CL)],'clover spreads')); }},
     {id:'chain', title:'Chains',
      text:'A chained gem can’t move. Match it, or hit it with a power-up, to break a link. Heavier chains take more hits.',
      has:cd=>/^bind/.test(cd.obs||''),
-     art:()=>row(tile(gem(0)+over(overlaySVG('bind1',T))),tile(gem(0)+over(overlaySVG('bind2',T))),tile(gem(0)+over(overlaySVG('bind3',T))))},
+     // Before ↓ after (Jed's layout): red gems in 1, 2 and 3 chains each take one hit —
+     // the 1-chain breaks free and that red is gone (a new blue gem has fallen in), the
+     // 2-chain drops to 1, the 3-chain drops to 2.
+     art:()=>{ const ch=n=>tile(gem(0)+over(overlaySVG('bind'+n,T)));
+       return stack(line([ch(1),ch(2),ch(3)],'each takes one hit'),
+                    line([tile(gem(1)),ch(1),ch(2)],'one link breaks')); }},
     {id:'cover', title:'Covers',
      text:'A cover holds the gem beneath it. Match right next to it, or hit it with a power-up, to tear it away. Darker covers take more hits.',
      has:cd=>/^leaf/.test(cd.obs||''),                              // internal id stays 'leaf' (saved levels)
-     art:()=>row(tile(over(overlaySVG('leaf1',T))),tile(over(overlaySVG('leaf2',T))),tile(over(overlaySVG('leaf3',T))))},
+     // Before ↓ after: red gems under 1, 2 and 3-hit covers (a gem sits under every cover,
+     // peeking past the lighter ones, as on the board) each take one hit — the 1-hit cover
+     // tears off and frees its red gem IN PLACE (a covered gem can't match, so it isn't
+     // cleared), the 2-hit drops to 1, the 3-hit drops to 2.
+     art:()=>{ const cv=n=>tile(gem(0)+over(overlaySVG('leaf'+n,T)));
+       return stack(line([cv(1),cv(2),cv(3)],'match beside or blast'),
+                    line([tile(gem(0)),cv(1),cv(2)],'one layer tears off')); }},
     {id:'egg', title:'Easter Eggs',
      text:'Easter eggs hide under covers. Tear the cover away and the egg is yours.',
      has:cd=>cd.item==='egg', goals:['egg'],
-     art:()=>row(tile(over(overlaySVG('leaf1',T))),arrow,tile(eggSVG('D',Math.round(T*0.8))))},
+     // Before ↓ after, like Covers: a dyed egg (a BOARD look, not the golden goal icon)
+     // peeking past a 1-hit cover and another under a 2-hit cover. After one hit each, the
+     // first egg is free and collected (gold glow, like the Ankh card); the second is down to 1.
+     art:()=>{ const E=look=>eggSVG(look,Math.round(T*0.8)), eg=(look,n)=>tile(E(look)+over(overlaySVG('leaf'+n,T)));
+       const got=tile(E(EGG_BOARD_LOOKS[0])).replace('class="ei-tile"','class="ei-tile ei-got"');
+       return stack(line([eg(EGG_BOARD_LOOKS[0],1),eg(EGG_BOARD_LOOKS[1],2)],'tear the cover'),
+                    line([got,eg(EGG_BOARD_LOOKS[1],1)],'egg collected!')); }},
     {id:'ankh', title:'Ankhs',
-     text:'Ankhs fall straight down. Clear the gems beneath one, and the moment it reaches the bottom it’s collected.',
+     text:'Ankhs fall with the gems but never match. Clear the gems beneath one, and when it reaches the bottom of the board it’s collected.',
      has:cd=>cd.item==='key', goals:['key'],
-     art:()=>row(tile(obsSVG(OBS_BYID.key,Math.round(T*0.8))),arrow   /* the black board Ankh — the gold goal icon vanishes on sand */,tile(),arrow,tile('<span class="ei-exit">▼</span>'))},
+     // One board column, before → after: the Ankh up top with gems beneath it, then those gems
+     // cleared and the Ankh at the bottom edge, glowing gold = collected. (The black board Ankh —
+     // the gold goal icon vanishes on sand.)
+     art:()=>{ const A=obsSVG(OBS_BYID.key,Math.round(44*0.8)), g=i=>gemSVG(i,Math.round(44*0.8));
+       const col=(tiles,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
+         +'<span class="ei-col">'+tiles.join('')+'</span><span class="ei-colcap">'+cap+'</span></span>';
+       return row(col([tile(A),tile(g(1)),tile(g(3))],'match below'),arrow,
+                  col([tile(g(0)),tile(g(2)),tile(A).replace('class="ei-tile"','class="ei-tile ei-got"')],'collected!')); }},
     {id:'crate', title:'Crates',
      text:'Crates are solid — no gem inside. Match right next to one, or hit it with a power-up, to crack it. Tougher crates take several hits.',
      has:cd=>/^crate/.test(cd.obs||''), goals:['crate'],
-     art:()=>row(tile(over(overlaySVG('crate1',T))),tile(over(overlaySVG('crate2',T))),tile(over(overlaySVG('crate3',T))))},
+     // Before ↓ after, like Chains/Covers: 1, 2 and 3-hit crates each take one hit — the
+     // 1-hit crate breaks and its cell opens (a gem flows in), the 2-hit drops to 1, the 3-hit to 2.
+     art:()=>{ const cr=n=>tile(over(overlaySVG('crate'+n,T)));
+       return stack(line([cr(1),cr(2),cr(3)],'match beside or blast'),
+                    line([tile(gem(1)),cr(1),cr(2)],'one crack each')); }},
     {id:'tire', title:'Tires',
      text:'Tires roll with the gems but never match. Match next to one, or hit it with a power-up, to knock off a layer. A Dragonfly stops at the first tire it meets.',
      has:cd=>/^tire/.test(cd.item||''), goals:['tire'],
-     art:()=>row(tile(tireSVG(3,Math.round(T*0.8))),tile(tireSVG(2,Math.round(T*0.8))),tile(tireSVG(1,Math.round(T*0.8))))},
+     // Before ↓ after, like Crates: 3, 2 and 1-layer tires each take one hit — the
+     // 1-layer tire is knocked away (a gem flows in), the 3 drops to 2, the 2 drops to 1.
+     art:()=>{ const ti=n=>tile(tireSVG(n,Math.round(T*0.8)));
+       return stack(line([ti(3),ti(2),ti(1)],'match beside or blast'),
+                    line([ti(2),ti(1),tile(gem(1))],'one layer off each')); }},
     {id:'window', title:'Windows',
-     text:'A gem that falls into a blue window comes out of its orange partner.',
+     text:'A gem that falls into a blue window comes out of its orange partner — even across a gap in the board.',
      has:cd=>cd.source==='winExit'||cd.source==='winEntry',
-     art:()=>row(tile(gem(4)+mouth(true)),arrow,tile(gem(4)+mouth(false)))},
+     // Before → after, like the Ankh card: one board COLUMN with a gap in the board between
+     // its two parts (windows join regions a gem could never fall between). Before: the purple
+     // gem sits on the blue Exit at the bottom of the upper part. After: it has come out of
+     // the orange Re-entry at the top of the lower part, landing on the blue gem below.
+     art:()=>{ const t=44, g=i=>gemSVG(i,Math.round(t*0.8)), E=mouth(true), N=mouth(false);
+       const gap='<span style="height:26px;border-left:2px dotted #6a4aaa"></span>';       // no cells here
+       const col=(cells,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
+         +'<span style="display:inline-flex;flex-direction:column;align-items:center;gap:3px">'
+         +tile(cells[0])+tile(cells[1]+E)+gap+tile(cells[2]+N)+tile(cells[3])+'</span>'
+         +'<span class="ei-colcap">'+cap+'</span></span>';
+       return '<span class="ei-small">'+row(col(['',g(4),'',g(1)],'into blue'),arrow,
+                  col(['','',g(4),g(1)],'out of orange'))+'</span>'; }},
     {id:'barrier', title:'Yellow Barriers',
      text:'Gems can’t swap or flow across a yellow barrier. Matches still count through it. Only a power-up blast that crosses it breaks it.',
      has:cd=>cd.wallE==='breakable'||cd.wallS==='breakable',
-     art:()=>barrier(false)},
+     // Before ↓ after: a horizontal Dragonfly beside a gem, a yellow barrier, another gem.
+     // It fires along the row, the streak crosses the barrier and breaks it — after, the
+     // row has refilled with new gems and no barrier is left. (Barrier on the seam = barrier().)
+     art:()=>{ const pu=tile(puSVG('rocket_h',Math.round(T*0.8)));
+       return stack(line(['<span class="ei-row">'+pu+barrier(false,0,3)+'</span>'],'a blast crosses it'),
+                    line([tile(gem(4)),tile(gem(2)),tile(gem(0))],'barrier breaks')); }},
     {id:'stripe', title:'Striped Barriers',
      text:'Striped barriers never break. Gems can’t swap or flow across them, but power-up blasts pass right through.',
      has:cd=>cd.wallE==='unbreakable'||cd.wallS==='unbreakable',
-     art:()=>barrier(true)},
+     // Before ↓ after, the Yellow Barrier card's twin: the same Dragonfly row, but the streak
+     // passes THROUGH the striped barrier — after, the row has refilled and the barrier is still there.
+     art:()=>{ const pu=tile(puSVG('rocket_h',Math.round(T*0.8)));
+       return stack(line(['<span class="ei-row">'+pu+barrier(true,0,3)+'</span>'],'a blast passes through'),
+                    line(['<span class="ei-row">'+tile(gem(4))+barrier(true,2,0)+'</span>'],'barrier stays')); }},
     {id:'generator', title:'Generators',
-     text:'A generator drops a fresh gem whenever the cell its arrow points at is empty — and now and then a power-up. It never goes away.',
+     text:'A generator drops a fresh gem whenever the cell its arrow points at is empty. Every few drops it will give you whatever it is set to generate — could be a power-up or an obstacle. It never goes away.',
      has:cd=>!!cd.gen,
-     art:()=>row(tile(genHTML({emit:'helicopter',every:5},'down',Math.round(T*0.8))),arrow,tile(puSVG('helicopter',Math.round(T*0.8))))},
+     // Three generators side by side, each set to a DIFFERENT power-up (Jed: every one but the
+     // Grasshopper), each with its own power-up just dropped into the cell below it. Its ≤N
+     // badge is what the board shows.
+     art:()=>{ const t=44, z=Math.round(t*0.8);
+       const col=emit=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
+         +'<span style="display:inline-flex;flex-direction:column;gap:3px">'
+         +tile(genHTML({emit,every:5},'down',z))+tile(puSVG(emit,z))+'</span>'
+         +'<span class="ei-colcap">'+GEN_NAMES[emit].replace(/ [↔↕]$/,'')+'</span></span>';
+       return '<span class="ei-small">'+row(col('rocket_h'),col('bomb'),col('rainbow'))+'</span>'; }},
     {id:'fog', title:'Desert Fog',
-     text:'Fog is solid. Match beside it or blast it and it lifts — but every move that leaves a patch untouched, that patch creeps into one more cell.',
+     // Jed's locked rule (2026-11-24): ONE lift freezes ALL fog — only a move that lifts no
+     // fog at all lets every patch creep. (The old copy said each untouched patch creeps.)
+     text:'Fog is solid. Match beside it or blast it and it lifts. But after any move that lifts no fog at all, every patch creeps into one more cell.',
      has:cd=>cd.obs==='fog', goals:['fog'],
-     art:()=>row(tile(over(overlaySVG('fog',T))),arrow,tile(over(overlaySVG('fog',T))),tile(over(overlaySVG('fog',T))))},
+     // Before ↓ after: fog beside two gems; a move that lifts no fog → it has crept onto the
+     // middle gem.
+     art:()=>{ const F=()=>tile(over(overlaySVG('fog',T)));
+       return stack(line([F(),tile(gem(1)),tile(gem(3))],'a move that lifts no fog'),
+                    line([F(),F(),tile(gem(3))],'fog creeps')); }},
     {id:'zeer', title:'Shedeh Zeer',
-     text:'A clay cooler with 8 jars of Shedeh. The first match beside it opens the doors; after that, every match touching it takes out a jar.',
+     // Copy matches the in-game Shedeh goal help: jars go per matched gem touching the Zeer
+     // (and per Zeer cell a power-up hits), and an empty Zeer opens its space to the flow.
+     text:'A clay cooler with 8 jars of Shedeh. The first match beside it opens the doors. After that, every matched gem touching it, or power-up hit, takes out a jar. Empty it and gems flow into its space.',
      has:cd=>cd.obs==='zeer', goals:['shedeh'],
-     art:()=>'<span class="ei-zeer">'+zeerSVG({jars:8,doors:'shut'},T*2)+'</span>'},
+     // Three frames, like the Generators card: doors shut (8 jars) → the first match opens
+     // them → later matches have taken jars out (5 left). Same zeerSVG the board draws.
+     art:()=>{ const Z=(doors,jars,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
+         +'<span class="ei-zeer">'+zeerSVG({doors,jars},76)+'</span><span class="ei-colcap">'+cap+'</span></span>';
+       return row(Z('shut',8,'match beside'),arrow,Z('open',8,'doors open'),arrow,Z('open',5,'jars come out')); }},
   ];
 
   // ── seen set (this device) ──────────────────────────────────────────────────

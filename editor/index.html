@@ -952,12 +952,17 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 .ei-tile{position:relative;width:56px;height:56px;border-radius:8px;background:#d4b483;box-shadow:0 0 0 1.5px #b8935a;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;}
 .ei-over{position:absolute;inset:0;display:flex;pointer-events:none;}
 .ei-arrow{color:#c8a8ff;font-size:20px;}
-.ei-exit{color:#26d996;font-size:22px;text-shadow:0 0 3px #05140d;}
 .ei-mouth{position:absolute;left:11%;width:78%;height:22%;border-radius:50%;border:2px solid #0d0a14;}
 .ei-seam{gap:0;}
 .ei-bar{width:9px;height:66px;border-radius:5px;background:#f2c230;border:1.5px solid #1a1206;margin:0 -3px;z-index:1;}
 .ei-bar-stripe{background:repeating-linear-gradient(45deg,#f2c230 0 6px,#111 6px 12px);}
 .ei-zeer{display:inline-flex;}
+/* Ankh card: a board COLUMN (top→bottom), before → after. The heavy line under it is the board's bottom edge. */
+.ei-col{display:inline-flex;flex-direction:column;gap:3px;padding-bottom:5px;border-bottom:4px solid #6a4aaa;}
+.ei-col .ei-tile{width:44px;height:44px;}
+.ei-got{box-shadow:0 0 0 2px #f0c040,0 0 12px 3px rgba(240,192,64,.75)!important;}
+.ei-small .ei-tile{width:44px;height:44px;}   /* Windows card: a 4-cell column fits only at the small tile size */
+.ei-colcap{display:block;font-size:var(--fz-xs);color:#a898c0;margin-top:5px;}
 #ghelp button{background:#3d2d6e;color:#c8a8ff;border:0.5px solid #6a4aaa;padding:8px 26px;border-radius:6px;font-family:var(--font-sans);font-size:var(--fz-base);cursor:pointer;}
 /* Qualification survey opt-in — sits above the choice screen in the flow */
 #qsurvey{position:fixed;inset:0;background:rgba(13,10,20,.94);display:none;align-items:center;justify-content:center;z-index:218;}
