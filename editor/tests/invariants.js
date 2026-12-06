@@ -942,6 +942,27 @@ window.runInvariants = async function(){
       ok('bugging L5 · …and again after a RESTART (the creep clock rewinds with the move count)', runs[1].gh==='helicopter'&&runs[1].fog===4&&runs[1].honey===4, runs[1]);
       playing=false; curBundle=null;
     }
+    // EDITOR "RANDOM" (Jed 2026-12-06, found chasing the Akashic Beverages L65 report): it wrote a
+    // gem into EVERY cell, so tires, Ankhs, crates, fog, honey, holes and Empty cells all carried
+    // a hidden gem the save never recorded — ▶ Play then matched and hinted through them.
+    await startPlayerLevel(1,false); await wait(45); playing=false;
+    {
+      const pm=playerMode; playerMode=false;
+      for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; cd.item=null; cd.pu=null; cd.gen=null; cd.startEmpty=false; cd.sub=null; cd.gem=0; delete cd.zeer; delete cd.zeerOf; }
+      const noGem=[[0,0,cd=>{cd.active=false;}],[0,1,cd=>{cd.item='tire2';}],[0,2,cd=>{cd.item='key';}],[0,3,cd=>{cd.obs='crate1';}],
+                   [0,4,cd=>{cd.obs='fog';}],[0,5,cd=>{cd.obs='honey';}],[1,0,cd=>{cd.startEmpty=true;}],[1,1,cd=>{cd.item='egg';cd.obs='leaf1';}]];
+      noGem.forEach(([r,c,f])=>{ f(board[r][c]); board[r][c].gem=3; });   // each starts with a hidden gem already under it
+      board[2][2].obs='bind1'; board[2][3].obs='natron2'; board[2][4].obs='leaf1';   // overlays sit OVER a gem: these keep one
+      doRandom();
+      const hidden=noGem.filter(([r,c])=>board[r][c].gem!==null).map(([r,c])=>r+','+c);
+      ok('editor Random · no gem is left under a hole, tire, Ankh, egg, crate, fog, honey or Empty cell', hidden.length===0, hidden);
+      ok('editor Random · what was painted there is untouched',
+         !board[0][0].active&&board[0][1].item==='tire2'&&board[0][2].item==='key'&&board[0][3].obs==='crate1'&&board[0][4].obs==='fog'&&board[0][5].obs==='honey'&&board[1][0].startEmpty&&board[1][1].item==='egg');
+      let bare=0; for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(gemCell(r,c)&&board[r][c].gem===null)bare++;
+      ok('editor Random · every cell that holds a gem gets one (chained, Natron and leaf cells included)', bare===0&&board[2][2].gem!==null&&board[2][3].gem!==null&&board[2][4].gem!==null, bare);
+      ok('editor Random · the board it leaves has no match on it', find3().length===0&&find2x2().length===0, find3().length);
+      undoQ.length=0; playerMode=pm;
+    }
     await startPlayerLevel(1,false); await wait(45);
 
     // TIRES (Jed 2026-10-10/12): 1-3 HP items (tire1/2/3) that FLOW like gems, slide aside in a
