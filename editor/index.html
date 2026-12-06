@@ -1817,7 +1817,7 @@ en:{
   shedehHelp:n=>({title:'Collect '+n+' Shedeh',
     text:'Shedeh is the pharaohs\' pomegranate drink, kept cold in a clay Zeer. The first match beside a Zeer opens its doors. After that, every matched gem touching it — and every Zeer cell a power-up hits — takes out a jar. Grasshoppers fly to the Zeers. Empty a Zeer and gems flow into its space.'}),
   fogHelp:n=>({title:'Clear '+n+' Desert Fog',
-    text:'Desert Fog is solid — no gem inside. Match right beside it or hit it with a power-up and it lifts. But it creeps: after every move that leaves a patch of fog untouched, that patch rolls into one more gem cell, and the count goes up. Keep hitting every patch. Grasshoppers fly to the fog.'}),
+    text:'Desert Fog is solid — no gem inside. Match right beside it or hit it with a power-up and it lifts. But it creeps: after any move that lifts no fog at all, every patch rolls into one more gem cell, and the count goes up. Lift some fog every move and none of it spreads. Grasshoppers fly to the fog.'}),
   tireHelp:n=>({title:'Clear '+n+' Tires',
     text:'Tires roll down with the gems but never match. Swap one aside, match right next to it, or hit it with a power-up — each hit knocks off one layer of white. A Dragonfly stops at the first tire it hits. Clear them all!'}),
   crateHelp:n=>({title:'Clear '+n+' Crates',
@@ -5752,7 +5752,7 @@ const OBS_TYPES=[
   // DESERT FOG (Jed 2026-11-23) — a solid 1-hit cell like a crate (no gem inside), cleared by
   // an adjacent match or any blast. It SPREADS: after each move, every fog REGION (a connected
   // patch) that lost no cell creeps into one neighbouring plain-gem cell (fogTurn).
-  {id:'fog',     splash:'soft', label:'FOG', color:'#b9a988', desc:'Desert Fog — solid, 1 hit; on any move that leaves its patch untouched it creeps into one more gem cell', layer:'obs', solid:true, hp:1, stageResident:true},
+  {id:'fog',     splash:'soft', label:'FOG', color:'#b9a988', desc:'Desert Fog — solid, 1 hit; after any move that lifts no fog, every patch creeps into one more gem cell', layer:'obs', solid:true, hp:1, stageResident:true},
 ];
 // ── STAGE RESIDENTS — the gate for multi-stage (flyover) levels ──────────────
 // A "resident" is a board object REMOVED when its goal is met — a crate breaks, a
