@@ -939,6 +939,25 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 #ghelp h2{font-size:var(--fz-xl);color:#c792ea;margin-bottom:14px;font-weight:500;}
 #ghelp-diagram{margin-bottom:14px;}
 #ghelp .wmsg{color:#d8cce8;line-height:1.5;} /* readable body text — default .wmsg was too close to the dark background */
+/* NEW-ELEMENT INTRO cards (element-intro.js) — same look as the goal-help popup */
+#eintro{position:fixed;inset:0;background:rgba(13,10,20,.88);display:none;align-items:center;justify-content:center;z-index:215;}
+#eintro.open{display:flex;}
+#eintro .wbox{background:#13111a;border:0.5px solid #6a4aaa;border-radius:var(--border-radius-lg,12px);padding:24px 32px;text-align:center;max-width:360px;}
+#eintro-cap{font-size:var(--fz-xs);letter-spacing:.12em;text-transform:uppercase;color:#f0c040;margin-bottom:6px;}
+#eintro h2{font-size:var(--fz-xl);color:#c792ea;margin-bottom:14px;font-weight:500;}
+#eintro-art{margin-bottom:14px;display:flex;justify-content:center;}
+#eintro .wmsg{color:#d8cce8;line-height:1.5;}
+#eintro button{background:#3d2d6e;color:#c8a8ff;border:0.5px solid #6a4aaa;padding:8px 26px;border-radius:6px;font-family:var(--font-sans);font-size:var(--fz-base);cursor:pointer;margin-top:14px;}
+.ei-row{display:inline-flex;align-items:center;gap:6px;}
+.ei-tile{position:relative;width:56px;height:56px;border-radius:8px;background:#d4b483;box-shadow:0 0 0 1.5px #b8935a;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;}
+.ei-over{position:absolute;inset:0;display:flex;pointer-events:none;}
+.ei-arrow{color:#c8a8ff;font-size:20px;}
+.ei-exit{color:#26d996;font-size:22px;text-shadow:0 0 3px #05140d;}
+.ei-mouth{position:absolute;left:11%;width:78%;height:22%;border-radius:50%;border:2px solid #0d0a14;}
+.ei-seam{gap:0;}
+.ei-bar{width:9px;height:66px;border-radius:5px;background:#f2c230;border:1.5px solid #1a1206;margin:0 -3px;z-index:1;}
+.ei-bar-stripe{background:repeating-linear-gradient(45deg,#f2c230 0 6px,#111 6px 12px);}
+.ei-zeer{display:inline-flex;}
 #ghelp button{background:#3d2d6e;color:#c8a8ff;border:0.5px solid #6a4aaa;padding:8px 26px;border-radius:6px;font-family:var(--font-sans);font-size:var(--fz-base);cursor:pointer;}
 /* Qualification survey opt-in — sits above the choice screen in the flow */
 #qsurvey{position:fixed;inset:0;background:rgba(13,10,20,.94);display:none;align-items:center;justify-content:center;z-index:218;}
@@ -1453,6 +1472,8 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 <div id="phud">
   <button class="pback" data-i18n="pback_levels" onclick="exitToGrid()">← Levels</button>
   <div class="phud-level" id="phud-level">Level 1</div>
+  <!-- Replay every element card for this board (element-intro.js); hidden when the board has none -->
+  <button class="goal-help" id="phud-elements" onclick="ElementIntro.replay()" title="Elements on this board" aria-label="Elements on this board" style="display:none">i</button>
   <div id="phud-goal"></div>
   <div class="phud-moves"><div class="phud-num" id="phud-moves">0</div><div class="phud-cap" data-i18n="moves_cap">Moves</div></div>
   <!-- Hint (Jed 2026-09-19): Mahjong-style count of moves currently open; the fuse
@@ -1499,6 +1520,18 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
     <div id="ghelp-diagram"></div>
     <p class="wmsg" id="ghelp-text"></p>
     <button data-i18n="got_it" onclick="closeGoalHelp()">Got it</button>
+  </div>
+</div>
+
+<!-- New-element intro card — first time a player meets an element (element-intro.js).
+     Tap anywhere = Next, same as the goal-help popup's tap-to-close. -->
+<div id="eintro" onclick="ElementIntro.next()">
+  <div class="wbox" onclick="event.stopPropagation()">
+    <div id="eintro-cap"></div>
+    <h2 id="eintro-title"></h2>
+    <div id="eintro-art"></div>
+    <p class="wmsg" id="eintro-text"></p>
+    <button id="eintro-btn" onclick="ElementIntro.next()">Got it</button>
   </div>
 </div>
 
@@ -1619,6 +1652,7 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 <script src="./zeer-art.js"></script>   <!-- Shedeh Zeer art (zeerSVG / shedehJarSVG) -->
 <script src="./fog-art.js"></script>    <!-- Desert Fog art (fogSVG / fogIconSVG) -->
 <script src="./mastery.js"></script>    <!-- 75/75 Akashic Flow mastery splash + Erase Stars -->
+<script src="./element-intro.js"></script>  <!-- first-meeting cards for new board elements -->
 <script src="./preview.js"></script>    <!-- paid-bundle preview: level pictures + 10-move test -->
 <script>
 // ── i18n — English + 한국어 ────────────────────────────────────────────────────
@@ -11717,7 +11751,7 @@ function runFlowSweep(){
   },rows.length*STEP+PULSE+120);
 }
 
-function flyCutscene(){
+function flyCutscene(then){ // then = optional, runs once the camera is at rest (new-element cards)
   flyLock=true;
   flyGo(flyover.stops.length-1,0);       // open on the bottom view
   let t=900;                             // hold on the reveal
@@ -11726,7 +11760,7 @@ function flyCutscene(){
     setTimeout(()=>{flyGo(stop,lastLeg?1500:1400,lastLeg?'ease-in-out':'ease-out');},t);
     t+=lastLeg?1600:2200;                // pan + dwell beat at intermediate views
   }
-  setTimeout(()=>{flyLock=false;},t);    // camera at rest — board is live
+  setTimeout(()=>{flyLock=false;if(then)then();},t);    // camera at rest — board is live
 }
 
 // After a settle: if a key has reached (or fallen past) the current view's
@@ -11946,9 +11980,15 @@ function beginPlaySession(){
   // Flow preview (Township parity): after a beat, run the wave so the player sees
   // where gems enter and which way they travel BEFORE their first move. Delayed so
   // the board has visibly settled first; cancelled by the first tap (playTap).
-  if(!flyover) flowPreviewT=setTimeout(playFlowPreview,1400);
+  // NEW-ELEMENT CARDS (Jed 2026-12-05): elements this player hasn't met yet get one card
+  // each before the first move. Never on the Qualifying level (power-up training), never
+  // in the editor (its ▶Play doesn't come through here). The flow preview waits for them.
+  const intros=(!entranceMode&&window.ElementIntro)?ElementIntro.fresh():[];
+  document.getElementById('phud-elements').style.display=(!entranceMode&&window.ElementIntro&&ElementIntro.present().length)?'':'none'; // the HUD's replay button
+  if(!flyover&&!intros.length) flowPreviewT=setTimeout(playFlowPreview,1400);
+  else if(!flyover) ElementIntro.show(intros,()=>{flowPreviewT=setTimeout(playFlowPreview,600);});
   resetPlayerUndo(); // a fresh player run starts with an empty undo history (and no forfeit)
-  if(flyover)flyCutscene(); // opening pan: bottom→top reveal, then the board goes live
+  if(flyover)flyCutscene(intros.length?()=>ElementIntro.show(intros):null); // opening pan: bottom→top reveal, then any new-element cards, then the board goes live
 }
 
 // ── ENTRANCE LEVEL — Level 1 as power-up training ────────────────────────────
