@@ -450,9 +450,9 @@ window.runInvariants = async function(){
     }
     // NATRON (Jed 2026-12-06) — the salt crust (this game's ice): 2 HP, semi-transparent overlay
     // over a gem / Ankh / power-up. Its contents are FROZEN (chain machinery) but a gem under it
-    // still MATCHES. HARD splash: a match on it or beside it cracks ONE layer (once per match);
-    // power-ups crack it only by a DIRECT hit (Dragonfly path, Scarab / Grasshopper blast area),
-    // never by the gems their blasts clear beside it.
+    // still MATCHES. NO SPLASH (Jed 2026-12-06): a match BESIDE it does nothing — only DIRECT hits
+    // crack a layer: a match of the gem under it, or a power-up blast area covering it (Dragonfly
+    // path, Scarab / Grasshopper area), never the gems a blast clears beside it.
     await startPlayerLevel(1,false); await wait(45); playing=false;
     {
       const reset=()=>{ for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; cd.item=null; cd.pu=null; cd.wallE=null; cd.wallS=null; cd.source=null; cd.win=null; cd.winIn=null; cd.gen=null; cd.startEmpty=false; cd.sub=null; cd.gem=(r+2*c)%4; } flow.forEach(row=>row.fill('down')); };
@@ -464,15 +464,16 @@ window.runInvariants = async function(){
       ok('natron · a match ON it cracks exactly one layer (2 → 1)', board[3][1].obs==='natron1', board[3][1].obs);
       ok('natron · ...and the gem under it survives', board[3][1].gem===4, board[3][1].gem);
       await wait(1500);
-      // 2. a match BESIDE it cracks one layer — hard splash, match-like reach
+      // 2. a match BESIDE it does nothing (no splash at all)
       reset(); no4(); board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[2][1].obs='natron2';
       resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
-      ok('natron · a match BESIDE it cracks exactly one layer', board[2][1].obs==='natron1', board[2][1].obs);
+      ok('natron · a match BESIDE it leaves it alone (no splash)', board[2][1].obs==='natron2', board[2][1].obs);
       await wait(1500);
-      // 3. on AND beside the same match (in the line, with matched neighbours) = still ONE hit
-      reset(); no4(); board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[3][1].obs='natron2'; board[3][2].obs='natron2';
+      // 3. two crusted gems in the same match = ONE hit each (its own gem's match, nothing from the neighbour)
+      // (fresh level first: test 2's cascade may still hold cells — Still Water would skip the match)
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset(); no4(); board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[3][1].obs='natron2'; board[3][2].obs='natron2';
       resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
-      ok('natron · in the match AND beside matched gems = one hit per match', board[3][1].obs==='natron1'&&board[3][2].obs==='natron1', [board[3][1].obs,board[3][2].obs]);
+      ok('natron · two crusted gems in one match each crack exactly one layer', board[3][1].obs==='natron1'&&board[3][2].obs==='natron1', [board[3][1].obs,board[3][2].obs]);
       await wait(1500);
       // 4. a blast clearing the gem BESIDE it leaves it alone (hard); a beam THROUGH it cracks one layer
       await startPlayerLevel(1,false); await wait(45); playing=false; reset();

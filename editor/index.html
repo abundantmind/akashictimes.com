@@ -5725,7 +5725,8 @@ function buildPUPal(){
 //   soft = torn by ANY cleared gem next to it (matches, Ball sweeps, beams, blasts, boosters);
 //   hard = only by MATCH-LIKE clears (a match, an Akasha Ball's colour sweep).
 //   No splash word = never splashed (chains need their own gem hit; generators are permanent).
-//   Natron (ex-Ice) = 'hard' (2026-12-06). Coming: Oil = 'soft' — one word when it joins this list.
+//   Natron (ex-Ice) has NO splash word: direct hits only, like a chain (Jed 2026-12-06).
+//   Coming: Oil = 'soft' — one word when it joins this list.
 const OBS_TYPES=[
   {id:'clover',  label:'CLV', color:'#3a9a4a', desc:'Clover substrate',  layer:'sub'},
   {id:'bind1',   label:'CH1', color:'#8a8a8a', desc:'Chain 1HP',         layer:'obs', hp:1},
@@ -5739,11 +5740,11 @@ const OBS_TYPES=[
   // NATRON (Jed 2026-12-06) — Egypt's salt crust, this game's ice. A semi-transparent OVERLAY
   // over a gem, an Ankh or a power-up: what's under it is frozen in place (the chain machinery —
   // it can't swap, fall or fire), but a gem under it still MATCHES (the colour shows through).
-  // 2 HP (half crust → full crust). HARD splash: a match on it or beside it (or a Ball's colour
-  // sweep) cracks one layer; power-ups crack it only by a DIRECT hit — a Grasshopper's or
-  // Scarab's blast area, a Dragonfly's path — never by the gems their blasts clear beside it.
-  {id:'natron1', splash:'hard', label:'NT1', color:'#c9d6dc', desc:'Natron 1HP — salt crust over a gem, Ankh or power-up; frozen in place, gem still matches', layer:'obs', hp:1},
-  {id:'natron2', splash:'hard', label:'NT2', color:'#a9bcc6', desc:'Natron 2HP — salt crust over a gem, Ankh or power-up; frozen in place, gem still matches', layer:'obs', hp:2},
+  // 2 HP (half crust → full crust). NO SPLASH (Jed 2026-12-06): a match BESIDE it does nothing.
+  // Only DIRECT hits crack a layer — a match of the gem under it, or a power-up blast area
+  // covering it (Grasshopper / Scarab area, Dragonfly path). Like a chain.
+  {id:'natron1', label:'NT1', color:'#c9d6dc', desc:'Natron 1HP — salt crust over a gem, Ankh or power-up; frozen in place, gem still matches', layer:'obs', hp:1},
+  {id:'natron2', label:'NT2', color:'#a9bcc6', desc:'Natron 2HP — salt crust over a gem, Ankh or power-up; frozen in place, gem still matches', layer:'obs', hp:2},
   {id:'crate1',  splash:'hard', label:'BX1', color:'#8a6a3a', desc:'Crate 1HP',         layer:'obs', solid:true, hp:1, stageResident:true},
   {id:'crate2',  splash:'hard', label:'BX2', color:'#7a5a2a', desc:'Crate 2HP',         layer:'obs', solid:true, hp:2, stageResident:true},
   {id:'crate3',  splash:'hard', label:'BX3', color:'#6a4a1a', desc:'Crate 3HP',         layer:'obs', solid:true, hp:3, stageResident:true},
@@ -7094,7 +7095,7 @@ function clearCell(r,c,phaseSet,reach){
     if(phaseSet.chainHits.has(k))return;
     // ONE HIT PER PHASE, direct OR splash (2026-11-29): a crate/fog a cleared gem already
     // splashed this phase isn't hit again by the beam that reaches it (and vice versa — gemSplash).
-    if((isCrate(r,c)||isFog(r,c)||isLeafy(r,c)||isNatron(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
+    if((isCrate(r,c)||isFog(r,c)||isLeafy(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
     phaseSet.chainHits.add(k);
     damageChain(r,c);
     return;

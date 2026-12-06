@@ -56,14 +56,14 @@
        return stack(line([ch(1),ch(2),ch(3)],'each takes one hit'),
                     line([tile(gem(1)),ch(1),ch(2)],'one link breaks')); }},
     {id:'natron', title:'Natron',
-     text:'Natron is a salt crust. A gem, Ankh or power-up under it is frozen in place, but a gem still matches through it. Every match on it or beside it cracks one layer; power-ups crack it only with a direct hit.',
+     text:'Natron is a salt crust. A gem, Ankh or power-up under it is frozen in place, but a gem still matches through it. Matching the gem under it cracks one layer, and so does a power-up blast that covers it. Matches beside it do nothing.',
      has:cd=>/^natron/.test(cd.obs||''),
      // Before ↓ after, like Chains: a gem under a 1-layer crust, an Ankh and a Dragonfly under
      // 2-layer crusts (all three can sit under Natron). One hit each: the gem is free, the
      // other two are down to the half crust.
      art:()=>{ const nt=(inner,n)=>tile(inner+over(overlaySVG('natron'+n,T)));
        const A=obsSVG(OBS_BYID.key,Math.round(T*0.8)), P=puSVG('rocket_h',Math.round(T*0.8));
-       return stack(line([nt(gem(0),1),nt(A,2),nt(P,2)],'match on or beside it'),
+       return stack(line([nt(gem(0),1),nt(A,2),nt(P,2)],'match it or blast it'),
                     line([tile(gem(0)),nt(A,1),nt(P,1)],'one layer cracks')); }},
     {id:'cover', title:'Covers',
      text:'A cover holds the gem beneath it. Match right next to it, or hit it with a power-up, to tear it away. Darker covers take more hits.',
