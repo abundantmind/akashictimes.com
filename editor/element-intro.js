@@ -163,9 +163,16 @@
      has:cd=>cd.obs==='fog', goals:['fog'],
      // Before ↓ after: fog beside two gems; a move that lifts no fog → it has crept onto the
      // middle gem.
+     // Fog is drawn as one CLOUD (as on the board): after the creep, the two fog cells are one
+     // cloud spanning both tiles and the gap between them.
      art:()=>{ const F=()=>tile(over(overlaySVG('fog',T)));
+       const cloud2='<span style="position:relative;display:inline-block;width:'+(2*T+6)+'px;height:'+T+'px;box-sizing:border-box;'
+         +'border-radius:24px;background:#cdbf9f;border:2px solid #4e3f28;box-shadow:inset 0 -5px 0 rgba(78,63,40,.18)">'
+         +'<span style="position:absolute;left:12%;top:12%;width:40%;height:6px;border-radius:9px;background:#f3ead4;opacity:.85"></span>'
+         +'<span style="position:absolute;left:14%;top:44%;width:34%;height:30%;border-top:4px solid #7a6848;border-radius:50%;opacity:.75"></span>'
+         +'<span style="position:absolute;left:54%;top:56%;width:32%;height:26%;border-top:4px solid #7a6848;border-radius:50%;opacity:.6"></span></span>';
        return stack(line([F(),tile(gem(1)),tile(gem(3))],'a move that lifts no fog'),
-                    line([F(),F(),tile(gem(3))],'fog creeps')); }},
+                    line([cloud2,tile(gem(3))],'fog creeps')); }},
     {id:'honey', title:'Honey',
      // Honey plays by Desert Fog's creep rule (CREEPERS in index.html), on its own patches.
      text:'Honey is solid. Match beside it or blast it and it lifts. But after any move that lifts no honey at all, every patch oozes into one more cell.',
