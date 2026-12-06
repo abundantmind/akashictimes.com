@@ -11860,9 +11860,13 @@ function flyScrollCheck(){
       //  · a falling Ankh never drags the camera away from eggs, crates, tires, fog… still
       //    waiting in the view — those must be cleared first ((b) below takes over).
       const below=keysBelowView(top,viewBottom);
-      let otherHolds=false;                       // a non-Ankh resident (egg, crate, …) in the view
+      //  · and never while ANOTHER Ankh is still up in the view (Jed 2026-12-05, L6 take 2: the
+      //    first Ankh through the window flew the camera and stranded the second in a frozen
+      //    stage). An Ankh ON the bottom row is the one being followed (L20), so only rows
+      //    above it count.
+      let otherHolds=false;                       // a non-Ankh resident (egg, crate, …), or an Ankh above the bottom row
       for(let r=top;r<=viewBottom&&r<R;r++)for(let c=0;c<C;c++)
-        if(holdsStage(r,c)){ holdsInView=true; if(board[r][c].item!=='key')otherHolds=true; }
+        if(holdsStage(r,c)){ holdsInView=true; if(board[r][c].item!=='key'||r<viewBottom)otherHolds=true; }
       followed=!otherHolds && below>flyKeyBase(target,top,viewBottom);
       if(followed||!holdsInView)target++;else break;
     }

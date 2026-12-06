@@ -566,6 +566,13 @@ window.runInvariants = async function(){
       flyGo(0,0);                                   // camera arrives at stage 1 ONCE (records the Ankh baseline)
       const stay=()=>{ flyLock=false; return flyScrollCheck(); };
       ok('flyover · L58: a stage-2 Ankh joined by windows does NOT turn stage 1 at the start', stay()===false&&flyStop===0, flyStop);
+      // ONE Ankh through the window, every egg freed — the other Ankh is still up top (take 2)
+      const eggs=[]; for(let r=0;r<=8;r++)for(let c=0;c<C;c++) if(board[r][c].item==='egg') eggs.push([r,c,board[r][c].obs]);
+      eggs.forEach(([r,c])=>{ board[r][c].item=null; board[r][c].obs=null; board[r][c].gem=randGem(); });
+      board[0][0].item=null; board[0][0].gem=randGem(); board[12][2].item='key'; board[12][2].gem=null;
+      ok('flyover · L58: one Ankh through, the other still up top — the camera WAITS', stay()===false&&flyStop===0, flyStop);
+      eggs.forEach(([r,c,o])=>{ board[r][c].item='egg'; board[r][c].obs=o; board[r][c].gem=null; });   // put the eggs back
+      board[12][2].item=null; board[12][2].gem=randGem(); board[0][0].item='key'; board[0][0].gem=null;
       // the stage-1 Ankhs leave through the windows, but eggs are still under the covers
       board[0][0].item=null; board[0][0].gem=randGem(); board[0][10].item=null; board[0][10].gem=randGem();
       board[12][2].item='key'; board[12][2].gem=null; board[12][8].item='key'; board[12][8].gem=null;
