@@ -3313,6 +3313,16 @@ function openEditor(){
   // (The run itself is ended in goHome — "← Levels" — while its board still exists.
   // Here we only guarantee nothing of it survives into the new board.)
   undoQ=[]; redoQ=[]; selCell=null;   // ⌘Z must never bring the previous level back
+  // NO LEFTOVER CAMERA (Jed 2026-12-05, "bugging" 9×11 cut off at 9½ columns): a multi-stage
+  // (flyover) level left running in ▶ Play keeps playerMode on and its camera window on
+  // #board-wrap (a fixed 712px, overflow hidden). Leaving by the top nav instead of
+  // "← Levels" skipped the teardown, so ＋ drew the fresh 11-column board inside the OLD
+  // level's window. End the run the same way opening a level does (enterEditorWithLevel).
+  playerMode=false; entranceMode=false; editorSandboxPlay=false; Motion.releaseAll();
+  flyTeardown();                                     // nulls the camera, clears the window styles
+  document.body.classList.remove('player-playing');  // editor styling, not the player's
+  hintDisarm();                                      // no hint cycle from the old board
+  const mb=document.getElementById('mbadge'); mb.textContent='Editor'; mb.className='mbadge'; // top bar says Edit, not Play
   setReadOnly(false); designSnap=null; // a fresh board: editable, no run in progress   // a fresh editor board never inherits the last run's reticle
   document.getElementById('setup-wrap').classList.remove('open');
   document.getElementById('home').style.display='none';
@@ -3341,6 +3351,7 @@ function openEditor(){
   }
   render();                 // ALWAYS draw the blank board — never rely on setBase to do it (see top)
   updUB();updEditorFrame(); // a fresh board has no level# yet → HUD shows "—"
+  updRunBtns();             // ▶ Play (not ⏸ Pause), no ⏹ Stop, no run Undo — nothing is running
   updateBundleSaveBtn();    // show "▽ Save to <bundle>" when this new level targets a user bundle
   document.getElementById('btn-to-bundle').style.display=saveTargetBundle?'':'none'; // ＋ from a bundle → "← Levels" returns there
 }
