@@ -5211,7 +5211,8 @@ function buildCellEl(r,c,dropping){
     else if(cd.gem!==null){inner.innerHTML=gemSVG(cd.gem,gemSize());}
     else if(!cd.sub&&!cd.obs&&!cd.gen){el.classList.add('empty-hint');}
     // Top layer: overlay obstacle (chain/leaf/Natron) — renders over gem (chains see-through; leaves opaque triangles; Natron semi-transparent)
-    if(cd.obs&&cd.obs!=='zeer'){            // a Zeer is drawn whole by drawZeers, not per cell
+    if(cd.obs==='honey'){ el.style.position='relative'; el.appendChild(honeyPoolEl(r,c)); }  // one POOL across cells, not a tile per cell
+    else if(cd.obs&&cd.obs!=='zeer'){       // a Zeer is drawn whole by drawZeers, not per cell
       const ov=document.createElement('div');
       ov.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;';
       ov.innerHTML=overlaySVG(cd.obs,CELL_SIZE);
@@ -5293,6 +5294,33 @@ function buildCellEl(r,c,dropping){
 // Refresh a SINGLE cell in place — no full-board rebuild, so painting no longer
 // flickers or fights the mouse. Falls back to full render if the grid structure
 // isn't there yet.
+// ── HONEY POOL (Jed 2026-12-06) ─────────────────────────────────────────────
+// Honey reads as ONE pool spread over its cells and the gaps between them — like clover
+// ground — never as a tile sitting in each cell. Each honey cell draws its piece of the
+// pool: it reaches half a gap toward every honey neighbour (so neighbouring pieces meet
+// in the gap), takes the dark brown rim only on its OPEN sides (the pool's shoreline),
+// and rounds only the corners where both sides are open. The gloss streak rides the
+// pool's top shore. Neighbours across a barrier don't join (the barrier splits the pool).
+function honeyPoolEl(r,c){
+  const S=CELL_SIZE, G=CELL_GAP, ink='#4a2806', amber='#e09a1c';
+  const joined=(nr,nc)=>nr>=0&&nr<R&&nc>=0&&nc<C&&board[nr][nc].active&&board[nr][nc].obs==='honey'&&!wallBetween(r,c,nr,nc);
+  const up=joined(r-1,c), dn=joined(r+1,c), lf=joined(r,c-1), rt=joined(r,c+1);
+  const reach=G/2+0.5;                                   // half the gap, +0.5px so the halves overlap (no hairline)
+  const rad=Math.round(S*0.28), rim='2px solid '+ink;
+  const ov=document.createElement('div');
+  ov.className='honey-pool';
+  ov.style.cssText='position:absolute;z-index:2;pointer-events:none;box-sizing:border-box;background:'+amber+';'
+    +'top:'+(up?-reach:0)+'px;bottom:'+(dn?-reach:0)+'px;left:'+(lf?-reach:0)+'px;right:'+(rt?-reach:0)+'px;'
+    +'border-top:'+(up?'none':rim)+';border-bottom:'+(dn?'none':rim)+';border-left:'+(lf?'none':rim)+';border-right:'+(rt?'none':rim)+';'
+    +'border-radius:'+(!up&&!lf?rad:0)+'px '+(!up&&!rt?rad:0)+'px '+(!dn&&!rt?rad:0)+'px '+(!dn&&!lf?rad:0)+'px;'
+    +(dn?'':'box-shadow:inset 0 -'+Math.round(S*0.08)+'px 0 rgba(120,60,0,.25);');   // a deeper amber along the BOTTOM SHORE only (thick, heavy) — never a seam inside the pool
+  let deco='';
+  if(!up) deco+='<span style="position:absolute;left:18%;top:12%;width:46%;height:'+Math.max(3,Math.round(S*0.1))+'px;border-radius:9px;background:#fff2c4;opacity:.85"></span>'; // gloss on the top shore
+  if((r*7+c*3)%4===0) deco+='<span style="position:absolute;left:62%;top:52%;width:'+Math.round(S*0.12)+'px;height:'+Math.round(S*0.12)+'px;border-radius:50%;background:#fff2c4;opacity:.7"></span>'; // the odd bead of light
+  if((r*5+c*11)%3===0) deco+='<span style="position:absolute;left:22%;top:58%;width:34%;height:'+Math.max(2,Math.round(S*0.06))+'px;border-radius:9px;background:#a8620a;opacity:.55"></span>'; // a slow dark swirl
+  ov.innerHTML=deco;
+  return ov;
+}
 function renderCell(r,c){
   const bd=document.getElementById('board');
   const old=bd.children[r*C+c];
@@ -6431,7 +6459,12 @@ function paintCell(r,c){
   // thrashes the whole board (the flicker fix). Every remaining tool is one cell
   // per click — Fill was the only one that ever touched more.
   if(zeerHole||liftZeer)render();   // a lifted Zeer changed three other cells too
-  else renderCell(r,c);
+  else{
+    renderCell(r,c);
+    // Honey is one pool: painting or clearing a honey cell moves the shoreline of its honey
+    // neighbours (their rims and corners), so redraw them too.
+    [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([a,b])=>{ if(a>=0&&a<R&&b>=0&&b<C&&board[a][b].obs==='honey')renderCell(a,b); });
+  }
   markLevelBrushes(); // keep the level-presence rings current as the board changes
 }
 

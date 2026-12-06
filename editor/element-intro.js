@@ -172,9 +172,15 @@
      has:cd=>cd.obs==='honey', goals:['honey'],
      // Before ↓ after, the Fog card's twin: honey beside two gems; a move that lifts no honey
      // → it has oozed onto the middle gem.
+     // Honey is drawn as a POOL (as on the board): after the ooze, the two honey cells are one
+     // amber pool spanning both tiles and the gap between them.
      art:()=>{ const H=()=>tile(over(overlaySVG('honey',T)));
+       const pool2='<span style="position:relative;display:inline-block;width:'+(2*T+6)+'px;height:'+T+'px;box-sizing:border-box;'
+         +'border-radius:16px;background:#e09a1c;border:2px solid #4a2806;box-shadow:inset 0 -5px 0 rgba(120,60,0,.25)">'
+         +'<span style="position:absolute;left:12%;top:12%;width:40%;height:6px;border-radius:9px;background:#fff2c4;opacity:.85"></span>'
+         +'<span style="position:absolute;left:70%;top:52%;width:7px;height:7px;border-radius:50%;background:#fff2c4;opacity:.7"></span></span>';
        return stack(line([H(),tile(gem(1)),tile(gem(3))],'a move that lifts no honey'),
-                    line([H(),H(),tile(gem(3))],'honey oozes')); }},
+                    line([pool2,tile(gem(3))],'honey oozes')); }},
     {id:'zeer', title:'Shedeh Zeer',
      // Copy matches the in-game Shedeh goal help: jars go per matched gem touching the Zeer
      // (and per Zeer cell a power-up hits), and an empty Zeer opens its space to the flow.
