@@ -5209,13 +5209,15 @@ function buildCellEl(r,c,dropping){
     // Layer 3 Source badge — a painted Inlet is an authoritative spawn point
     // (gems pour in here). Editor-only: hidden during play so the hook recording
     // stays clean (the spawn behavior is what shows on camera, not the marker).
-    if(cd.source==='winExit'||cd.source==='winEntry'){
+    // A cell can hold BOTH mouths (Jed 2026-12-05, Township L58): an Exit on its downstream
+    // edge and a Re-entry on its upstream edge — so draw each mouth it has.
+    winMouths(cd).forEach(([kind,pairN])=>{
       // Blue Exit / orange Re-entry, drawn ON the edge that faces the hole: the Exit on
       // its flow's downstream edge, the Re-entry on its upstream edge. Up/down flow →
       // a horizontal oval; left/right flow → vertical (Jed 2026-10-07). Dark rim for
       // contrast on the sand cells. Pair number shown while editing.
       el.style.position='relative';
-      const ex=cd.source==='winExit';
+      const ex=kind==='winExit';
       const [fdr,fdc]=FLOW_VEC[(flow[r]&&flow[r][c])||'down'];
       const sr=ex?fdr:-fdr, sc=ex?fdc:-fdc;                     // which edge: +1 = bottom/right
       const wv=document.createElement('div');
@@ -5225,9 +5227,9 @@ function buildCellEl(r,c,dropping){
         +'color:#fff;font:700 10px/1 var(--font-sans);display:flex;align-items:center;justify-content:center;'
         +(fdr!==0?('left:11%;width:78%;height:22%;'+(sr>0?'bottom:-1px;':'top:-1px;'))
                  :('top:11%;height:78%;width:22%;'+(sc>0?'right:-1px;':'left:-1px;')));
-      if(!playing)wv.textContent=cd.win||'';
+      if(!playing)wv.textContent=pairN||'';
       el.appendChild(wv);
-    }
+    });
     if(cd.source==='inlet'&&!playing){
       el.style.position='relative';
       const sb=document.createElement('div');
@@ -5522,6 +5524,7 @@ function serializeLevel(){
     flow:      grid((cd,r,c)=>cd.active?(FL[flow[r][c]]||'v'):'.'),
     source:    grid((cd,r,c)=>{                                // L3 'I'nlet / 'D'rain / Window 'E'xit / 'R'e-entry
       if(!cd.active)return '.';
+      if(cd.source==='winExit'&&cd.winIn){ sprops['R'+r+'C'+c]={pair:cd.win||1,entry:cd.winIn}; return 'W'; } // BOTH mouths: Exit pair + Re-entry pair (Jed 2026-12-05)
       if(cd.source==='winExit'||cd.source==='winEntry'){ sprops['R'+r+'C'+c]={pair:cd.win||1}; return cd.source==='winExit'?'E':'R'; }
       return cd.source==='inlet'?'I':cd.source==='drain'?'D':'.';
     }),
@@ -6291,7 +6294,7 @@ function paintCell(r,c){
     // crate + clover + Empty he had just "deleted" with the row. The save never writes a
     // hole's contents anyway; now the editor forgets them too. (Flow is kept: it's the
     // river's direction, not something IN the cell.)
-    if(!cd.active){cd.gem=null;cd.pu=null;cd.obs=null;cd.sub=null;cd.item=null;cd.gen=null;cd.startEmpty=false;cd.source=null;cd.win=null;}
+    if(!cd.active){cd.gem=null;cd.pu=null;cd.obs=null;cd.sub=null;cd.item=null;cd.gen=null;cd.startEmpty=false;cd.source=null;cd.win=null;cd.winIn=null;}
   }
   // 'obstacle' shares the tile paint pass — its brushes (crate/chain/leaf) already
   // live in the Tile layer's palette (blk-pal). Picking a brush auto-corrects layer
@@ -6315,11 +6318,11 @@ function paintCell(r,c){
         else if(b.id==='_clear_gen')cd.gen=null;                         // Generators section clear
         else if(b.id==='_clear_item')cd.item=null;
         else if(b.id==='_clear_pu')cd.pu=null;
-        else if(b.id==='_clear_src'){cd.source=null;cd.win=null;}
+        else if(b.id==='_clear_src'){cd.source=null;cd.win=null;cd.winIn=null;}
         else if(b.id==='_clear_empty'){cd.startEmpty=false;                // Gem palette red X: un-Empty
           if(cd.gem===null&&!cd.pu&&!cd.item&&!isSolid(r,c))cd.gem=randGem(); }
       }
-      else if(b.type==='source'){cd.source=b.id;cd.win=null;}            // Layer 3 Inlet — additive spawn marker, keeps contents
+      else if(b.type==='source'){cd.source=b.id;cd.win=null;cd.winIn=null;}            // Layer 3 Inlet — additive spawn marker, keeps contents
       else if(b.type==='window'){                                        // Layer 3 Window mouth (Jed 2026-10-07)
         const sb=document.getElementById('sb3');
         if(!winMouthOpen(r,c,b.id)){                                     // Jed's rule: the mouth must face a hole / the edge
@@ -6327,9 +6330,22 @@ function paintCell(r,c){
             ?'Window Exit goes where the flow points into a HOLE or off the grid — set this cell\'s flow first'
             :'Window Re-entry goes where the cell upstream is a HOLE or off the grid — set this cell\'s flow first';
         } else {
+          // A cell can't be BOTH ends of the same window — the gem would leave and land in place forever.
+          // Checked FIRST: a refused paint must not move (delete) the other mouth numbered N.
+          const ownOther=winMouths(cd).find(([k,n])=>k!==b.id&&n===winCfg.pair);
+          if(ownOther){ if(sb)sb.textContent='This cell already holds '+(b.id==='winExit'?'Re-entry ':'Exit ')+winCfg.pair+' — pick a different window number'; render(); return; }
           // 1:1 — painting Exit N (or Re-entry N) moves it: clear the old mouth of the same kind + number
-          for(let rr=0;rr<R;rr++)for(let cc=0;cc<C;cc++){ const o=board[rr][cc]; if(o.source===b.id&&o.win===winCfg.pair){o.source=null;o.win=null;} }
-          cd.source=b.id; cd.win=winCfg.pair;
+          // (a both-mouths cell only loses that one mouth — its other one stays).
+          for(let rr=0;rr<R;rr++)for(let cc=0;cc<C;cc++){ const o=board[rr][cc];
+            if(b.id==='winEntry'&&o.winIn===winCfg.pair){o.winIn=null;}
+            if(o.source===b.id&&o.win===winCfg.pair){
+              if(o.winIn){o.source='winEntry';o.win=o.winIn;o.winIn=null;}   // Exit moved away: its Re-entry stays
+              else{o.source=null;o.win=null;} } }
+          // ONE CELL, BOTH MOUTHS (Jed 2026-12-05): an Exit painted on a Re-entry (or the
+          // reverse) KEEPS the other — the Exit takes source/win, the Re-entry rides in winIn.
+          if(b.id==='winExit'&&cd.source==='winEntry'){ cd.winIn=cd.win; cd.source='winExit'; cd.win=winCfg.pair; }
+          else if(b.id==='winEntry'&&cd.source==='winExit'){ cd.winIn=winCfg.pair; }
+          else { cd.source=b.id; cd.win=winCfg.pair; cd.winIn=null; }
           if(sb)sb.textContent=(b.id==='winExit'?'Exit ':'Re-entry ')+winCfg.pair+' placed';
         }
       }
@@ -6896,6 +6912,17 @@ function breakBarriers(cells){
 // for up/down flow, vertical for left/right. cd.source = 'winExit' | 'winEntry',
 // cd.win = the pair number. The window is a mouth, not a fixture: the cell itself
 // holds gems, matches and blasts like any other.
+// BOTH MOUTHS IN ONE CELL (Jed 2026-12-05, Township L58): a cell whose upstream AND
+// downstream are holes can be a Re-entry (gems arrive) and an Exit (they leave) at once.
+// The Exit keeps source/win as before; the cell's Re-entry pair rides in cd.winIn. Every
+// engine path reads windows through windowPairs(), so gravity, keys and hoppers follow.
+// winMouths(cd) → [[kind,pair],…] for every mouth the cell holds.
+function winMouths(cd){
+  const out=[];
+  if(cd.source==='winExit'||cd.source==='winEntry') out.push([cd.source,cd.win]);
+  if(cd.source==='winExit'&&cd.winIn) out.push(['winEntry',cd.winIn]);
+  return out;
+}
 function isWinExit(r,c){return board[r][c].source==='winExit';}
 function isWinEntry(r,c){return board[r][c].source==='winEntry';}
 // The cell on the far side of a mouth: downstream of an Exit, upstream of a Re-entry.
@@ -6922,8 +6949,8 @@ function fixBareEggs(){
 function windowPairs(){
   const pairs=new Map();
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c];
-    if(!cd.active||(cd.source!=='winExit'&&cd.source!=='winEntry'))continue;
-    const p=pairs.get(cd.win)||{}; p[cd.source==='winExit'?'exit':'entry']=[r,c]; pairs.set(cd.win,p); }
+    if(!cd.active)continue;
+    winMouths(cd).forEach(([kind,n])=>{ const p=pairs.get(n)||{}; p[kind==='winExit'?'exit':'entry']=[r,c]; pairs.set(n,p); }); }
   return pairs;
 }
 // What's wrong with this board's windows, in words an architect can act on. Saving
@@ -11290,6 +11317,7 @@ function loadCanonicalLayers(json){
         const sc=at(L.source,r,c);                            // L3 Source
         if(sc==='I')cell.source='inlet'; else if(sc==='D')cell.source='drain';
         else if(sc==='E'||sc==='R'){ cell.source=sc==='E'?'winExit':'winEntry'; cell.win=(sprops['R'+r+'C'+c]||{}).pair||1; } // Window mouths
+        else if(sc==='W'){ const sp=sprops['R'+r+'C'+c]||{}; cell.source='winExit'; cell.win=sp.pair||1; cell.winIn=sp.entry||1; } // both mouths in one cell
         const sb=at(L.substrate,r,c);                         // L4 Substrate
         if(sb==='c')cell.sub='clover'; else if(sb==='o')cell.sub='oil';
         const ct=at(L.contents,r,c);                          // L5 Contents

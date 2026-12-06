@@ -47,7 +47,7 @@ Each grid is `rows` strings of `cols` characters, row-major.
 |---|---|---|
 | 1 | `board`     | `#` active · `.` hole |
 | 2 | `flow`      | `v` down · `^` up · `<` left · `>` right · `.` hole |
-| 3 | `source`    | `I` inlet · `D` drain · `E` window Exit · `R` window Re-entry · `.` none/hole |
+| 3 | `source`    | `I` inlet · `D` drain · `E` window Exit · `R` window Re-entry · `W` both (Re-entry + Exit in one cell) · `.` none/hole |
 | 4 | `substrate` | `c` clover · `o` oil · `.` none/hole |
 | 5 | `contents`  | `g` gem · `e` empty (starts gem-free) · `k` key · `a` egg · `t` tire · `x` crate · `f` Desert Fog · `Z`/`z` Shedeh Zeer · `G` generator · `S H V A W` power-ups · `.` hole |
 | 6 | `overlay`   | `B` chain (bind) · `L` leaf · `.` none/hole |
@@ -82,6 +82,10 @@ and exact-dup detection work.
   An Exit's flow points into a hole or off the grid; a Re-entry's upstream is a hole or off
   the grid (the editor enforces both, and refuses to save a half-built pair). Keys ride
   through windows; they're collected only at a dead end. Added 2026-10-07 (Bundle 2).
+  **`W` = both mouths in one cell** (2026-12-05, Township L58): a cell with a hole (or the
+  edge) both upstream and downstream can be a Re-entry AND an Exit at once — pieces arrive
+  through one window and leave through another. Its props carry both numbers:
+  `{"R4C5":{"pair":2,"entry":1}}` = Exit 2 + Re-entry 1. The two numbers must differ.
 
 ## `objectives`
 

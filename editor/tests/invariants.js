@@ -252,6 +252,34 @@ window.runInvariants = async function(){
       ok('window · no gem launches into a cell before its occupant leaves (through windows too)', bad.length===0, bad.slice(0,3));
     }
 
+    // BOTH MOUTHS IN ONE CELL (Jed 2026-12-05, Township L58): a cell with a hole above AND
+    // below is Re-entry 1 (gems arrive from Exit 1) and Exit 2 (they leave for Re-entry 2).
+    // Column 2: holes at rows 1 and 3; Exit 1 = R0, both = R2, Re-entry 2 = R4 (Level 1 is 6 rows).
+    await startPlayerLevel(1,false); await wait(45);
+    playing=false;
+    {
+      for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; cd.item=null; cd.pu=null; cd.source=null; cd.win=null; cd.winIn=null; cd.startEmpty=false; cd.gen=null; cd.wallE=null; cd.wallS=null; cd.gem=randGem(); flow[r][c]='down'; }
+      board[1][2].active=false; board[1][2].gem=null; board[3][2].active=false; board[3][2].gem=null;
+      board[0][2].source='winExit'; board[0][2].win=1;
+      board[2][2].source='winExit'; board[2][2].win=2; board[2][2].winIn=1;   // the both-mouths cell
+      board[4][2].source='winEntry'; board[4][2].win=2;
+      const wp=windowPairs(), p1=wp.get(1), p2=wp.get(2);
+      ok('window · both-mouths cell is Re-entry 1 AND Exit 2', p1&&p2&&p1.exit+''==='0,2'&&p1.entry+''==='2,2'&&p2.exit+''==='2,2'&&p2.entry+''==='4,2', {p1,p2});
+      ok('window · both-mouths board has no save problems', windowProblems().length===0, windowProblems());
+      const ser=serializeLevel();
+      ok('window · both-mouths cell serializes as W with both pair numbers', ser.layers.source[2][2]==='W'&&ser.props.source['R2C2'].pair===2&&ser.props.source['R2C2'].entry===1, ser.props.source);
+      loadLevelData(JSON.parse(JSON.stringify(ser)),1);
+      ok('window · both-mouths cell loads back with both mouths', board[2][2].source==='winExit'&&board[2][2].win===2&&board[2][2].winIn===1);
+      ok('window · both-mouths serialize→load→serialize is a fixed point', JSON.stringify(serializeLevel())===JSON.stringify(ser), 'diverged');
+      // a gem resting in Exit 1 rides through BOTH windows to the bottom of column 2
+      for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].active) board[r][c].gem=randGem();
+      for(let r=2;r<R;r++) if(board[r][2].active) board[r][2].gem=null;   // the both cell and everything below it empty
+      board[0][2].gem=3;                                                   // a gem resting in Exit 1 (top row)
+      const ms=gravityWithMap(), m=ms.find(x=>x.fr===0&&x.fc===2);
+      const jumps=m?m.path.filter(q=>q.jump).length:0;
+      ok('window · a gem passes THROUGH a both-mouths cell (two window jumps)', !!m&&jumps===2&&m.tr===R-1&&m.tc===2, m&&{to:[m.tr,m.tc],jumps});
+    }
+
     // SIDE-FLOWING UPSTREAM SLIPS (Jed 2026-11-14, Akashic Portrait Window L26): a column
     // whose top cell has NO feeder — the cell above it flows SIDEWAYS — must slip-fill from
     // the diagonals, not sit empty waiting on a gem that never comes. Board: row 0 runs
