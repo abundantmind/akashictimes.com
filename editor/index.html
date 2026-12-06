@@ -2992,6 +2992,8 @@ const SFX = {
   // (uploader tanweraman; Pixabay Content License, commercial use OK): its first rattle,
   // 0.20s +0.45s (Jed's pick of 0.30/0.45/0.60), 80ms fade, +6dB.
   chainHit()   { this.scatter('./sfx/chain-hit.mp3', 0.7, 3); },
+  // Natron crust crack — Jed's parked ice crack (Pixabay #445027, the "big" cut), 2026-12-06
+  natronHit()  { this.scatter('./sfx/natron-crack.mp3', 0.7, 3); },
   // CRATE HIT — every hit point off a crate. Pixabay "wood crack 1" #105890 (uploader
   // freesound_community; Pixabay Content License): its first crack, 0.10s +0.60s (Jed's
   // pick of 0.25/0.40/0.60), 100ms fade. The clip peaks at full scale, so gain is low.
@@ -5204,7 +5206,7 @@ function buildCellEl(r,c,dropping){
     else if(cd.pu){inner.innerHTML=puSVG(cd.pu,gemSize());}
     else if(cd.gem!==null){inner.innerHTML=gemSVG(cd.gem,gemSize());}
     else if(!cd.sub&&!cd.obs&&!cd.gen){el.classList.add('empty-hint');}
-    // Top layer: overlay obstacle (chain/leaf) — renders over gem (chains see-through; leaves opaque triangles)
+    // Top layer: overlay obstacle (chain/leaf/Natron) — renders over gem (chains see-through; leaves opaque triangles; Natron semi-transparent)
     if(cd.obs&&cd.obs!=='zeer'){            // a Zeer is drawn whole by drawZeers, not per cell
       const ov=document.createElement('div');
       ov.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;';
@@ -5518,7 +5520,7 @@ function recommendObjectives(){
 // MVP-25 → they emit "none" and round-trip trivially.
 //   L1 Board '#'active '.'hole   L2 Flow v^<>   L3 Source '.'(none)
 //   L4 Substrate 'c'lover 'o'il '.'   L5 Contents g/e/k/a/x/G(enerator) + PU(S,H,V,A,W)
-//   L6 Overlay 'B'ind 'L'eaf '.'      L7 Borders []
+//   L6 Overlay 'B'ind 'L'eaf(cover) 'N'atron '.'      L7 Borders []
 const PU_CH={helicopter:'S',rocket_h:'H',rocket_v:'V',bomb:'A',rainbow:'W'};
 function serializeLevel(){
   const grid=(fn)=>{const g=[];for(let r=0;r<R;r++){let s='';for(let c=0;c<C;c++)s+=fn(board[r][c],r,c);g.push(s);}return g;};
@@ -5554,6 +5556,7 @@ function serializeLevel(){
       if(!cd.active||!cd.obs)return '.';
       if(cd.obs.indexOf('bind')===0){const hp=+cd.obs.replace('bind','')||1;if(hp>1)oprops['R'+r+'C'+c]={hp};return 'B';}
       if(cd.obs.indexOf('leaf')===0){const hp=+cd.obs.replace('leaf','')||1;if(hp>1)oprops['R'+r+'C'+c]={hp};return 'L';}
+      if(cd.obs.indexOf('natron')===0){const hp=+cd.obs.replace('natron','')||1;if(hp>1)oprops['R'+r+'C'+c]={hp};return 'N';} // Natron (2026-12-06)
       return '.';                                              // crate lives in Contents, not here
     }),
   };
@@ -5722,7 +5725,7 @@ function buildPUPal(){
 //   soft = torn by ANY cleared gem next to it (matches, Ball sweeps, beams, blasts, boosters);
 //   hard = only by MATCH-LIKE clears (a match, an Akasha Ball's colour sweep).
 //   No splash word = never splashed (chains need their own gem hit; generators are permanent).
-//   Coming: Ice = 'hard', Oil = 'soft' — one word when they join this list.
+//   Natron (ex-Ice) = 'hard' (2026-12-06). Coming: Oil = 'soft' — one word when it joins this list.
 const OBS_TYPES=[
   {id:'clover',  label:'CLV', color:'#3a9a4a', desc:'Clover substrate',  layer:'sub'},
   {id:'bind1',   label:'CH1', color:'#8a8a8a', desc:'Chain 1HP',         layer:'obs', hp:1},
@@ -5733,6 +5736,14 @@ const OBS_TYPES=[
   {id:'leaf1',   splash:'soft', label:'CV1', color:'#4a8a3a', desc:'Cover 1HP',         layer:'obs', hp:1},
   {id:'leaf2',   splash:'soft', label:'CV2', color:'#2a6a1a', desc:'Cover 2HP',         layer:'obs', hp:2},
   {id:'leaf3',   splash:'soft', label:'CV3', color:'#1a5a0a', desc:'Cover 3HP',         layer:'obs', hp:3},
+  // NATRON (Jed 2026-12-06) — Egypt's salt crust, this game's ice. A semi-transparent OVERLAY
+  // over a gem, an Ankh or a power-up: what's under it is frozen in place (the chain machinery —
+  // it can't swap, fall or fire), but a gem under it still MATCHES (the colour shows through).
+  // 2 HP (half crust → full crust). HARD splash: a match on it or beside it (or a Ball's colour
+  // sweep) cracks one layer; power-ups crack it only by a DIRECT hit — a Grasshopper's or
+  // Scarab's blast area, a Dragonfly's path — never by the gems their blasts clear beside it.
+  {id:'natron1', splash:'hard', label:'NT1', color:'#c9d6dc', desc:'Natron 1HP — salt crust over a gem, Ankh or power-up; frozen in place, gem still matches', layer:'obs', hp:1},
+  {id:'natron2', splash:'hard', label:'NT2', color:'#a9bcc6', desc:'Natron 2HP — salt crust over a gem, Ankh or power-up; frozen in place, gem still matches', layer:'obs', hp:2},
   {id:'crate1',  splash:'hard', label:'BX1', color:'#8a6a3a', desc:'Crate 1HP',         layer:'obs', solid:true, hp:1, stageResident:true},
   {id:'crate2',  splash:'hard', label:'BX2', color:'#7a5a2a', desc:'Crate 2HP',         layer:'obs', solid:true, hp:2, stageResident:true},
   {id:'crate3',  splash:'hard', label:'BX3', color:'#6a4a1a', desc:'Crate 3HP',         layer:'obs', solid:true, hp:3, stageResident:true},
@@ -5834,6 +5845,25 @@ function overlaySVG(obsId,size){
     // Band 3 (HP>=3): horizontal center band
     if(hp>=3){for(let i=0;i<5;i++){const t=(i+0.5)/5;links+=link(s*(.1+t*.8),h);}}
     return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">${links}</svg>`;
+  }
+  if(obsId==='natron1'||obsId==='natron2'){
+    // NATRON (Jed 2026-12-06): a SEMI-TRANSPARENT salt crust — the gem's colour must show
+    // through so the player can still match it. 1 HP = a crust over the BOTTOM of the item
+    // (jagged crystal top edge); 2 HP = the whole cell crusted. A dark slate rim keeps the pale
+    // crust readable on the sand (animation-contrast rule); white facet lines read as crystal.
+    const full=obsId==='natron2', rim='#2e3d48', fill=full?'rgba(226,238,244,0.36)':'rgba(226,238,244,0.46)', sw=Math.max(1.2,s*.03); // the full crust is THINNER so a covered gem's colour still reads
+    const facet=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffffff" stroke-opacity=".85" stroke-width="${Math.max(1,s*.025)}" stroke-linecap="round"/>`;
+    let body,facets;
+    if(full){
+      body=`<rect x="${sw/2+1}" y="${sw/2+1}" width="${s-sw-2}" height="${s-sw-2}" rx="${s*.12}" fill="${fill}" stroke="${rim}" stroke-width="${sw}"/>`;
+      facets=facet(s*.18,s*.30,s*.38,s*.14)+facet(s*.62,s*.16,s*.84,s*.34)+facet(s*.20,s*.78,s*.42,s*.62)+facet(s*.66,s*.86,s*.84,s*.66)+facet(s*.46,s*.40,s*.56,s*.50);
+    }else{
+      const top=`0,${s*.50} ${s*.16},${s*.42} ${s*.34},${s*.53} ${s*.52},${s*.40} ${s*.70},${s*.52} ${s*.86},${s*.43} ${s},${s*.50}`;
+      body=`<polygon points="${top} ${s},${s} 0,${s}" fill="${fill}"/>`
+          +`<polyline points="${top}" fill="none" stroke="${rim}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+      facets=facet(s*.16,s*.88,s*.34,s*.66)+facet(s*.58,s*.92,s*.78,s*.68)+facet(s*.42,s*.70,s*.50,s*.78);
+    }
+    return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">${body}${facets}</svg>`;
   }
   if(obsId==='leaf1'||obsId==='leaf2'||obsId==='leaf3'){
     // Three OPAQUE triangles that tile the cell (Jed 2026-12-02), one per hit point:
@@ -6368,9 +6398,10 @@ function paintCell(r,c){
           // egg can never be collected — the leaf breaking IS the collection — and painting
           // an egg used to WIPE the leaf already on the cell. Keep an existing leaf (and its
           // hit count); give a bare egg a 1-hit leaf. Keys stay bare: they fall to the exit.
-          const keepLeaf=b.id==='egg'&&isLeafy(r,c);
+          // NATRON may hold an Ankh (Jed 2026-12-06): painting an Ankh onto Natron keeps the crust.
+          const keepLeaf=b.id==='egg'&&isLeafy(r,c), keepNatron=b.id==='key'&&isNatron(r,c);
           cd.gem=null;cd.pu=null;cd.item=b.id;cd.startEmpty=false;cd.gen=null;
-          cd.obs=b.id==='egg'?(keepLeaf?cd.obs:'leaf1'):null;
+          cd.obs=b.id==='egg'?(keepLeaf?cd.obs:'leaf1'):keepNatron?cd.obs:null;
         }
       }
     }
@@ -6764,9 +6795,12 @@ const CHAIN_DOWN={bind1:null,bind2:'bind1',bind3:'bind2',
                   // now-empty cell refills via flow.
                   crate1:null,crate2:'crate1',crate3:'crate2',
                   // Desert Fog: one hit and it lifts (same absorb path as a 1-HP crate)
-                  fog:null};
+                  fog:null,
+                  // Natron: 2 → 1 → gone; what's under it (gem, Ankh, power-up) SURVIVES, like a chain's gem
+                  natron1:null,natron2:'natron1'};
 function isChained(r,c){return !!(board[r][c].obs&&CHAIN_DOWN.hasOwnProperty(board[r][c].obs));}
 function isLeafy(r,c){return !!(board[r][c].obs&&board[r][c].obs.startsWith('leaf'));}
+function isNatron(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs&&board[r][c].obs.startsWith('natron'));}
 // THE COLOR A CELL MATCHES WITH, or null if it can't join a match (Jed 2026-11-27).
 // A gem under a LEAF (any HP) is held, not just pinned: it never joins a match — the
 // leaf has to be torn away first (a match beside it, or a blast). Chains are different:
@@ -6976,6 +7010,8 @@ function damageChain(r,c){
   const wasCrate=isCrate(r,c); // capture BEFORE obs is walked down — the crate-goal tick fires on its full break
   if(wasCrate)SFX.crateHit();                                       // every hit point off a crate = the wood crack (Jed 2026-12-05)
   else if(/^bind/.test(board[r][c].obs||''))SFX.chainHit();       // every hit point off a chain = the rattle (Jed 2026-12-05)
+  const wasNatron=isNatron(r,c);
+  if(wasNatron)SFX.natronHit();                                     // every hit point off Natron = the crust crack (Jed's parked ice crack)
   const wasFog=isFog(r,c);
   const left=CHAIN_DOWN[board[r][c].obs];
   board[r][c].obs=left;
@@ -6991,7 +7027,7 @@ function damageChain(r,c){
     return;
   }
   // BREAK: shattered bits rain off — gold links for chains, green for leaves, brown planks for crates
-  if(window.spawnFragments)spawnFragments(r,c,0,wasLeaf?'#4a8a3a':wasCrate?'#8a6a3a':'#e8c060');
+  if(window.spawnFragments)spawnFragments(r,c,0,wasLeaf?'#4a8a3a':wasCrate?'#8a6a3a':wasNatron?'#e6eef2':'#e8c060');
   // A fully-broken crate ticks the 'clear crates' goal (parallel to egg-on-leaf-break).
   if(wasCrate&&playerMode){
     playerGoals.forEach(g=>{if(g.kind==='crate')g.have=Math.min(g.need,g.have+1);});
@@ -7058,7 +7094,7 @@ function clearCell(r,c,phaseSet,reach){
     if(phaseSet.chainHits.has(k))return;
     // ONE HIT PER PHASE, direct OR splash (2026-11-29): a crate/fog a cleared gem already
     // splashed this phase isn't hit again by the beam that reaches it (and vice versa — gemSplash).
-    if((isCrate(r,c)||isFog(r,c)||isLeafy(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
+    if((isCrate(r,c)||isFog(r,c)||isLeafy(r,c)||isNatron(r,c))&&phaseSet.splashed&&phaseSet.splashed.has(k))return;
     phaseSet.chainHits.add(k);
     damageChain(r,c);
     return;
@@ -8019,7 +8055,7 @@ Motion.onQuiet=boardQuiet;
 // (and by which chain), what the engine thinks is still moving, whether a reticle
 // or the flyover camera has the input, and the last six moves with the pattern each
 // one resolved. Board legend: digit = gem colour, '.' = empty active cell,
-// ' ' = hole, X crate, B chain, L leaf, k key, a egg, PU chars per LEVEL-JSON-KEY.
+// ' ' = hole, X crate, B chain, L leaf, N Natron, k key, a egg, PU chars per LEVEL-JSON-KEY.
 // A breakpoint cannot get this — pausing the thread IS a stall, and the watchdog
 // would clean up the evidence before you looked at it.
 window.freezeReport=function(){
@@ -8030,6 +8066,7 @@ window.freezeReport=function(){
     if(cd.obs==='fog')return 'F';
     if(cd.obs&&/bind/.test(cd.obs))return 'B';
     if(cd.obs&&/leaf/.test(cd.obs))return 'L';
+    if(cd.obs&&/natron/.test(cd.obs))return 'N';
     if(cd.pu)return PU_CH[cd.pu]||'?';
     if(cd.item==='key')return 'k';
     if(cd.item==='egg')return 'a';
@@ -8150,6 +8187,7 @@ function collectExitedKeys(){
     const cd=board[r][c];
     if(!cd.active||cd.item!=='key'||!inPlayWindow(r,c))continue; // frozen zone's keys wait their turn
     if(cd.source==='winExit'&&windowPairs().get(cd.win)?.entry)continue; // a paired Exit is a doorway: the key rides through
+    if(isChained(r,c))continue;                               // frozen in Natron: collected once the crust is gone
     const [dr,dc]=FLOW_VEC[(flow[r]&&flow[r][c])||'down'];
     const nr=r+dr,nc=c+dc;
     const downstreamActive=nr>=0&&nr<R&&nc>=0&&nc<C&&board[nr][nc].active;
@@ -11344,6 +11382,7 @@ function loadCanonicalLayers(json){
         if(!cell.obs){
           if(ov==='B'){const hp=(oprops['R'+r+'C'+c]||{}).hp||1;cell.obs='bind'+hp;} // chain
           else if(ov==='L'){const hp=(oprops['R'+r+'C'+c]||{}).hp||1;cell.obs='leaf'+hp;}
+          else if(ov==='N'){const hp=Math.min(2,Math.max(1,(oprops['R'+r+'C'+c]||{}).hp||1));cell.obs='natron'+hp;} // Natron 1-2 HP
         }
       }
       board[r].push(cell);

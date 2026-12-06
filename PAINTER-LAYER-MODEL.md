@@ -40,7 +40,7 @@ a layer.
 | 3 | **Source/Window** | Inlet · Drain · Window-A↔B | window link id |
 | 4 | **Substrate** | Clover · Oil · none | — |
 | 5 | **Contents** | Gem · Empty · Power-up · Item · Block(crate/weight/LP-record) · Generator | HP (crate/record); generator emission-table |
-| 6 | **Overlay** | Chain · Leaf · Ice · Soap · none | HP |
+| 6 | **Overlay** | Chain · Leaf (cover) · Natron (ex-Ice) · Soap · none | HP |
 
 ### Edge layer (indexed by seams)
 

@@ -50,7 +50,7 @@ Each grid is `rows` strings of `cols` characters, row-major.
 | 3 | `source`    | `I` inlet · `D` drain · `E` window Exit · `R` window Re-entry · `W` both (Re-entry + Exit in one cell) · `.` none/hole |
 | 4 | `substrate` | `c` clover · `o` oil · `.` none/hole |
 | 5 | `contents`  | `g` gem · `e` empty (starts gem-free) · `k` key · `a` egg · `t` tire · `x` crate · `f` Desert Fog · `Z`/`z` Shedeh Zeer · `G` generator · `S H V A W` power-ups · `.` hole |
-| 6 | `overlay`   | `B` chain (bind) · `L` leaf · `.` none/hole |
+| 6 | `overlay`   | `B` chain (bind) · `L` leaf (shown as "cover") · `N` Natron (salt crust, 1-2 HP, over a gem/Ankh/power-up) · `.` none/hole |
 
 **`.` convention:** *hole* in `board`; *hole-or-none* in flow/source/substrate/overlay
 (a hole can't hold those). In `contents`, an active cell always emits a non-`.` char —
@@ -75,7 +75,7 @@ and exact-dup detection work.
   runtime-only (every play starts at 0). Added 2026-09-29 for Township 26–50.
 - `props.contents` — Shedeh Zeer jars (written only when not 8), e.g. `{"R1C1":{jars:6}}`. A Zeer is a **2×2** Block:
   `Z` marks its top-left cell and `z` its other three (right, below, below-right). A `z` that no `Z` claims is dropped on load.
-- `props.overlay`  — chain/leaf HP, e.g. `{"R1C1":{hp:1}}`
+- `props.overlay`  — chain/leaf/Natron HP (omitted = 1), e.g. `{"R1C1":{hp:2}}`
 - `props.source`   — window pair numbers (written only when the level has windows), e.g.
   `{"R8C2":{"pair":3},"R0C8":{"pair":3}}`. WINDOWS are always 1:1: a piece resting in the
   `E` Exit leaves through it and comes out of the `R` Re-entry with the same pair number.
