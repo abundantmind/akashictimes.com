@@ -2935,14 +2935,15 @@ const SFX = {
     src.connect(g).connect(ctx.destination);
     src.start(ctx.currentTime + Math.random() * 0.05);               // scattered, not in lockstep
   },
-  // ── DESERT FOG LIFT (Jed 2026-12-05) ─────────────────────────────────────────────
-  // One per fog cell lifted. Real recording: Pixabay "air whoosh" #380651 (uploader
-  // scratchonix; Pixabay Content License: free for commercial use, no attribution needed).
-  // sfx/fog-lift.mp3 = 0.08s–0.45s (lead silence + dead tail trimmed), mono, 50ms fade-out.
+  // ── DESERT FOG LIFT (Jed 2026-12-05; re-voiced 2026-12-06) ───────────────────────
+  // One per fog cell lifted. Real recording: Pixabay "quick short gust of wind 3" #535450
+  // (uploader yodguard; Pixabay Content License: free for commercial use, no attribution needed)
+  // — Jed's pick, the fog blown away. sfx/fog-gust.mp3 = 0.06s +0.75s, mono, 100ms fade-out,
+  // peak −1.5dB. (Was the Pixabay "air whoosh" #380651, sfx/fog-lift.mp3, now unused.)
   // OVERLAP like the Shedeh jars: fog lifted together whooshes together, each with a small
   // random delay, pitch and level. CAPPED at 4 per 60ms: a blast can lift 9+ fog cells at
   // once, and nine stacked whooshes would only be louder, not more.
-  _fogLiftBytes: fetch('./sfx/fog-lift.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  _fogLiftBytes: fetch('./sfx/fog-gust.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
   _fogLiftBuf: null,
   _fogLiftLast: 1,
   _fogLiftBurst: [],   // start times of recent whooshes (for the 4-per-60ms cap)
@@ -3002,6 +3003,11 @@ const SFX = {
   // "water drip" #45622 (uploader freesound_community; Pixabay Content License, commercial use
   // OK): the single drop at 0.04s +0.32s (lead silence + 1s dead tail trimmed), mono, 40ms fade.
   honeyCreep() { this.scatter('./sfx/honey-drip.mp3', 0.8, 1); },
+  // HONEY LIFT — one per honey cell cleared (Jed 2026-12-06): honey running down the drain.
+  // Pixabay "water goes down the drain" #176707 (uploader 40727898; Pixabay Content License,
+  // commercial use OK): its closing gurgle, 4.30s +0.75s, mono, 80ms fade-out, +11.3dB to
+  // peak −1.5dB (the source is quiet). Scattered, at most 4 at once — a blast clears many.
+  honeyLift()  { this.scatter('./sfx/honey-drain.mp3', 0.6, 4); },
   // CRATE HIT — every hit point off a crate. Pixabay "wood crack 1" #105890 (uploader
   // freesound_community; Pixabay Content License): its first crack, 0.10s +0.60s (Jed's
   // pick of 0.25/0.40/0.60), 100ms fade. The clip peaks at full scale, so gain is low.
@@ -6898,7 +6904,7 @@ function isHoney(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs==='honey'
 // creep / lift = its sounds. (Honey borrows fog's two sounds until Jed picks its own.)
 const CREEPERS={
   fog:  {goal:'fog',   frag:'#cdbf9f', creep:()=>SFX.fog(), lift:()=>SFX.fogLift()},
-  honey:{goal:'honey', frag:'#e09a1c', creep:()=>SFX.honeyCreep(), lift:()=>SFX.fogLift()},   // lift still borrows fog's whoosh until Jed picks one
+  honey:{goal:'honey', frag:'#e09a1c', creep:()=>SFX.honeyCreep(), lift:()=>SFX.honeyLift()},
 };
 function isCreeper(r,c){return !!(board[r]&&board[r][c]&&CREEPERS[board[r][c].obs]);}
 // ── SHEDEH ZEER — the first 2×2 object (Jed 2026-11-22) ──────────────────────
