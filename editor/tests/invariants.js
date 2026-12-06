@@ -873,6 +873,19 @@ window.runInvariants = async function(){
       ok('honey · …while untouched fog still creeps (each creeper keeps its own rule)', cells('fog').length===2, cells('fog'));
       reset(); put(1,1,'honey'); put(5,5,'honey'); put(1,5,'fog'); put(5,1,'fog'); playerGoals=[];
       ok('honey · two honey + two fog patches: ONE new honey and ONE new fog per move', turn()===2&&cells('honey').length===3&&cells('fog').length===3, [cells('honey'),cells('fog')]);
+      // CREEP WAITS FOR TRUE REST (Jed 2026-12-06): a swapped Grasshopper that has not been aimed
+      // yet means the move is still going — the board's quiet event must not creep fog or honey.
+      { reset(); put(1,1,'fog'); put(5,5,'honey');
+        const pl=playing, pmode=playerMode; playing=true; playerMode=false; fogMoveSeen=moves; moves++;
+        window._pendingHopperChoose={r:3,c:3,excluded:new Set(),orthCells:[],chain:'test-pending'};
+        boardQuiet();
+        const held=cells('fog').length===1&&cells('honey').length===1;
+        window._pendingHopperChoose=null;               // the hopper has flown and its cascade settled
+        boardQuiet();
+        const crept=cells('fog').length===2&&cells('honey').length===2;
+        playing=pl; playerMode=pmode;
+        ok('creep · a Grasshopper still waiting to be aimed holds fog AND honey still', held, [cells('fog'),cells('honey')]);
+        ok('creep · …and they creep once the move truly comes to rest', crept, [cells('fog'),cells('honey')]); }
       reset(); put(1,1,'honey'); put(1,2,'honey'); put(2,1,'honey'); playerGoals=[{kind:'honey',need:3,have:0,name:'honey'}];
       const _t=autoGrasshopperTarget(5,5,new Set()); ok('honey · a honey goal sends Grasshoppers to the honey', _t&&isHoney(_t[0],_t[1]), _t);
       ok('honey · honey holds its stage while the honey goal is open', holdsStage(1,1));

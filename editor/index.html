@@ -8123,8 +8123,14 @@ function boardQuiet(){
         return;                                      // the sweep will raise this event again when IT is done
       }
     }
+    // A SWAPPED GRASSHOPPER STILL OWES ITS JUMP (Jed 2026-12-06): the last fall's release raises
+    // this event a beat BEFORE cascadeEnd opens the reticle (_pendingHopperChoose → choosing
+    // Grasshopper), so the fog crept — and the end checks ran — while the player had yet to aim.
+    // The move is not over until every Grasshopper has flown and its cascade has come to rest:
+    // that later quiet runs the creep (with this whole move's lifted cells) and the end checks.
+    if(window._pendingHopperChoose)return;
     window._moveOverlapped=false;
-    fogTurn();                                       // Desert Fog creeps (no-op on a board without fog)
+    fogTurn();                                       // Fog + Honey creep (no-op on a board without them) — only at TRUE rest
     if(playerMode){
       updatePlayerHUD();
       const g=showGen; checkPlayerEnd();
