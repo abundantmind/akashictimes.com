@@ -448,6 +448,70 @@ window.runInvariants = async function(){
       ok('barrier · loads back onto the same seams', board[1][1].wallE==='breakable'&&board[2][3].wallS==='unbreakable');
       ok('barrier · serialize→load→serialize is a fixed point', JSON.stringify(serializeLevel())===JSON.stringify(ser), 'diverged');
     }
+    // NATRON (Jed 2026-12-06) — the salt crust (this game's ice): 2 HP, semi-transparent overlay
+    // over a gem / Ankh / power-up. Its contents are FROZEN (chain machinery) but a gem under it
+    // still MATCHES. HARD splash: a match on it or beside it cracks ONE layer (once per match);
+    // power-ups crack it only by a DIRECT hit (Dragonfly path, Scarab / Grasshopper blast area),
+    // never by the gems their blasts clear beside it.
+    await startPlayerLevel(1,false); await wait(45); playing=false;
+    {
+      const reset=()=>{ for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; cd.active=true; cd.obs=null; cd.item=null; cd.pu=null; cd.wallE=null; cd.wallS=null; cd.source=null; cd.win=null; cd.winIn=null; cd.gen=null; cd.startEmpty=false; cd.sub=null; cd.gem=(r+2*c)%4; } flow.forEach(row=>row.fill('down')); };
+      const no4=()=>{ for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].gem===4) board[r][c].gem=0; };
+      // 1. a gem UNDER Natron matches; the crust loses one layer and the gem survives (like a chain)
+      reset(); no4(); board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[3][1].obs='natron2';
+      ok('natron · a gem under Natron still matches (matchGem sees its colour)', matchGem(3,1)===4, matchGem(3,1));
+      resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
+      ok('natron · a match ON it cracks exactly one layer (2 → 1)', board[3][1].obs==='natron1', board[3][1].obs);
+      ok('natron · ...and the gem under it survives', board[3][1].gem===4, board[3][1].gem);
+      await wait(1500);
+      // 2. a match BESIDE it cracks one layer — hard splash, match-like reach
+      reset(); no4(); board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[2][1].obs='natron2';
+      resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
+      ok('natron · a match BESIDE it cracks exactly one layer', board[2][1].obs==='natron1', board[2][1].obs);
+      await wait(1500);
+      // 3. on AND beside the same match (in the line, with matched neighbours) = still ONE hit
+      reset(); no4(); board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[3][1].obs='natron2'; board[3][2].obs='natron2';
+      resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
+      ok('natron · in the match AND beside matched gems = one hit per match', board[3][1].obs==='natron1'&&board[3][2].obs==='natron1', [board[3][1].obs,board[3][2].obs]);
+      await wait(1500);
+      // 4. a blast clearing the gem BESIDE it leaves it alone (hard); a beam THROUGH it cracks one layer
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset();
+      board[2][2].obs='natron2'; board[4][3].obs='natron2';
+      await fireDet('rocket_v',0,3);
+      ok('natron · a Dragonfly clearing the gem beside it leaves it alone (hard)', board[2][2].obs==='natron2', board[2][2].obs);
+      ok('natron · a Dragonfly whose PATH crosses it cracks exactly one layer', board[4][3].obs==='natron1', board[4][3].obs);
+      ok('natron · ...and the gem under the beam survives', board[4][3].gem!==null, board[4][3].gem);
+      // 5. a Scarab's blast area cracks it (direct hit); a gem cleared beside the area doesn't
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset();
+      board[2][3].obs='natron2'; board[0][2].obs='natron2';             // (2,3) inside the 3×3 at (2,2); (0,2) just above it, beside the cleared (1,2)
+      await fireDet('bomb',2,2);
+      ok('natron · a Scarab blast covering it cracks exactly one layer', board[2][3].obs==='natron1', board[2][3].obs);
+      ok('natron · a Scarab blast that only clears the gem beside it leaves it alone', board[0][2].obs==='natron2', board[0][2].obs);
+      // 6. frozen: it can't be swapped, and an Ankh under it isn't collected at the bottom edge
+      await startPlayerLevel(1,false); await wait(45); playing=false; reset();
+      board[2][2].obs='natron1';
+      ok('natron · a gem under Natron is frozen (isChained → no swap, no fall)', isChained(2,2));
+      board[R-1][1].item='key'; board[R-1][1].gem=null; board[R-1][1].obs='natron1';
+      playerGoals=[{kind:'key',need:1,have:0}];
+      const got=collectExitedKeys();
+      ok('natron · an Ankh frozen in Natron at the bottom edge is NOT collected yet', got===0&&board[R-1][1].item==='key', got);
+      board[R-1][1].obs=null;
+      ok('natron · ...and is collected once the crust is gone', collectExitedKeys()===1);
+      playerGoals=[];
+      // 7. save/load: overlay 'N' + hp prop; Natron over an Ankh and a power-up round-trips
+      reset();
+      board[1][1].obs='natron2'; board[1][3].obs='natron1';
+      board[2][2].item='key'; board[2][2].gem=null; board[2][2].obs='natron2';
+      board[3][3].pu='bomb'; board[3][3].gem=null; board[3][3].obs='natron1';
+      const ser=serializeLevel();
+      ok('natron · serializes as overlay N, 2 HP in props, 1 HP omitted',
+         ser.layers.overlay[1][1]==='N'&&ser.layers.overlay[1][3]==='N'&&ser.props.overlay['R1C1'].hp===2&&!ser.props.overlay['R1C3'], ser.props.overlay);
+      loadLevelData(JSON.parse(JSON.stringify(ser)),1);
+      ok('natron · loads back over a gem, an Ankh and a power-up',
+         board[1][1].obs==='natron2'&&board[1][3].obs==='natron1'&&board[2][2].item==='key'&&board[2][2].obs==='natron2'&&board[3][3].pu==='bomb'&&board[3][3].obs==='natron1');
+      ok('natron · serialize→load→serialize is a fixed point', JSON.stringify(serializeLevel())===JSON.stringify(ser), 'diverged');
+    }
+
     await startPlayerLevel(1,false); await wait(45);
 
     // SPLASH + ENCLOSURES (Jed 2026-10-09, Akashic Window L6):
