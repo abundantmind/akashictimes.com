@@ -899,6 +899,31 @@ window.runInvariants = async function(){
         editorObjectives=eo; }
       playerMode=pm; playerGoals=pg;
     }
+    // BUGGING L5 (Jed 2026-12-06): 3 fog + 3 honey. A Grasshopper made from the top-left 2×2 —
+    // nowhere near either — must creep ONE fog and ONE honey, on EVERY run. The creep clock used
+    // to keep the last run's move count, so after a restart the first move read as "no new move".
+    {
+      const fj=await (await fetch('/editor/tests/fixtures/bugging-l5.json?'+Date.now())).json();
+      const cnt=k=>{ let n=0; for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].obs===k)n++; return n; };
+      const runs=[];
+      for(let run=0;run<2;run++){
+        curBundle={id:'__bug5',title:'bug5',levels:[fj],first_level:101}; startCommunityLevel(1); await wait(600);
+        // PIN THE WHOLE BOARD (pattern indices into GEM_POOL): rows 0-1 set so one swap ((1,1)⇄(1,2))
+        // makes a 2×2 of colour 0 and nothing else; every other row (2r+c+2)%5, which holds no match.
+        // The refill is pinned too (Math.random=0.5 → pool index 2, which matches nothing it lands
+        // beside) — a random refill could cascade beside a fog and lift it, a different outcome.
+        const top=[[0,0,1,2,3,1,2,3,1,2,3],[0,1,0,3,2,3,1,2,3,1,2]];
+        for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c];
+          if(cd.gem!==null&&!cd.pu) cd.gem=GEM_POOL[r<2?top[r][c]:(2*r+c+2)%5]; }   // +2: row 2 must not repeat colour 0 under the square
+        render();
+        const rnd=Math.random; Math.random=()=>0.5;
+        try{ playTap(1,1); playTap(1,2); await wait(2500); } finally { Math.random=rnd; }
+        runs.push({gh:board[1][1].pu, fog:cnt('fog'), honey:cnt('honey')});
+      }
+      ok('bugging L5 · a Grasshopper made away from fog/honey creeps one of each (first run)', runs[0].gh==='helicopter'&&runs[0].fog===4&&runs[0].honey===4, runs[0]);
+      ok('bugging L5 · …and again after a RESTART (the creep clock rewinds with the move count)', runs[1].gh==='helicopter'&&runs[1].fog===4&&runs[1].honey===4, runs[1]);
+      playing=false; curBundle=null;
+    }
     await startPlayerLevel(1,false); await wait(45);
 
     // TIRES (Jed 2026-10-10/12): 1-3 HP items (tire1/2/3) that FLOW like gems, slide aside in a

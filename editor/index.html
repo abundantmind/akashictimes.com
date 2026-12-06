@@ -3255,6 +3255,16 @@ let playing=false,mdown=false,selCell=null,choosingRainbow=null,choosingGrasshop
 let architectPlaying=true;
 let dragSwap=null; // active drag-swap gesture: {r,c,x,y,id,fired} from pointerdown on a cell in play mode
 let undoQ=[],redoQ=[],moves=0,cleared=0,flowBrush='down';  // flowBrush: the direction a Flow-layer click paints
+// CREEP CLOCK (Fog + Honey, see CREEPERS): the move count at the last creep turn, and the cells of
+// each kind lifted since then. Declared HERE, beside `moves`, because every place that rewinds
+// `moves` must rewind this too — and some of those run at startup, long before the creep code.
+const fogHits=new Set();
+const creepHits={fog:fogHits, honey:new Set()};   // per creeper kind: cells lifted since its last turn
+let fogMoveSeen=0;                                   // the move count at the last fog turn
+// Call wherever `moves` is SET (fresh run, restart, Stop, Undo). Bug Jed hit 2026-12-06 (Bugging
+// L5): restart a level after N moves and fogMoveSeen stayed N, so the first move of the new run
+// read as "no new move" and nothing crept (same after an Undo). Now the clock follows `moves`.
+function resetCreepClock(){ fogMoveSeen=moves; fogHits.clear(); creepHits.honey.clear(); }
 window.moveHistory=[];
 
 /* ── SETUP MODAL ── */
@@ -3410,7 +3420,7 @@ function enterEditorWithLevel(startPlaying){
   document.getElementById('info-r').textContent=R;
   document.getElementById('info-c').textContent=C;
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  undoQ=[];redoQ=[];moves=0;cleared=0;selCell=null; designSnap=null; updRunBtns();
+  undoQ=[];redoQ=[];moves=0;cleared=0;resetCreepClock();selCell=null; designSnap=null; updRunBtns();
   setBase('inactive'); // always open with the Left Palette on Base (Hole), never Tile — a stray click paints the foundation, not a gem (Jed 2026-08-06)
   render();updUB();updEditorFrame(); // sync the play-frame HUD (Level#, goals, boosters)
   // Architect-directed sticky mode: a saved level opens in the Architect's current
@@ -3429,7 +3439,7 @@ function goHome(){
   // with L8 still drawn. ⏹ Stop's own teardown runs HERE, while the board still exists.
   // The Architect's sticky Play choice (architectPlaying) survives for the next level opened.
   if(editorSandboxPlay||designSnap){ const keep=architectPlaying; stopRun(); architectPlaying=keep; }
-  playing=false;board=[];flow=[];undoQ=[];redoQ=[];moves=0;cleared=0;Motion.releaseAll();inFlight.clear();
+  playing=false;board=[];flow=[];undoQ=[];redoQ=[];moves=0;cleared=0;resetCreepClock();Motion.releaseAll();inFlight.clear();
   hintDisarm(); // leaving the editor kills any hint cycle
   clearChoosing(); // Esc out of the editor drops the reticle with the board it belonged to
   GEM_POOL=[0,1,2,3,4,5]; // templates load a level palette — restore the editor's full set
@@ -4679,7 +4689,7 @@ async function editUserBundleLevel(id,fn){
   document.getElementById('btn-to-bundle').style.display='';   // came from a bundle's level grid → "← Levels" goes back to it
   setReadOnly(pub);                                            // published = final: view + ▶ Play only
   document.getElementById('info-r').textContent=R; document.getElementById('info-c').textContent=C;
-  buildGPal();buildPUPal();buildObsPal(); applyLayerPalette(); undoQ=[];redoQ=[];moves=0;cleared=0;selCell=null; designSnap=null; updRunBtns();
+  buildGPal();buildPUPal();buildObsPal(); applyLayerPalette(); undoQ=[];redoQ=[];moves=0;cleared=0;resetCreepClock();selCell=null; designSnap=null; updRunBtns();
   setBase('inactive'); render();updUB();updEditorFrame(); updateBundleSaveBtn();
   if(architectPlaying) togglePlay();
 }
@@ -4811,7 +4821,7 @@ function stopRun(){
   if(playing) togglePlay();
   document.getElementById('pwin').classList.remove('open');
   if(designSnap){ board=structuredClone(designSnap.board); flow=structuredClone(designSnap.flow); }
-  designSnap=null; pausedSer=null; moves=0; cleared=0; window.moveHistory=[];
+  designSnap=null; pausedSer=null; moves=0; cleared=0; resetCreepClock(); window.moveHistory=[];
   resetPlayerUndo(); Motion.releaseAll(); updStats(); render(); updRunBtns();
   const s=document.getElementById('sb3'); if(s)s.textContent='Stopped — board restored to your design';
 }
@@ -7875,7 +7885,7 @@ function doPlayerUndo(){
   if(!((playerMode||editorSandboxPlay)&&playing&&boardSettled()&&_undoStack.length)) return;
   hintDisarm();
   let s; try{ s=JSON.parse(_undoStack.pop()); }catch(e){ return; }
-  board=s.board; flow=s.flow; moves=s.moves; cleared=s.cleared; playerGoals=s.goals; window.runMaxSeq=s.seq;
+  board=s.board; flow=s.flow; moves=s.moves; cleared=s.cleared; resetCreepClock(); /* Undo: the restored board is at rest at THIS move */ playerGoals=s.goals; window.runMaxSeq=s.seq;
   runUndoUsed=true;                    // rule A: this run no longer earns a star or a record
   Motion.releaseAll(); inFlight.clear(); _fallQueue.length=0; _fallActive=false; _pendingUndoSnap=null;
   render(); if(typeof updatePlayerHUD==='function')updatePlayerHUD(); updStats(); updateUndoBtn(); hintArm();
@@ -8022,9 +8032,7 @@ let _inQuiet=false;
 // ALL FOG (Jed 2026-11-24, his "12" level): if a move lifts ANY fog cell, NO region creeps
 // that turn — not just the region that was hit. Only a move that lifts no fog lets the fog
 // creep (one cell, somewhere on the frontier of any patch).
-const fogHits=new Set();
-const creepHits={fog:fogHits, honey:new Set()};   // per creeper kind: cells lifted since its last turn
-let fogMoveSeen=0;                                   // the move count at the last fog turn
+// (fogHits, creepHits, fogMoveSeen live up beside `moves` — see resetCreepClock.)
 // Randomness has ONE door so a seeded generator can replace it when proof-of-win replays
 // moves (ARCHITECT-ROADMAP #8); gem refills use Math.random today, so fog matches them.
 function fogRand(n){ return Math.floor(Math.random()*n); }
@@ -12177,7 +12185,7 @@ function beginPlaySession(){
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
   playerMode=true; playing=false;
   flyWindow(); // flyover levels: fixed camera window (after playerMode is set; clears on normal levels)
-  moves=0; cleared=0; // FRESH player run — zero the move counter. togglePlay() PERSISTS moves
+  moves=0; cleared=0; resetCreepClock(); // FRESH player run — zero the move counter. togglePlay() PERSISTS moves
   // (for the editor's pause→edit→resume), so the player entry must reset it here or a
   // stale count carries into the next level (Jed 2026-08-07: L9 opened at Moves=10 and kept climbing).
   window.runMaxSeq=0; // star canon: best PU-sequence of THIS run (feeds ★3: 3-chain)
@@ -12229,7 +12237,7 @@ function startEntrance(){
     {kind:'pu',pu:'bomb',      made:false,fired:false,name:'Scarab'},
     {kind:'pu',pu:'rainbow',   made:false,fired:false,name:'Akasha Ball'},
   ];
-  moves=0;cleared=0;
+  moves=0;cleared=0;resetCreepClock();
   beginPlaySession();
   showQIntro(); // brief goal popup — auto-dismisses, tap to skip
 }
