@@ -8263,6 +8263,31 @@ window.freezeReport=function(){
     moves, claims:Motion.tags(), chains:Motion.chains(), gemsInFlight:inFlight.size,
     waitingOnPlayer:{ball:!!choosingRainbow,hopper:!!choosingGrasshopper,booster:armedBooster||null},
     camera:{flyStop,flyLock,axis:(flyover&&flyover.axis)||null},
+    // WHO HAS THE INPUT (Jed 2026-12-06, Akashic Beverages L65: "painted, saved, hit Play… can't
+    // swap anything" — and the report said the engine was idle, unclaimed, with a legal move).
+    // A dead board with a quiet engine is a MODE or a POINTER problem, and the report carried
+    // neither: is the editor really in Play, what would a click do, and what element is actually
+    // lying on top of the board. Recorded here so the next capture names the culprit.
+    mode:{playing,playerMode,editorSandboxPlay,entranceMode,
+      previewMode:(typeof previewMode!=='undefined')&&!!previewMode,
+      readOnly:editorReadOnly, layer, tool, runExists:!!designSnap, paused:!!pausedSer,
+      badge:(document.getElementById('mbadge')||{}).textContent||null,
+      playBtn:(document.getElementById('playbtn')||{}).textContent||null,
+      bodyClass:document.body.className},
+    input:(()=>{ try{
+      // the first active cell with something in it, and whatever the browser says is on top of it
+      let cell=null; for(let r=0;r<R&&!cell;r++)for(let c=0;c<C&&!cell;c++)
+        if(board[r][c].active&&(board[r][c].gem!==null||board[r][c].pu)) cell=[r,c];
+      const el=cell&&document.querySelector('#board [data-r="'+cell[0]+'"][data-c="'+cell[1]+'"]');
+      const b=el&&el.getBoundingClientRect(), stack=[];
+      let n=b&&document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+      while(n&&stack.length<6){ stack.push(n.id||(typeof n.className==='string'&&n.className)||n.tagName); n=n.parentElement; }
+      return {selCell, dragArmed:!!dragSwap, mouseDown:mdown, ending:_ending, inQuiet:_inQuiet,
+        pendingHopper:!!window._pendingHopperChoose,
+        probeCell:cell, quietThere:cell?Motion.quietAt(cell[0],cell[1]):null,
+        onTopOfProbe:stack,                                   // should start inside the cell; anything else is covering the board
+        openOverlays:[...document.querySelectorAll('.open')].map(e=>e.id||e.className).slice(0,12)};
+    }catch(e){ return {error:String(e&&e.message||e)}; } })(),
     matchesOnBoard:find3().length, holeThatShouldFill:fillableGap(), hasValidMove:hasValidMove(),
     stalls:window.stallCount||0, lastStall:window.__lastStall||null,
     board:rows, flow:fl,
