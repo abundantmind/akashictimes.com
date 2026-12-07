@@ -963,6 +963,36 @@ window.runInvariants = async function(){
       ok('editor Random · the board it leaves has no match on it', find3().length===0&&find2x2().length===0, find3().length);
       undoQ.length=0; playerMode=pm;
     }
+    // SPAWN VEIL (Jed 2026-12-06, Akashic Beverages L68): two arms start back-to-back across a
+    // one-cell hole and flow AWAY from each other. A source's queue is staged straight back
+    // behind it, so the right arm's waiting gems sat on the LEFT arm's cells — and were drawn
+    // sliding left-to-right across cells that flow right-to-left. A spawn is unseen until it
+    // reaches its own entry.
+    {
+      const fj=await (await fetch('/editor/tests/fixtures/back-to-back-arms.json?'+Date.now())).json();
+      curBundle={id:'__arms',title:'arms',levels:[fj],first_level:101}; startCommunityLevel(1); await wait(900);
+      for(const c of [6,7,8,9]) board[8][c].gem=null;            // open the right arm's bottom row: its queue goes 2 deep
+      const mv=gravityWithMap(), plan=fallFlightPlan(mv);
+      const deep=mv.filter(m=>m.isNew&&m.lead>=2);
+      ok('spawn veil · the case exists: a queued gem is staged on the OTHER arm\'s cell', deep.length>0&&deep.every(m=>m.fc<5&&board[m.fr][m.fc].active), deep.map(m=>[m.fr,m.fc,m.lead]));
+      ok('spawn veil · the flight plan hides every cell of a spawn\'s approach (veil = lead − 1)', plan.filter(p=>p.move.isNew).every(p=>p.veil===p.move.lead-1), plan.filter(p=>p.move.isNew).map(p=>[p.move.lead,p.veil]));
+      ok('spawn veil · a gem that merely falls has no veil', plan.filter(p=>!p.move.isNew).every(p=>p.veil===0));
+      // …and on screen: sample every frame of the real animation over the LEFT arm's bottom cells
+      const box=(r,c)=>document.querySelector(`[data-r="${r}"][data-c="${c}"]`).getBoundingClientRect();
+      const leftArm=[[7,2],[7,3],[7,4],[8,1],[8,2],[8,3],[8,4]].map(([r,c])=>box(r,c));
+      const over=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>3&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>3;
+      let shown=0, unseen=0, emerged=0, fin=false;
+      (function samp(){
+        document.querySelectorAll('#fly-layer > div').forEach(f=>{
+          if(f.style.clipPath&&f.style.clipPath!=='none')emerged++;                 // partly across its entry's edge
+          if(leftArm.some(l=>over(f.getBoundingClientRect(),l))){ if(f.style.visibility==='hidden')unseen++; else shown++; } });
+        if(!fin)requestAnimationFrame(samp); })();
+      await new Promise(res=>animateFall(mv,res)); fin=true;
+      ok('spawn veil · no right-arm gem is ever drawn over the left arm', shown===0&&unseen>0, {shown,unseen});
+      ok('spawn veil · the gem emerges from its entry\'s edge, then lands fully visible',
+         emerged>0&&[...document.querySelectorAll('.gem-inner')].every(e=>e.style.visibility!=='hidden')&&!document.querySelector('#fly-layer > div'), emerged);
+      playing=false; curBundle=null;
+    }
     await startPlayerLevel(1,false); await wait(45);
 
     // TIRES (Jed 2026-10-10/12): 1-3 HP items (tire1/2/3) that FLOW like gems, slide aside in a

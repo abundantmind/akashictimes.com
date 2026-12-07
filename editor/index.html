@@ -10166,7 +10166,10 @@ function gravityWithMap(){
       // goal equals the keys placed never respawn (collected + on board always = goal).
       const isKey=keyRespawnDue();
       board[r][c].gem=isKey?null:randGem(); board[r][c].pu=null; board[r][c].item=isKey?'key':null;
-      const m={gem:board[r][c].gem,pu:null,item:isKey?'key':null,fr:r-dr*n,fc:c-dc*n,tr:r,tc:c,isNew:true,
+      // `lead` = how many cells BEHIND its entry this gem is staged (the queue for one entry stacks
+      // straight back along the entry's flow). The renderer keeps the gem hidden for that whole
+      // approach — see "SPAWN VEIL" in animateFallNow.
+      const m={gem:board[r][c].gem,pu:null,item:isKey?'key':null,fr:r-dr*n,fc:c-dc*n,tr:r,tc:c,isNew:true,lead:n,
                path:[{r:r-dr*n,c:c-dc*n},{r,c}]}; // every source FALLS in; the active-cell mask hides the descent over holes
       moves.push(m);carrier[r][c]=m;progress=true;
     }
@@ -10373,8 +10376,10 @@ function fallFlightPlan(fallMoves){
       // no-overtake rule only needs the delay to never DECREASE going upstream, and a
       // cap is still non-decreasing. Eight steps ≈ the old per-column maximum, which
       // is where the slinky look was measured from in the first place.
+      // veil = the cells of this flight a SPAWN makes unseen: it is staged `lead` cells behind
+      // its entry, so it must travel lead-1 whole cells before its nose reaches the entry's edge.
       .forEach((m,rank)=>plan.push({move:m,delay:Math.min(rank,8)*STAGGER,dur:BASE*Math.sqrt(spanOf(m)),
-                                    span:spanOf(m),path:pathOf(m)}));
+                                    span:spanOf(m),path:pathOf(m),veil:m.isNew&&m.lead?m.lead-1:0}));
   });
   return plan;
 }
@@ -10453,7 +10458,7 @@ function animateFallNow(fallMoves,onDone){
   const STAGGER_MS=40/spd();   // (kept for reference; the plan carries the delays)
   let doneGems=0;
   const totalGems=plan.length;
-  plan.forEach(({move:m,delay,dur})=>{
+  plan.forEach(({move:m,delay,dur,veil})=>{
     {
       // (the convoy rule lives in fallFlightPlan — see the note there)
       // Every gem — cascade, slip, or self-source spawn — FALLS along its path;
@@ -10495,6 +10500,30 @@ function animateFallNow(fallMoves,onDone){
       fly.style.top =originPos.y+'px';
       flyLayer.appendChild(fly);
 
+      // ── SPAWN VEIL (Jed 2026-12-06, Akashic Beverages L68) ─────────────────────────
+      // A spawned gem exists ONLY from its entry cell onward. The queue for one entry is
+      // staged straight back behind it, and the layer mask above hides that queue only where
+      // it lies over a hole or off the board. On L68 two arms start back-to-back across a
+      // one-cell hole, so "behind" the right arm's source IS the left arm: its waiting gems
+      // were drawn sliding left-to-right across cells that flow right-to-left.
+      // So each spawn carries its own veil: unseen until its nose reaches the entry's edge,
+      // then it EMERGES from that edge (clipped to the part already inside the entry), and
+      // from there on it is an ordinary gem. Over a hole/off-board this changes nothing —
+      // the mask was already hiding it.
+      const PITCH=CELL_SIZE+CELL_GAP;
+      const legX=Math.sign((wps[1]||originPos).x-originPos.x), legY=Math.sign((wps[1]||originPos).y-originPos.y); // the entry's flow, in screen terms
+      let veiled=!!(m.isNew&&m.lead);          // generators (isNew, no lead) slide out of their own cell — never veiled
+      function veilAt(d){                      // d = px travelled so far
+        if(!veiled)return;
+        const inside=d-veil*PITCH-CELL_GAP;    // px of the gem already across the entry's edge
+        if(inside>=CELL_SIZE){ veiled=false; fly.style.visibility=''; fly.style.clipPath=''; return; }  // wholly in: a normal gem from here
+        if(inside<=0){ fly.style.visibility='hidden'; return; }                                         // still in the queue: unseen
+        const cut=(CELL_SIZE-inside).toFixed(1)+'px';                                                   // hide the part still outside
+        fly.style.visibility='';
+        fly.style.clipPath=legX>0?`inset(0 0 0 ${cut})`:legX<0?`inset(0 ${cut} 0 0)`:legY>0?`inset(${cut} 0 0 0)`:`inset(0 0 ${cut} 0)`;
+      }
+      veilAt(0);                               // hidden from the moment it is staged — it waits out its stagger delay there
+
       // Each gem starts its own rAF loop after its stagger delay.
       setTimeout(()=>{
         const start=performance.now();
@@ -10516,6 +10545,7 @@ function animateFallNow(fallMoves,onDone){
           fly.style.left=(a.x+(b.x-a.x)*f)+'px';
           fly.style.top =(a.y+(b.y-a.y)*f)+'px';
           fly.style.transform=`scaleX(${squashX.toFixed(3)}) scaleY(${stretchY.toFixed(3)})`;
+          veilAt(dNow);                        // a spawn stays unseen until it reaches its entry
 
           if(t<1){requestAnimationFrame(step);}
           else{
