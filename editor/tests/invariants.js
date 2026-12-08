@@ -735,6 +735,16 @@ window.runInvariants = async function(){
       board[0][1].obs=null; board[0][1].gem=1;                    // crate gone, a gem has fallen in
       plantClover([[0,0],[0,1]]);
       ok('clover · once the cover is gone and a gem fills the cell, clover reaches it', board[0][1].sub==='clover', board[0][1].sub);
+      // A CHAINED GEM PLANTS NOTHING (Jed 2026-12-07): no clover goes under a chained gem, and
+      // clover already under one does not spread into the clear — until the chain is off.
+      board[4][0].sub='clover'; board[4][1].obs='bind1';
+      plantClover([[4,0],[4,1],[4,2]]);
+      ok('clover · never plants under a chained gem', board[4][1].sub!=='clover'&&board[4][2].sub==='clover', [board[4][1].sub,board[4][2].sub]);
+      board[5][1].sub='clover'; board[5][1].obs='bind2';
+      plantClover([[5,0],[5,1],[5,2]]);
+      ok('clover · clover under a chained gem does not spread into its match', board[5][0].sub!=='clover'&&board[5][2].sub!=='clover', [board[5][0].sub,board[5][2].sub]);
+      board[5][1].obs=null; plantClover([[5,0],[5,1],[5,2]]);
+      ok('clover · ...and spreads normally once the chain is off', board[5][0].sub==='clover'&&board[5][2].sub==='clover', [board[5][0].sub,board[5][2].sub]);
       await wait(600);
       await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
       reset(); placeZeer(2,2); playerGoals=[{kind:'shedeh',need:8,have:0,name:'shedeh'}];
@@ -794,6 +804,16 @@ window.runInvariants = async function(){
       board[3][0].gem=board[3][1].gem=board[3][2].gem=4; fog(4,1);
       resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
       ok('fog · a match right beside it lifts it (1 hit)', !isFog(4,1), board[4][1].obs);
+      await wait(1500);
+      await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
+      // A CHAINED GEM IN A MATCH LIFTS NO FOG (Jed 2026-12-07): the chain took the hit, the gem
+      // stayed — only fog beside a gem that really cleared lifts.
+      reset(); for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].gem===4) board[r][c].gem=0;
+      board[3][0].gem=board[3][1].gem=board[3][2].gem=4; board[3][1].obs='bind1'; fog(4,1); fog(4,0);
+      resolve(findPatterns(3,1,3,1),3,1,JSON.parse(JSON.stringify(board)),3,1,Motion.newChain('test'));
+      ok('fog · a chained gem in a match does not lift the fog beside it', isFog(4,1), board[4][1].obs);
+      ok('fog · ...the chain took its hit and the gem stayed', board[3][1].obs===null&&board[3][1].gem===4, [board[3][1].obs,board[3][1].gem]);
+      ok('fog · ...while fog beside a gem that cleared in the same match lifts', !isFog(4,0), board[4][0].obs);
       await wait(1500);
       await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
       // THE CREEP

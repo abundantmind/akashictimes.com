@@ -6959,6 +6959,8 @@ const CHAIN_DOWN={bind1:null,bind2:'bind1',bind3:'bind2',
                   natron1:null,natron2:'natron1'};
 function isChained(r,c){return !!(board[r][c].obs&&CHAIN_DOWN.hasOwnProperty(board[r][c].obs));}
 function isLeafy(r,c){return !!(board[r][c].obs&&board[r][c].obs.startsWith('leaf'));}
+// A CHAIN proper (bind1..3) — the gem under it is held, not matched (see gemSplash / plantClover).
+function isBound(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs&&board[r][c].obs.startsWith('bind'));}
 function isNatron(r,c){return !!(board[r]&&board[r][c]&&board[r][c].obs&&board[r][c].obs.startsWith('natron'));}
 // THE COLOR A CELL MATCHES WITH, or null if it can't join a match (Jed 2026-11-27).
 // A gem under a LEAF (any HP) is held, not just pinned: it never joins a match — the
@@ -7312,7 +7314,7 @@ function splashClass(r,c){
   return (cd.obs&&OBS_BYID[cd.obs]&&OBS_BYID[cd.obs].splash)
       || (cd.item&&OBS_BYID[cd.item]&&OBS_BYID[cd.item].splash) || null;
 }
-function gemSplash(r,c,phaseSet,reach){
+function gemSplash(r,c,phaseSet,reach,held){
   if(!reach||reach==='none')return;
   const splashed=phaseSet.splashed||(phaseSet.splashed=new Set());
   const zs=phaseSet.zeerSplash||(phaseSet.zeerSplash=new Set());
@@ -7321,6 +7323,10 @@ function gemSplash(r,c,phaseSet,reach){
     if(!inPlayWindow(nr,nc)||wallBetween(r,c,nr,nc))continue;
     const cls=splashClass(nr,nc);
     if(!cls||(reach==='soft'&&cls!=='soft'))continue;   // a blast never splashes a HARD element
+    // A CHAINED GEM IN A MATCH IS NOT A GEM MATCH (Jed 2026-12-07, Akashic Fog review): the chain
+    // took the hit and the gem stayed, so the Fog/Honey beside it is NOT lifted. It lifts only
+    // when a gem beside it really clears — the same cell, once its chain is off.
+    if(held&&isCreeper(nr,nc))continue;
     const nk=nr+','+nc;
     if(isZeer(nr,nc)){
       const a=zeerAnchor(nr,nc); if(!a)continue;
@@ -7649,7 +7655,11 @@ function plantClover(cells,force){
       if(!any)return;
     }
   }
-  const touches=force||cells.some(([r,c])=>inG(r,c)&&board[r][c].sub==='clover');
+  // A CHAINED GEM PLANTS NOTHING (Jed 2026-12-07, Akashic Fog review): while its chain is on, the
+  // gem is held, not cleared — clover under it does not spread into the clear, and the clear does
+  // not plant under it. Callers plant BEFORE they clear, so the hit that breaks the last link
+  // plants nothing either; the next clear of the freed gem follows the normal rules.
+  const touches=force||cells.some(([r,c])=>inG(r,c)&&board[r][c].sub==='clover'&&!isBound(r,c));
   if(!touches)return;
   let planted=0;
   cells.forEach(([r,c])=>{
@@ -7667,6 +7677,7 @@ function plantClover(cells,force){
     // filled the cell; then a later clear plants it by the normal rules. (Callers plant
     // before they clear, so the blast that breaks the cover doesn't plant it either.)
     if(isCrate(r,c)||isCreeper(r,c)||isTire(r,c)||isZeer(r,c))return;
+    if(isBound(r,c))return;                              // chained: no clover until the chain is off
     cd.sub='clover';planted++;
   });
   for(let i=0;i<Math.min(planted,3);i++)SFX.cloverPlant();   // a dig per cell planted, at most 3 at once (Jed 2026-12-05)
@@ -9765,6 +9776,10 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   // so one pattern's new power-up can never be swept up by another's clear.
   const phase=new Set();
   const detQueue=[];
+  // Matched cells that are CHAINED right now: their chain absorbs this match and the gem stays.
+  // Read before the clear — a 1-HP chain is gone afterwards and the cell would look plain.
+  const heldCells=new Set();
+  chosen.forEach(p=>p.cells.forEach(([r,c])=>{ if(isBound(r,c))heldCells.add(r+','+c); }));
   toClear.forEach(([r,c])=>clearCellD(r,c,phase,detQueue));
   // SPLASH DAMAGE: leaves AND crates (unlike chains, which need their own gem
   // matched) take one hit from any orthogonally adjacent match — a crate has no
@@ -9777,7 +9792,7 @@ function resolve(pats,dr,dc,snap,sr,sc,chain){
   // clearCell; this adds the HARD ones, plus splash from matched cells that didn't clear (the
   // new power-up's anchor gem, a chained gem).
   const splashed=phase.splashed||(phase.splashed=new Set());
-  chosen.forEach(p=>p.cells.forEach(([r,c])=>gemSplash(r,c,phase,'all')));
+  chosen.forEach(p=>p.cells.forEach(([r,c])=>gemSplash(r,c,phase,'all',heldCells.has(r+','+c))));   // a chained cell never lifts Fog/Honey
   if(playerMode) updatePlayerHUD();
   render(null);
   phase.forEach(k=>{const[r,c]=k.split(',').map(Number);const el=document.querySelector(`[data-r="${r}"][data-c="${c}"]`);if(el)el.classList.add('popping');});
