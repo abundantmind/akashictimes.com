@@ -86,6 +86,9 @@ useless against it. The DATA stays simple: `{seam, type, hp}`.
 4. **HP is a property, not a layer** — rides on the cell's feature in whichever
    layer owns it.
 5. **Color is seeded, not painted** — layer 5's gem brush is just "fill."
+   *Amended 2026-12-07 (Jed, Akashic Fog review):* a gem cell may carry a **pattern number**
+   (a Contents property, like HP — `props.contents.R#C#.pat`, `seeding:"pattern"`). It says
+   which cells start ALIKE, never which colour: the colours are still dealt at load. No new layer.
 
 ---
 

@@ -806,6 +806,38 @@ window.runInvariants = async function(){
       ok('fog · a match right beside it lifts it (1 hit)', !isFog(4,1), board[4][1].obs);
       await wait(1500);
       await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true;
+      // GEM PATTERNS (Jed 2026-12-07): cells with the same pattern number start the same colour,
+      // different numbers start different colours, the colours are dealt fresh on each start,
+      // and the marks ride the save as props.contents.R#C#.pat (seeding:'pattern').
+      { reset(); const pool=GEM_POOL; GEM_POOL=[0,1,2,3];
+        ok('pattern · a level with no marks still saves as seeding:random, no pat', (()=>{ const j=serializeLevel(); return j.seeding==='random'&&!JSON.stringify(j.props).includes('pat'); })());
+        // an L-shaped opening: three 1s with one of them a swap away, plus two 2s
+        [[2,2],[2,3],[3,4]].forEach(([r,c])=>board[r][c].pat=1); [[5,0],[5,1]].forEach(([r,c])=>board[r][c].pat=2);
+        const deals=new Set(); let alike=true, differ=true, kept=true, clean0=true;
+        for(let i=0;i<40;i++){ seedGems(true);
+          const a=board[2][2].gem, b=board[5][0].gem; deals.add(a+'/'+b);
+          if(!(board[2][3].gem===a&&board[3][4].gem===a&&board[5][1].gem===b))alike=false;
+          if(a===b)differ=false;
+          scanFullBoard=true; if(find3().length||find2x2().length)clean0=false; scanFullBoard=false; }
+        ok('pattern · same number = same start colour', alike);
+        ok('pattern · different numbers = different colours', differ);
+        ok('pattern · colours are dealt fresh each start (not fixed colours)', deals.size>3, [...deals]);
+        ok('pattern · the start board still has no pre-made match', clean0);
+        const j=serializeLevel();
+        ok('pattern · saved as seeding:pattern + props.contents pat', j.seeding==='pattern'&&j.props.contents.R2C2&&j.props.contents.R2C2.pat===1&&j.props.contents.R5C1.pat===2&&j.layers.contents[2][2]==='g', [j.seeding,j.props.contents]);
+        const keepR=R, keepC=C; loadCanonicalLayers(j);
+        ok('pattern · the marks survive save → load', board[2][2].pat===1&&board[2][3].pat===1&&board[3][4].pat===1&&board[5][0].pat===2&&!board[0][0].pat, [board[2][2].pat,board[5][0].pat,board[0][0].pat]);
+        ok('pattern · save → load → save is a fixed point', JSON.stringify(serializeLevel())===JSON.stringify(j));
+        // a mark under something that isn't a plain gem is not written, and a pre-made match is reported
+        board[5][0].obs='crate1'; board[5][0].gem=null;
+        ok('pattern · a mark is not saved on a cell that no longer holds a gem', !serializeLevel().props.contents.R5C0||!serializeLevel().props.contents.R5C0.pat, serializeLevel().props.contents.R5C0);
+        board[2][4].pat=1; seedGems(true);
+        ok('pattern · three of one number in a row is reported, and kept as authored', patternWarnings().some(w=>/already makes a match/.test(w))&&board[2][2].gem===board[2][4].gem, patternWarnings());
+        // a paused run that resumes must not re-deal
+        delete board[2][4].pat; seedGems(true); const was=board[2][2].gem; let same=true;
+        for(let i=0;i<20;i++){ seedGems(false,false); if(board[2][2].gem!==was)same=false; }
+        ok('pattern · resuming a run never re-deals the pattern', same);
+        GEM_POOL=pool; await startPlayerLevel(1,false); await wait(45); playing=false; playerMode=true; }
       // A CHAINED GEM IN A MATCH LIFTS NO FOG (Jed 2026-12-07): the chain took the hit, the gem
       // stayed — only fog beside a gem that really cleared lifts.
       reset(); for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].gem===4) board[r][c].gem=0;

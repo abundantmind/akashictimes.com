@@ -3473,8 +3473,7 @@ function enterEditorWithLevel(startPlaying){
   // filling ALL active non-PU cells, so opening L14+ for edit DESTROYED its
   // field.empty cells (they came back as gems — Jed 2026-08-01). field.empty must
   // survive an edit: those cells stay gem-free until the first swap feeds them.
-  for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(board[r][c].active&&!board[r][c].pu&&!board[r][c].startEmpty&&!board[r][c].item&&!isSolid(r,c))board[r][c].gem=randGem();
-  clean(); // no pre-made matches on open
+  seedGems(true); // fresh colours, the level's gem pattern dealt, no pre-made matches on open
   document.getElementById('home').style.display='none';
   document.getElementById('editor').style.display='flex';
   // Show "← Levels" only when this level came from a bundle (Their Products).
@@ -4744,8 +4743,7 @@ async function editUserBundleLevel(id,fn){
   if(!loadLevelData(json,num))return;                        // parsed JSON → editor board (same loader as templates); pin can refuse
   playerMode=false;playing=false;entranceMode=false;Motion.releaseAll(); flyTeardown(); fitEditorBoard();
   document.body.classList.remove('player-playing');
-  for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(board[r][c].active&&!board[r][c].pu&&!board[r][c].startEmpty&&!board[r][c].item&&!isSolid(r,c))board[r][c].gem=randGem();
-  clean();
+  seedGems(true);
   document.getElementById('home').style.display='none';
   document.getElementById('editor').style.display='flex';
   document.getElementById('btn-to-bundle').style.display='';   // came from a bundle's level grid → "← Levels" goes back to it
@@ -4955,8 +4953,67 @@ function initBlankBoard(){
   }
 }
 
-function clean(){
-  // Remove initial board matches. TARGETED reroll: reroll ONLY the cells that
+// ══ GEM PATTERNS (Jed 2026-12-07, from the Akashic Fog review) ═══════════════════════
+// Colour is still SEEDED, never painted (Painter Layer Model rule 5) — but a level may now
+// say WHICH CELLS START ALIKE. A gem cell can carry a pattern number (cd.pat, 1..PAT_MAX):
+// every cell with the same number starts the same colour, different numbers start different
+// colours, and the colours themselves are dealt fresh from the level's palette on every
+// start. So the SHAPE is authored (an opening move is guaranteed; no forced Shuffle on
+// move 1) while the colours still change from play to play. Unmarked cells stay random.
+// Saved as props.contents.R#C#.pat, with seeding:'pattern'; a level with no marks saves
+// exactly as before (seeding:'random', no pat anywhere).
+const PAT_MAX=6;
+// can this cell start with a plain gem? (the only kind of cell a pattern mark means anything on)
+function patCell(r,c){ const cd=board[r][c]; return !!(cd.active&&cd.pat&&!cd.pu&&!cd.item&&!cd.gen&&!cd.startEmpty&&!isSolid(r,c)); }
+function hasGemPattern(){ for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(patCell(r,c))return true; return false; }
+// Deal a colour to every pattern number and write it into the marked cells.
+// stable=true (the editor, while painting): a number keeps the colour its cells already
+// show, so marking one more cell doesn't re-colour the whole pattern under the brush.
+function applyGemPattern(stable){
+  const cells=[]; for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(patCell(r,c))cells.push([r,c]);
+  if(!cells.length)return 0;
+  const nums=[...new Set(cells.map(([r,c])=>board[r][c].pat))].sort((a,b)=>a-b);
+  const map={}, taken=new Set();
+  if(stable)nums.forEach(n=>{                                  // most-shown colour of this number, if still free
+    const cnt={}; cells.forEach(([r,c])=>{ const cd=board[r][c]; if(cd.pat===n&&cd.gem!==null)cnt[cd.gem]=(cnt[cd.gem]||0)+1; });
+    const g=Object.keys(cnt).map(Number).filter(g=>GEM_POOL.includes(g)&&!taken.has(g)).sort((a,b)=>cnt[b]-cnt[a])[0];
+    if(g!=null){ map[n]=g; taken.add(g); }
+  });
+  const pool=GEM_POOL.filter(g=>!taken.has(g));
+  for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  // more numbers than colours in the palette: the extras share (the editor warns about it)
+  nums.forEach(n=>{ if(map[n]==null)map[n]=pool.length?pool.shift():GEM_POOL[(n-1)%GEM_POOL.length]; });
+  cells.forEach(([r,c])=>{ board[r][c].gem=map[board[r][c].pat]; });
+  return nums.length;
+}
+// THE ONE START-OF-LEVEL SEED (this was the same fill loop copied into every way of opening a
+// level). all=true: every plain gem cell gets a fresh colour (opening a level to edit);
+// all=false: only cells that have none yet (▶ Play keeps what the editor shows).
+// pattern=false skips the deal (a paused run resuming must not re-colour its marked cells).
+function seedGems(all,pattern){
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c];
+    if(cd.active&&!cd.pu&&!cd.startEmpty&&!cd.item&&!isSolid(r,c)&&(all||cd.gem===null))cd.gem=randGem(); }
+  if(pattern!==false)applyGemPattern();
+  clean(true);
+}
+// What the editor should tell the author about the pattern (shown with the other level warnings).
+function patternWarnings(){
+  const out=[]; if(!hasGemPattern())return out;
+  const nums=new Set(); for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(patCell(r,c))nums.add(board[r][c].pat);
+  if(nums.size>GEM_POOL.length)out.push('Gem pattern uses '+nums.size+' numbers but the level has only '+GEM_POOL.length+' gem colours — some numbers will share a colour');
+  // a run of 3 (or a 2×2) of ONE number is a match on the board before the first move
+  const P=(r,c)=>(r>=0&&r<R&&c>=0&&c<C&&patCell(r,c))?board[r][c].pat:0;
+  let made=false;
+  for(let r=0;r<R&&!made;r++)for(let c=0;c<C&&!made;c++){ const n=P(r,c); if(!n)continue;
+    if((P(r,c+1)===n&&P(r,c+2)===n)||(P(r+1,c)===n&&P(r+2,c)===n)||(P(r,c+1)===n&&P(r+1,c)===n&&P(r+1,c+1)===n)){
+      out.push('Gem pattern '+n+' already makes a match at R'+r+'C'+c+' — it would clear before the first move'); made=true; } }
+  return out;
+}
+
+function clean(protect){
+  // Remove initial board matches. protect=true (start-of-level seeding): cells that carry a
+  // gem-pattern mark are never re-rolled — their colour is the author's, only their random
+  // neighbours move out of the way. TARGETED reroll: reroll ONLY the cells that
   // are currently IN a match, then re-check. The old version rerolled the WHOLE
   // board every pass and hoped all N cells came up match-free by luck — that
   // converges on tiny boards but is astronomically unlikely on 80+-cell boards,
@@ -4972,10 +5029,13 @@ function clean(){
       for(const [r,c] of find3())bad.add(r+','+c);
       for(const grp of find2x2())for(const [r,c] of grp)bad.add(r+','+c);
       if(!bad.size)break;
+      let rolled=0;
       for(const k of bad){
         const [r,c]=k.split(',').map(Number);
-        if(board[r][c].active&&!board[r][c].pu&&board[r][c].gem!==null&&!isSolid(r,c))board[r][c].gem=randGem();
+        if(protect&&patCell(r,c))continue;                    // an authored start colour stays
+        if(board[r][c].active&&!board[r][c].pu&&board[r][c].gem!==null&&!isSolid(r,c)){board[r][c].gem=randGem();rolled++;}
       }
+      if(!rolled)break;                                       // only authored cells left in a match — nothing to re-roll
     }
   } finally { scanFullBoard=false; }
 }
@@ -5283,6 +5343,12 @@ function buildCellEl(r,c,dropping){
     else if(cd.pu){inner.innerHTML=puSVG(cd.pu,gemSize());}
     else if(cd.gem!==null){inner.innerHTML=gemSVG(cd.gem,gemSize());}
     else if(!cd.sub&&!cd.obs&&!cd.gen){el.classList.add('empty-hint');}
+    // Gem pattern number — an editing mark, never shown while a run is playing
+    if(cd.pat&&!playing&&!playerMode&&patCell(r,c)){
+      const pb=document.createElement('div');
+      pb.style.cssText='position:absolute;right:1px;bottom:1px;z-index:3;pointer-events:none;min-width:38%;height:38%;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1a1020;color:#ffe9a8;border:1px solid #ffe9a8;font:700 '+Math.max(9,Math.round(CELL_SIZE*0.26))+'px/1 system-ui,sans-serif;';
+      pb.textContent=cd.pat; el.style.position='relative'; el.appendChild(pb);
+    }
     // Top layer: overlay obstacle (chain/leaf/Natron) — renders over gem (chains see-through; leaves opaque triangles; Natron semi-transparent)
     if(cd.obs==='honey'||cd.obs==='fog'){ el.style.position='relative'; el.appendChild(creeperPoolEl(r,c,cd.obs)); }  // one pool / cloud across cells, not a tile per cell
     else if(cd.obs&&cd.obs!=='zeer'){       // a Zeer is drawn whole by drawZeers, not per cell
@@ -5454,6 +5520,21 @@ function buildGPal(){
     d.onclick=()=>pickBrush('gem',i,d);
     p.appendChild(d);
   });
+  // GEM PATTERN marks (Jed 2026-12-07) — unlike the colour chips above, these ARE level data.
+  // Paint a number onto gem cells: every cell with the same number starts the same colour,
+  // and the colours are dealt fresh on each start. The ✕ takes a mark off.
+  const pat=(n)=>{
+    const d=document.createElement('div');
+    d.className='brushswatch'+(selBrush.type==='pat'&&selBrush.id===n?' on':'');
+    d.dataset.bid='pat:'+n;
+    d.style.cssText='display:flex;align-items:center;justify-content:center;background:#1a1020;color:#ffe9a8;font:700 15px/1 system-ui,sans-serif;';
+    d.textContent=n?String(n):'✕';
+    d.title=n?('Gem pattern '+n+' — cells marked '+n+' all start the same colour (a different one from the other numbers), dealt fresh every play')
+             :'Remove the gem pattern mark from a cell';
+    d.onclick=()=>pickBrush('pat',n,d);
+    p.appendChild(d);
+  };
+  pat(0); for(let n=1;n<=PAT_MAX;n++)pat(n);
 }
 
 // ══ OBJECTIVES (editor Goals panel) ═══════════════════════════════════════════
@@ -5682,6 +5763,7 @@ function serializeLevel(){
       if(cd.item==='egg')return 'a';
       if(isTireId(cd.item)){const hp=+cd.item.replace('tire','')||1;if(hp>1)cprops['R'+r+'C'+c]={hp};return 't';} // tire: HP rides in props like a crate's
       if(cd.startEmpty)return 'e';                              // Contents = Empty (field.empty)
+      if(cd.pat&&patCell(r,c))cprops['R'+r+'C'+c]={pat:cd.pat};   // gem pattern number — which cells start alike (the colour itself is still seeded)
       return 'g';                                              // Contents = Gem (color seeded, not stored)
     }),
     overlay:   grid((cd,r,c)=>{
@@ -5706,7 +5788,7 @@ function serializeLevel(){
 
     board:{rows:R,cols:C},
     gemTypes:GEM_POOL.map(i=>GEM_JSON[i]),                     // carried Township palette
-    seeding:'random',                                          // color policy (only option for now)
+    seeding:hasGemPattern()?'pattern':'random',                // colour policy: 'pattern' = marked cells start alike (props.contents.R#C#.pat), the rest random
     layers,
     // props.source only when there are windows — older levels re-save byte-identically
     props:Object.assign({contents:cprops,overlay:oprops},Object.keys(sprops).length?{source:sprops}:{}),
@@ -6485,7 +6567,7 @@ function paintCell(r,c){
     // painted gem colour is never serialized — so each was a tool that edited data
     // the save discards, on the one brush type where that is true. Erase stays: it
     // clears every layer of a cell, which IS saved.
-    if(tool==='erase'){snap();cd.gem=null;cd.pu=null;cd.obs=null;cd.sub=null;cd.item=null;cd.gen=null;cd.startEmpty=false;} // …and un-Empties it: Erase missed field.empty, so a cell painted Empty could never be made ordinary again (Jed 2026-11-07)
+    if(tool==='erase'){snap();cd.gem=null;cd.pu=null;cd.obs=null;cd.sub=null;cd.item=null;cd.gen=null;cd.startEmpty=false;delete cd.pat;} // …and un-Empties it: Erase missed field.empty, so a cell painted Empty could never be made ordinary again (Jed 2026-11-07)
     else if(tool==='paint'){
       snap();
       if(b.type==='clear'){                                             // clear-brush: null one layer, leave the rest
@@ -6528,6 +6610,11 @@ function paintCell(r,c){
       else if(b.type==='gen'){cd.gen={emit:genCfg.emit,every:genCfg.every,n:0,k:0};cd.gem=null;cd.pu=null;cd.item=null;cd.obs=null;cd.startEmpty=false;} // Layer 5 fixture: occupies the cell
       else if(b.type==='empty'){cd.gem=null;cd.pu=null;cd.item=null;cd.startEmpty=true;cd.gen=null;} // Contents=Empty: active but gem-free until move #1 (field.empty); keeps sub (clover ground)
       else if(b.type==='gem'){cd.gem=b.id;cd.pu=null;cd.item=null;cd.startEmpty=false;cd.gen=null;}  // gem replaces PU/item, un-empties, keeps sub/obs
+      else if(b.type==='pat'){                                           // gem pattern mark: only a plain gem cell can carry one
+        if(!b.id)delete cd.pat;
+        else if(cd.gem!==null&&!cd.pu&&!cd.item&&!cd.gen&&!isSolid(r,c)){ cd.pat=b.id; }
+        patRepaint=true;                                                 // other cells of the pattern may change colour
+      }
       else if(b.type==='pu'){cd.pu=b.id;cd.gem=null;cd.startEmpty=false;cd.gen=null;}                // PU replaces gem, un-empties, keeps sub/obs
       else if(b.type==='obs'){
         const ot=OBS_TYPES.find(x=>x.id===b.id);
@@ -6554,7 +6641,14 @@ function paintCell(r,c){
   // Incremental repaint: only the touched cell redraws, so painting no longer
   // thrashes the whole board (the flicker fix). Every remaining tool is one cell
   // per click — Fill was the only one that ever touched more.
-  if(zeerHole||liftZeer)render();   // a lifted Zeer changed three other cells too
+  // A mark only lives on a plain gem cell: painting anything else there drops it, so it can't
+  // come back later when the cell is a gem cell again.
+  if(cd.pat&&!patCell(r,c))delete cd.pat;
+  if(patRepaint){ patRepaint=false; applyGemPattern(true); render();   // show the pattern's colours as painted
+    // say so right away if the marks can't work (a pre-made match, more numbers than colours)
+    const pw=patternWarnings(), sbp=document.getElementById('sb3'); if(sbp)sbp.textContent=pw.length?('⚠ '+pw[0]):'Gem pattern: cells with the same number start the same colour';
+  }
+  else if(zeerHole||liftZeer)render();   // a lifted Zeer changed three other cells too
   else{
     renderCell(r,c);
     // Honey / Fog are one pool / cloud: painting or clearing such a cell moves the edge of its
@@ -6572,10 +6666,11 @@ function paintCell(r,c){
 // counted hint moves through gems nobody could see, until the level was reloaded. A cell that
 // holds no gem now comes out of Random with NO gem (which also cleans up one that already has).
 function gemCell(r,c){ const cd=board[r][c]; return cd.active&&!cd.item&&!cd.startEmpty&&!isSolid(r,c); }
+let patRepaint=false;   // set by a gem-pattern paint stroke: the whole board redraws once (colours of that number moved)
 function doRandom(){save();for(let r=0;r<R;r++)for(let c=0;c<C;c++){
     if(gemCell(r,c)){board[r][c].gem=randGem();board[r][c].pu=null;}   // a gem cell: fresh gem (a power-up there is replaced, as before)
     else board[r][c].gem=null;                                         // not a gem cell: nothing hidden underneath
-  }clean();render();markLevelBrushes();}
+  }applyGemPattern();clean(true);render();markLevelBrushes();}   // Random re-deals the pattern colours too
 function doClear(){save();for(let r=0;r<R;r++)for(let c=0;c<C;c++){board[r][c].gem=null;board[r][c].pu=null;board[r][c].obs=null;board[r][c].sub=null;board[r][c].item=null;board[r][c].startEmpty=false;}render();markLevelBrushes();} // Empty is contents too — Clear wipes it
 // Reset the board to a full rectangle — every cell active (fills any holes). Gives
 // a clean all-active canvas when a template's hole layout isn't wanted (Jed 2026-07-29).
@@ -6844,8 +6939,8 @@ function togglePlay(sandbox=true){
     // crates (isCrate); they refill normally once broken.
     if(sandbox) trackRunStart(); // approval proof: what board did this run start from? (before the gem fill)
     if(moves===0){ runKeyCap=0; for(let r=0;r<R;r++)for(let c=0;c<C;c++) if(board[r][c].item==='key')runKeyCap++; } // KEY RESPAWN keeps this many keys in play
-    for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(board[r][c].active&&board[r][c].gem===null&&!board[r][c].pu&&!board[r][c].startEmpty&&!board[r][c].item&&!isSolid(r,c))board[r][c].gem=randGem();
-    clean();window.moveHistory=[];updStats();
+    seedGems(false,moves===0);   // a fresh run deals the gem pattern; a paused run resuming keeps its board
+    window.moveHistory=[];updStats();
     if(!flyover&&!hasValidMove())shuffleBoard(); // opening board must have a move (skip authored flyover boards)
     editorSandboxPlay=sandbox; playerMode=true;
     // Real goal-tracking for the sandbox ONLY (Jed 2026-08-24) — same playerGoals
@@ -11649,6 +11744,7 @@ function loadCanonicalLayers(json){
         else if(ct==='t'){const hp=Math.min(3,Math.max(1,(cprops['R'+r+'C'+c]||{}).hp||1));cell.item='tire'+hp;} // tire 1-3 HP
         else if(ct==='e')cell.startEmpty=true;                // field.empty — stays gem-free
         // 'g' (and anything else) = a normal gem cell — color seeded at play/open, not stored
+        else if(ct==='g'){ const pn=Math.round(+(cprops['R'+r+'C'+c]||{}).pat)||0; if(pn>=1&&pn<=PAT_MAX)cell.pat=pn; } // gem pattern mark
         const ov=at(L.overlay,r,c);                           // L6 Overlay (never on a crate cell)
         if(!cell.obs){
           if(ov==='B'){const hp=(oprops['R'+r+'C'+c]||{}).hp||1;cell.obs='bind'+hp;} // chain
