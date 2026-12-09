@@ -828,6 +828,24 @@ window.runInvariants = async function(){
         const keepR=R, keepC=C; loadCanonicalLayers(j);
         ok('pattern · the marks survive save → load', board[2][2].pat===1&&board[2][3].pat===1&&board[3][4].pat===1&&board[5][0].pat===2&&!board[0][0].pat, [board[2][2].pat,board[5][0].pat,board[0][0].pat]);
         ok('pattern · save → load → save is a fixed point', JSON.stringify(serializeLevel())===JSON.stringify(j));
+        // the level PICTURE (Fix a level, store previews) must show the pattern too (Jed 2026-12-09:
+        // his L85 rework picture showed random colours). Spy on gemSVG to read each cell's colour.
+        if(typeof levelPictureSVG==='function'){
+          const realG=gemSVG, pats={}; Object.entries(j.props.contents).forEach(([k,v])=>{ if(v.pat)pats[k]=v.pat; });
+          let alikeP=true, differP=true;
+          try{
+            gemSVG=(i)=>'<svg data-g="'+i+'"></svg>';
+            for(let t=0;t<12;t++){
+              const pic=levelPictureSVG(j), col={};
+              for(const m of pic.svg.matchAll(/<svg x="([\d.]+)" y="([\d.]+)" data-g="(\d+)"/g)) col['R'+Math.round((+m[2]-13)/39)+'C'+Math.round((+m[1]-13)/39)]=+m[3];
+              const byNum={}; Object.entries(pats).forEach(([k,n])=>{ (byNum[n]=byNum[n]||new Set()).add(col[k]); });
+              if(Object.values(byNum).some(set=>set.size!==1))alikeP=false;
+              const firsts=Object.values(byNum).map(set=>[...set][0]); if(new Set(firsts).size!==firsts.length)differP=false;
+            }
+          } finally { gemSVG=realG; }
+          ok('pattern · the level picture shows same number = same colour', alikeP);
+          ok('pattern · the level picture shows different numbers = different colours', differP);
+        }
         // a mark under something that isn't a plain gem is not written, and a pre-made match is reported
         board[5][0].obs='crate1'; board[5][0].gem=null;
         ok('pattern · a mark is not saved on a cell that no longer holds a gem', !serializeLevel().props.contents.R5C0||!serializeLevel().props.contents.R5C0.pat, serializeLevel().props.contents.R5C0);

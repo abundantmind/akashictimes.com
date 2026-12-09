@@ -32,6 +32,12 @@ function levelPictureSVG(json){
     if(!pool.length) pool=[0,1,2,3,4];
     const S=36, G=3, step=S+G, pad=10, W=pad*2+C*step-G, H=pad*2+R*step-G;
     const gs=Math.round(S*0.82), go=(S-gs)/2;
+    // GEM PATTERN (Jed 2026-12-09: the Fix a level picture of his L85 rework showed random
+    // colours, so the pattern he painted was invisible). Cells marked with the same number
+    // get the same colour, different numbers different colours — the same deal play makes
+    // (applyGemPattern). Unmarked gems stay random.
+    const deal=pool.slice(); for(let i=deal.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [deal[i],deal[j]]=[deal[j],deal[i]]; }
+    const patGem=n=>deal[(n-1)%deal.length];
     let out='';
     const put=(svg,x,y)=>{ out+=String(svg).trim().replace(/^<svg\b/,'<svg x="'+x+'" y="'+y+'"'); };
     for(let r=0;r<R;r++)for(let c=0;c<C;c++){
@@ -47,7 +53,7 @@ function levelPictureSVG(json){
       }
       else if(cd.item){ const o=OBS_TYPES.find(o=>o.id===cd.item); if(o) put(obsSVG(o,gs,eggLook(r,c)),x+go,y+go); }
       else if(cd.pu) put(puSVG(cd.pu,gs),x+go,y+go);
-      else if(!cd.startEmpty&&!(ot&&ot.solid)) put(gemSVG(pool[Math.floor(Math.random()*pool.length)],gs),x+go,y+go);
+      else if(!cd.startEmpty&&!(ot&&ot.solid)) put(gemSVG(cd.pat?patGem(cd.pat):pool[Math.floor(Math.random()*pool.length)],gs),x+go,y+go);
       if(cd.obs) put(overlaySVG(cd.obs,S),x,y);                   // chain / leaf / crate / fog on top
     }
     // Shedeh Zeers: one picture over each 2×2
