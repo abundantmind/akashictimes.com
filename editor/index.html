@@ -657,6 +657,10 @@ body.player-playing #eframe{display:contents;background:none;}
    ▶ Play only — every authoring control is hidden and the board ignores paint clicks. */
 #ro-badge{display:none;padding:2px 8px;font-size:var(--fz-sm);border-radius:4px;background:#2a1d48;color:#e0c070;border:0.5px solid #6a4aaa;}
 body.level-readonly #ro-badge{display:inline-block;}
+/* ↻ REWORK (Jed 2026-12-09): an admin can copy a published level into the Rework draft to work on
+   it some more; Admin → Fix a level then puts it back. Hidden unless all three hold. */
+#rework-btn{display:none;margin-left:6px;padding:2px 8px;font-size:var(--fz-sm);border-radius:4px;background:#1d3a2a;color:#9fe0b8;border:0.5px solid #4a9a6a;cursor:pointer;}
+body.level-readonly.reworkable.is-admin #rework-btn{display:inline-block;}
 body.level-readonly .edit-only{display:none!important;}
 /* ...except the paint palette, which only goes INVISIBLE: it still holds its width, so the
    play-frame stays centred between the two satellites exactly where an editable level puts
@@ -1208,7 +1212,7 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 <!-- EDITOR -->
 <div id="editor">
   <div id="etopbar">
-    <div class="tg"><span class="elbl">Mode</span><span id="mbadge" class="mbadge">Editor</span><span id="ro-badge" title="This level belongs to a published bundle. Published bundles are final — you can view and ▶ Play it, not change it.">🔒 Published · read-only</span></div>
+    <div class="tg"><span class="elbl">Mode</span><span id="mbadge" class="mbadge">Editor</span><span id="ro-badge" title="This level belongs to a published bundle. Published bundles are final — you can view and ▶ Play it, not change it.">🔒 Published · read-only</span><button id="rework-btn" onclick="reworkLevel()" title="Copy this published level into your Rework draft to work on it some more. When it is won and ✓ approved, Admin → Fix a level puts it back.">↻ Rework</button></div>
     <div class="tg edit-only">
       <span class="elbl">Tool</span>
       <button class="tb on" id="tt-paint" onclick="setTool('paint')">Paint</button>
@@ -3685,7 +3689,9 @@ async function editBundleLevel(n){const ro=isPublishedProduct(productsView);edit
 // Published bundles are FINAL (db/004): their levels open read-only — view and ▶ Play,
 // never paint or save. One flag, set where a level is opened, cleared on every other entry.
 let editorReadOnly=false;
-function setReadOnly(on){ editorReadOnly=!!on; document.body.classList.toggle('level-readonly',editorReadOnly); }
+function setReadOnly(on){ editorReadOnly=!!on; document.body.classList.toggle('level-readonly',editorReadOnly);
+  reworkSource=null; document.body.classList.remove('reworkable'); }   // editUserBundleLevel sets it again for a published draft level
+let reworkSource=null;   // the published level on screen, as Rework would copy it (see reworkLevel)
 
 // Editor "← Levels" (and Esc) — back to the origin bundle's level grid (like Play
 // mode's back nav). Tears the editor down via goHome (restores GEM_POOL etc.), then
@@ -3850,7 +3856,7 @@ async function loadCloudBundles(){
     const family=m.family&&m.family.name?{name:String(m.family.name),seq:Number(m.family.seq)||1,firstLevel:Number(m.family.firstLevel)||1}:null;
     return {id:'cloud:'+d.id,draftId:d.id,name:m.name||'Untitled bundle',dir:CloudDrafts.dir(d.id),
       orient:d.orientation==='portrait'?'Portrait':'Landscape',subs,family,status:subs.length?'review':'draft',
-      cloud:true,importedFrom:m.importedFrom||null};
+      cloud:true,importedFrom:m.importedFrom||null,rework:!!m.rework};   // rework = the Rework workbench draft
   });
   out.sort((a,b)=>a.name.localeCompare(b.name));
   USER_BUNDLES=out;
@@ -4078,6 +4084,7 @@ async function openUserBundle(id){
 // UI yet at this volume (Wizard-of-Oz moderation).
 async function submitUserBundle(id){
   const b=USER_BUNDLES.find(x=>x.id===id); if(!b)return;
+  if(b.rework){ alert('Rework is a workbench for published levels, not a bundle.\n\nWin and ✓ Approve a level here, then use Admin → Fix a level to put it back.'); return; }
   if(!window.AkashicAuth||!AkashicAuth.submitBundle){ alert('Marketplace submission needs the auth module — try again in a moment.'); return; }
   const btn=document.getElementById('prod-submit-btn');
   let lv;
@@ -4134,6 +4141,7 @@ let adminState={tab:'q',queue:[],bugs:[],qErr:'',bErr:'',bugFilter:'open'};
 async function refreshAdminEntry(){
   const yes=!!(window.AkashicAuth&&AkashicAuth.user&&AkashicAuth.isAdmin&&await AkashicAuth.isAdmin());
   document.querySelectorAll('.admin-entry').forEach(b=>b.style.display=yes?'':'none');
+  document.body.classList.toggle('is-admin',yes);   // courtesy only: the database refuses non-admin fixes (db/023)
 }
 window.addEventListener('akashic-auth',refreshAdminEntry);
 function openAdmin(){
@@ -4309,6 +4317,7 @@ async function adminOpenDraft(id,btn){
 adminState.fix={bundle:'',num:'',draft:'',files:null,file:'',busy:false,msg:'',err:'',history:null,levels:{}};
 async function adminFixLoad(){
   const f=adminState.fix;
+  if(window.CloudDrafts){ try{ await CloudDrafts.sync(); }catch(e){} adminState.drafts=null; }   // Rework edits → server first
   if(!adminState.drafts){ const r=await AkashicAuth.adminListDrafts(); adminState.drafts=r.rows; adminState.dErr=r.ok?'':r.error; }
   const h=await AkashicAuth.adminLevelFixes();
   f.history=h.rows; f.hErr=h.ok?'':h.error;
@@ -4339,16 +4348,30 @@ function fixPickNum(v){ const f=adminState.fix; f.num=v; f.msg=''; f.err=''; ren
 async function fixPickDraft(v){
   const f=adminState.fix; f.draft=v; f.files=null; f.file=''; f.msg=''; f.err=''; renderAdmin();
   if(!v)return;
+  if(window.CloudDrafts){ try{ await CloudDrafts.sync(); }catch(e){} }
   const r=await AkashicAuth.adminDraftFiles(v);
   if(!r.ok){ f.err='Could not read that draft: '+r.error; renderAdmin(); return; }
   f.files=r.rows;
   // which level files are approved? the same proof the editor writes: approved[file] = sha256(text)
   const man=draftManifest((r.rows.find(x=>x.name==='bundle.json')||{}).body), ap=man.approved||{};
   for(const x of f.files) if(/^level-\d+\.json$/.test(x.name)) x.approved=(ap[x.name]===await sha256(x.body));
+  const rw=man.rework||{};                                     // ↻ Rework draft: each file knows its published home
+  for(const x of f.files) if(rw[x.name]) x.rework=rw[x.name];
   f.offset=(man.family&&man.family.firstLevel>1)?man.family.firstLevel-1:0;
   renderAdmin();
 }
-function fixPickFile(v){ const f=adminState.fix; f.file=v; f.msg=''; f.err=''; renderAdmin(); }
+async function fixPickFile(v){
+  const f=adminState.fix; f.file=v; f.msg=''; f.err='';
+  const x=(f.files||[]).find(y=>y.name===v), r=x&&x.rework;
+  if(r){
+    // the bundle it was copied from: a submission id that is published, else the same title
+    const ids=(r.ids||[]).map(String), pub=adminState.pub||[];
+    const b=pub.find(p=>ids.includes(String(p.id)))||pub.find(p=>p.title===r.title);
+    if(b){ f.bundle=String(b.id); f.num=String(r.num); await fixBundleLevels(f.bundle); }
+    else f.err='Could not find the published bundle "'+r.title+'" — pick it above.';
+  }
+  renderAdmin();
+}
 // one level → an inline picture (or a note when it can't be drawn)
 function fixPicHTML(lv){ const p=lv&&levelPictureSVG(lv); return p?p.svg:'<div class="adm-meta">no picture</div>'; }
 function renderAdminFix(){
@@ -4363,11 +4386,13 @@ function renderAdminFix(){
     +(st.pub||[]).map(x=>{ const fa=x.first_level||1; return '<option value="'+x.id+'"'+(String(x.id)===String(f.bundle)?' selected':'')+'>'+escHtml(x.title)+' · levels '+fa+'–'+(fa+(x.levels||0)-1)+'</option>'; }).join('')+'</select>'
     +'<label>Level</label><input type="number" '+(b?'min="'+a+'" max="'+(a+(b.levels||0)-1)+'"':'disabled')+' value="'+escHtml(f.num)+'" placeholder="'+(b?a+'–'+(a+(b.levels||0)-1):'')+'" onchange="fixPickNum(this.value)">'
     +'<label>Replacement from</label><select onchange="fixPickDraft(this.value)"><option value="">— a draft —</option>'
-    +(st.drafts||[]).map(d=>{ const m=draftManifest(d.manifest); return '<option value="'+escHtml(d.id)+'"'+(d.id===f.draft?' selected':'')+'>'+escHtml(m.name||'Untitled bundle')+' — by '+escHtml(d.author_name||'?')+' · '+(d.levels||0)+' levels</option>'; }).join('')+'</select>'
+    +(st.drafts||[]).slice().sort((a,b)=>(draftManifest(b.manifest).rework?1:0)-(draftManifest(a.manifest).rework?1:0))   // ↻ Rework first
+      .map(d=>{ const m=draftManifest(d.manifest); return '<option value="'+escHtml(d.id)+'"'+(d.id===f.draft?' selected':'')+'>'+(m.rework?'↻ ':'')+escHtml(m.name||'Untitled bundle')+' — by '+escHtml(d.author_name||'?')+' · '+(d.levels||0)+' levels</option>'; }).join('')+'</select>'
     +'<label>Its level</label><select '+(f.files?'':'disabled')+' onchange="fixPickFile(this.value)"><option value="">'+(f.draft&&!f.files?'loading…':'— pick —')+'</option>'
     +(f.files||[]).filter(x=>/^level-\d+\.json$/.test(x.name)).sort((x,y)=>x.name.localeCompare(y.name)).map(x=>{
         const n=parseInt(x.name.match(/\d+/)[0],10)+(f.offset||0);
-        return '<option value="'+escHtml(x.name)+'"'+(x.name===f.file?' selected':'')+(x.approved?'':' disabled')+'>level '+n+(x.approved?' ✓':' — not approved')+'</option>'; }).join('')
+        const what=x.rework?(escHtml(x.rework.title)+' level '+x.rework.num):('level '+n);   // Rework: "Akashic Fog level 85"
+        return '<option value="'+escHtml(x.name)+'"'+(x.name===f.file?' selected':'')+(x.approved?'':' disabled')+'>'+what+(x.approved?' ✓':' — not approved')+'</option>'; }).join('')
     +'</select></div>';
   const slot=fixSlot(), cur=b&&slot&&f.levels[f.bundle]?f.levels[f.bundle][slot-1]:null, nw=fixFileInfo();
   if(f.num&&b&&!slot) h+='<div class="adm-err">'+escHtml(b.title)+' has levels '+a+'–'+(a+(b.levels||0)-1)+'.</div>';
@@ -4736,7 +4761,8 @@ async function addLevelToBundle(id){ saveTargetBundle=id; bundleEditNum=null; cl
 async function editUserBundleLevel(id,fn){
   const b=USER_BUNDLES.find(x=>x.id===id); if(!b)return;
   let json,num;
-  try{ const fh=await b.dir.getFileHandle(fn); json=JSON.parse(await (await fh.getFile()).text()); num=+fn.match(/(\d+)/)[1]; }
+  let text;
+  try{ const fh=await b.dir.getFileHandle(fn); text=await (await fh.getFile()).text(); json=JSON.parse(text); num=+fn.match(/(\d+)/)[1]; }
   catch(e){ alert('Could not open that level: '+e.message); return; }
   const pub=b.status==='published';
   saveTargetBundle=id; bundleEditNum=num; editorBundle=null; closeProducts();
@@ -4748,10 +4774,53 @@ async function editUserBundleLevel(id,fn){
   document.getElementById('editor').style.display='flex';
   document.getElementById('btn-to-bundle').style.display='';   // came from a bundle's level grid → "← Levels" goes back to it
   setReadOnly(pub);                                            // published = final: view + ▶ Play only
+  if(pub){                                                     // ↻ Rework copies the file text exactly as published
+    reworkSource={text,orient:b.orient,title:b.name,slot:num,num:num+((b.family&&b.family.firstLevel)||1)-1,
+                  ids:(b.subs||[]).map(x=>x.id).filter(x=>x!=null)};
+    document.body.classList.add('reworkable');
+  }
   document.getElementById('info-r').textContent=R; document.getElementById('info-c').textContent=C;
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette(); undoQ=[];redoQ=[];moves=0;cleared=0;resetCreepClock();selCell=null; designSnap=null; updRunBtns();
   setBase('inactive'); render();updUB();updEditorFrame(); updateBundleSaveBtn();
   if(architectPlaying) togglePlay();
+}
+
+// ↻ REWORK (Jed 2026-12-09): "an easy way for me to take a published level and work on it
+// some more". A published level is final (db/004), so the copy goes into ONE cloud draft per
+// orientation named "Rework" (bundle.json carries `rework:{file:{title,num,slot,ids,at}}` —
+// where each copy came from). Edit it there, ▶ Play + win, ✓ Approve; Admin → Fix a level
+// lists Rework first and fills in the bundle + level from that map. The Rework draft can't be
+// submitted. First use: gem patterns on Akashic Fog L83-89.
+async function reworkLevel(){
+  const s=reworkSource; if(!s)return;
+  if(!window.CloudDrafts){ alert('The editor is still loading. Try again in a moment.'); return; }
+  const label=s.title+' level '+s.num;
+  let rw=USER_BUNDLES.find(b=>b.cloud&&b.rework&&b.orient===s.orient);
+  try{
+    if(!rw){                                                   // first rework in this orientation → make the workbench
+      const id=await CloudDrafts.create(s.orient,{'bundle.json':JSON.stringify({schema:'akashic-bundle/1',name:'Rework',
+        orientation:s.orient,rework:{},created:new Date().toISOString()},null,2)+'\n'});
+      await loadCloudBundles();
+      rw=USER_BUNDLES.find(b=>b.draftId===id);
+      if(!rw)throw new Error('the Rework draft did not appear');
+    }
+    const m=await readManifest(rw); m.rework=m.rework||{};
+    const nums=await bundleLevelNums(rw);
+    // already on the bench (same bundle + level, file still there)? open that copy, never a twin
+    const have=Object.keys(m.rework).find(f=>{ const r=m.rework[f]; return r.title===s.title&&r.num===s.num&&nums.includes(+f.match(/\d+/)[0]); });
+    let fname=have;
+    if(have){
+      if(!confirm(label+' is already in Rework ('+have+').\n\nOpen that copy?'))return;
+    }else{
+      fname='level-'+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0')+'.json';
+      await CloudDrafts.write(rw.draftId,fname,s.text);       // the published text, byte for byte
+      m.rework[fname]={title:s.title,num:s.num,slot:s.slot,ids:s.ids,at:new Date().toISOString()};
+      await writeManifest(rw,m);
+    }
+    await editUserBundleLevel(rw.id,fname);                    // opens editable: Rework is a draft
+    const sb=document.getElementById('sb3');
+    if(sb)sb.textContent='↻ Rework copy of '+label+' — edit, ▶ Play and win, ✓ Approve, then Admin → Fix a level';
+  }catch(e){ alert('Could not rework '+label+': '+e.message); }
 }
 
 // The level numbers a bundle already has, read off its level-0NN.json files.
