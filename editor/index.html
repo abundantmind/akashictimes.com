@@ -4061,6 +4061,7 @@ async function openUserBundle(id){
   try{ lv=await bundleApprovals(b); }
   catch(e){ alert('Could not read the bundle folder: '+e.message); return; }
   currentUserBundle=id;
+  if(b.rework){ openReworkBundle(b,lv); return; }             // the Rework workbench has its own screen
   const pub=b.status==='published';
   let html='<h2>'+escHtml(b.name)+statusTag(b.status,b.reviewNote)+'</h2>'
     +(b.status==='returned'?'<div class="pmsg" style="color:#f0a0a0">↩ Sent back by the reviewer: '+escHtml(b.reviewNote||'')+' — fix it, re-approve, and Submit again.</div>':'')
@@ -4074,6 +4075,27 @@ async function openUserBundle(id){
   if(lv.length&&!pub) html+='<button class="prod-submit'+(bundleReady(lv)?'':' gated')+'" id="prod-submit-btn" onclick="submitUserBundle('+jsArg(id)+')">'+
     TXT('submit_bundle_btn')+' · '+lv.filter(l=>l.approved).length+'/'+BUNDLE_SIZE+' approved</button>';
   if(b.cloud&&window.showDirectoryPicker&&lv.length) html+='<button class="prod-close" onclick="exportCloudBundle('+jsArg(id)+')">⇩ Export to a folder</button>';
+  html+='<button class="prod-close" onclick="currentUserBundle=null;renderProductsList()">← Bundles</button>';
+  document.querySelector('#products .wbox').innerHTML=html;
+}
+
+// ↻ REWORK's screen: the copies still being worked on, each labelled by its published home
+// ("Akashic Fog 89"), approved ones ✓. A copy put back by Admin → Fix a level is gone from here.
+// No ＋ and no Submit: new copies come from the ↻ Rework button on a published level.
+async function openReworkBundle(b,lv){
+  const rw=(await readManifest(b)).rework||{};
+  const open=lv.filter(l=>rw[l.fn]&&!rw[l.fn].fixedAt);
+  let html='<h2>↻ Rework</h2><div class="pmsg">Copies of published levels you are working on. Edit one, ▶ Play and win it, '
+    +'<span style="color:#4caf7a">✓</span> Approve, then Admin → Fix a level puts it back and it leaves this list. '
+    +'To start another, open a published level and press ↻ Rework.</div>';
+  if(!open.length) html+='<div class="pmsg" style="color:#9a8ab8">Nothing in Rework right now.</div>';
+  else{
+    html+='<div class="prodlvls" style="flex-wrap:wrap">';
+    open.forEach(l=>{ const r=rw[l.fn];
+      html+='<button class="prodlvl'+(l.approved?' approved':'')+'" style="width:auto;padding:0 10px" title="'+escHtml(r.title+' level '+r.num)+'" onclick="editUserBundleLevel('+jsArg(b.id)+','+jsArg(l.fn)+')">'
+        +escHtml(r.title.replace(/^Akashic\s+/,''))+' '+r.num+'</button>'; });
+    html+='</div>';
+  }
   html+='<button class="prod-close" onclick="currentUserBundle=null;renderProductsList()">← Bundles</button>';
   document.querySelector('#products .wbox').innerHTML=html;
 }
@@ -4318,6 +4340,7 @@ adminState.fix={bundle:'',num:'',draft:'',files:null,file:'',busy:false,msg:'',e
 async function adminFixLoad(){
   const f=adminState.fix;
   if(window.CloudDrafts){ try{ await CloudDrafts.sync(); }catch(e){} adminState.drafts=null; }   // Rework edits → server first
+  if(f.draft) await fixLoadFiles();                            // never a stale file list (see fixLoadFiles)
   if(!adminState.drafts){ const r=await AkashicAuth.adminListDrafts(); adminState.drafts=r.rows; adminState.dErr=r.ok?'':r.error; }
   const h=await AkashicAuth.adminLevelFixes();
   f.history=h.rows; f.hErr=h.ok?'':h.error;
@@ -4347,9 +4370,16 @@ async function fixPickBundle(v){ const f=adminState.fix; f.bundle=v; f.msg=''; f
 function fixPickNum(v){ const f=adminState.fix; f.num=v; f.msg=''; f.err=''; renderAdmin(); }
 async function fixPickDraft(v){
   const f=adminState.fix; f.draft=v; f.files=null; f.file=''; f.msg=''; f.err=''; renderAdmin();
-  if(!v)return;
+  if(v) await fixLoadFiles();
+}
+// Read the chosen draft's files from the server. Runs on every visit to the tab too: Jed
+// 2026-12-09 reworked L89 with Rework already picked here, and the form kept the old list
+// (L85 only) because choosing the same draft again fires no change.
+async function fixLoadFiles(){
+  const f=adminState.fix, v=f.draft; if(!v)return;
   if(window.CloudDrafts){ try{ await CloudDrafts.sync(); }catch(e){} }
   const r=await AkashicAuth.adminDraftFiles(v);
+  if(f.draft!==v)return;                                       // picked another draft meanwhile
   if(!r.ok){ f.err='Could not read that draft: '+r.error; renderAdmin(); return; }
   f.files=r.rows;
   // which level files are approved? the same proof the editor writes: approved[file] = sha256(text)
@@ -4357,6 +4387,8 @@ async function fixPickDraft(v){
   for(const x of f.files) if(/^level-\d+\.json$/.test(x.name)) x.approved=(ap[x.name]===await sha256(x.body));
   const rw=man.rework||{};                                     // ↻ Rework draft: each file knows its published home
   for(const x of f.files) if(rw[x.name]) x.rework=rw[x.name];
+  f.files=f.files.filter(x=>!(x.rework&&x.rework.fixedAt));     // already put back → not offered again
+  if(f.file&&!f.files.some(x=>x.name===f.file)) f.file='';
   f.offset=(man.family&&man.family.firstLevel>1)?man.family.firstLevel-1:0;
   renderAdmin();
 }
@@ -4428,6 +4460,19 @@ async function fixRedrawPictures(bundleId){
   const res=lv?await makePreviewPictures(bundleId,lv):{ok:false,error:'could not re-read the levels'};
   return res.ok?' · store pictures redrawn':' · pictures FAILED ('+res.error+') — use Make pictures';
 }
+// A Rework copy that has been put back leaves the Rework list (Jed 2026-12-09: "once a reworked
+// level has been fixed, we no longer need it in the Rework bundle"). It is MARKED, not deleted:
+// bundle.json syncs to every device, whereas a deleted file would come back from any device still
+// holding it. Undo of that fix un-marks it. Only your own Rework drafts are touched.
+async function reworkMarkFixed(draftId,file,fixId){
+  const rw=(USER_BUNDLES||[]).find(b=>b.draftId===draftId&&b.rework); if(!rw)return false;
+  const m=await readManifest(rw); if(!m.rework||!m.rework[file])return false;
+  if(fixId===null){ delete m.rework[file].fixedAt; delete m.rework[file].fix; }
+  else{ m.rework[file].fixedAt=new Date().toISOString(); if(fixId!=null)m.rework[file].fix=fixId; }
+  await writeManifest(rw,m);
+  try{ await CloudDrafts.sync(); }catch(e){}
+  return true;
+}
 async function fixReplace(){
   const f=adminState.fix, b=fixPub(), slot=fixSlot(); if(!b||!slot||!f.file)return;
   if(!confirm('Replace '+b.title+' level '+f.num+' for every player?\n\nThe old level is kept — you can Undo it from this tab.'))return;
@@ -4435,8 +4480,10 @@ async function fixReplace(){
   const r=await AkashicAuth.adminReplacePublishedLevel(Number(b.id),slot,f.draft,f.file);
   if(!r.ok){ f.busy=false; f.err=r.error; renderAdmin(); return; }
   const pics=r.unchanged?'':await fixRedrawPictures(b.id);
+  const left=await reworkMarkFixed(f.draft,f.file,r.fix);     // a Rework copy is done: off the Rework list
   f.busy=false;
   f.msg=r.unchanged?'Already the same — nothing changed.':'✓ '+b.title+' level '+f.num+' replaced'+(r.draft_synced?' · its draft updated':' · no linked draft found')+pics;
+  if(left) f.msg+=' · removed from Rework';
   adminFixLoad();
 }
 async function fixUndo(id){
@@ -4444,6 +4491,8 @@ async function fixUndo(id){
   if(!confirm('Undo this fix — put the previous '+x.title+' level '+(x.slot+(x.first_level||1)-1)+' back for every player?'))return;
   const r=await AkashicAuth.adminUndoLevelFix(id);
   if(!r.ok){ f.err=r.error; renderAdmin(); return; }
+  const src=(x.source||'').match(/^draft ([0-9a-f-]+) (level-\d+\.json)$/);   // came from a Rework copy? put it back on the list
+  if(src) await reworkMarkFixed(src[1],src[2],null);
   f.msg='↩ Undone'+(await fixRedrawPictures(x.bundle_id));
   delete f.levels[x.bundle_id]; if(String(f.bundle)===String(x.bundle_id)) await fixBundleLevels(x.bundle_id);
   adminFixLoad();
@@ -4807,7 +4856,7 @@ async function reworkLevel(){
     const m=await readManifest(rw); m.rework=m.rework||{};
     const nums=await bundleLevelNums(rw);
     // already on the bench (same bundle + level, file still there)? open that copy, never a twin
-    const have=Object.keys(m.rework).find(f=>{ const r=m.rework[f]; return r.title===s.title&&r.num===s.num&&nums.includes(+f.match(/\d+/)[0]); });
+    const have=Object.keys(m.rework).find(f=>{ const r=m.rework[f]; return r.title===s.title&&r.num===s.num&&!r.fixedAt&&nums.includes(+f.match(/\d+/)[0]); });   // a copy already put back doesn't count
     let fname=have;
     if(have){
       if(!confirm(label+' is already in Rework ('+have+').\n\nOpen that copy?'))return;
