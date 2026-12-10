@@ -659,6 +659,10 @@ body.player-playing #eframe{display:contents;background:none;}
 body.level-readonly #ro-badge{display:inline-block;}
 /* ↻ REWORK (Jed 2026-12-09): an admin can copy a published level into the Rework draft to work on
    it some more; Admin → Fix a level then puts it back. Hidden unless all three hold. */
+/* COVER PEEK (Jed 2026-12-09, L83: "phase in and out eggs under 3HP cover so I could see where
+   they are"). While EDITING, a 3 HP cover fades to see-through and back, so what it hides shows. */
+@keyframes cover-peek{0%,30%{opacity:1}50%,80%{opacity:.12}100%{opacity:1}}
+.cover-peek{animation:cover-peek 3s ease-in-out infinite;}
 #rework-btn{display:none;margin-left:6px;padding:2px 8px;font-size:var(--fz-sm);border-radius:4px;background:#1d3a2a;color:#9fe0b8;border:0.5px solid #4a9a6a;cursor:pointer;}
 body.level-readonly.reworkable.is-admin #rework-btn{display:inline-block;}
 body.level-readonly .edit-only{display:none!important;}
@@ -5473,6 +5477,9 @@ function buildCellEl(r,c,dropping){
       const ov=document.createElement('div');
       ov.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;';
       ov.innerHTML=overlaySVG(cd.obs,CELL_SIZE);
+      if(cd.obs==='leaf3'&&!playing&&!playerMode){                  // cover peek: see what a full cover hides
+        ov.classList.add('cover-peek'); ov.style.animationDelay=(-(performance.now()%3000))+'ms';   // every cover in step, across redraws
+      }
       el.style.position='relative';el.appendChild(ov);
     }
     // Layer 3 Source badge — a painted Inlet is an authoritative spawn point
