@@ -3860,7 +3860,7 @@ async function loadCloudBundles(){
     const family=m.family&&m.family.name?{name:String(m.family.name),seq:Number(m.family.seq)||1,firstLevel:Number(m.family.firstLevel)||1}:null;
     return {id:'cloud:'+d.id,draftId:d.id,name:m.name||'Untitled bundle',dir:CloudDrafts.dir(d.id),
       orient:d.orientation==='portrait'?'Portrait':'Landscape',subs,family,status:subs.length?'review':'draft',
-      cloud:true,importedFrom:m.importedFrom||null,rework:!!m.rework};   // rework = the Rework workbench draft
+      cloud:true,importedFrom:m.importedFrom||null,rework:!!m.rework,reworkMap:m.rework||null};   // rework = the Rework workbench draft
   });
   out.sort((a,b)=>a.name.localeCompare(b.name));
   USER_BUNDLES=out;
@@ -4055,7 +4055,11 @@ function pickFamilyAndName(orient){
 // FAMILY NUMBERS WHILE EDITING (Jed 2026-11-28): a chapter-2 bundle's levels show as 26–50,
 // chapter 3 as 51–75 — his captures are named by the source game's level, so no mental math.
 // Display only: files stay level-001..025 and every lookup still uses the file's own number.
-function bundleLevelOffset(b){ return (b&&b.family&&b.family.firstLevel>1)?b.family.firstLevel-1:0; }
+function bundleLevelOffset(b){
+  // ↻ Rework: each copy shows the number it has in its own bundle (Fog L83 is "Level 83", not
+  // its bench file number 3) — read from Rework's map for the file open right now
+  if(b&&b.rework){ const r=(b.reworkMap||{})['level-'+String(bundleEditNum).padStart(3,'0')+'.json']; return r&&bundleEditNum!=null?r.num-bundleEditNum:0; }
+  return (b&&b.family&&b.family.firstLevel>1)?b.family.firstLevel-1:0; }
 
 // Open a user bundle → list its level-0NN.json files + a ＋ Add-level tile.
 async function openUserBundle(id){
@@ -4869,6 +4873,7 @@ async function reworkLevel(){
       await CloudDrafts.write(rw.draftId,fname,s.text);       // the published text, byte for byte
       m.rework[fname]={title:s.title,num:s.num,slot:s.slot,ids:s.ids,at:new Date().toISOString()};
       await writeManifest(rw,m);
+      rw.reworkMap=m.rework;                                   // so the new copy opens as "Level 85", not "Level 2"
     }
     await editUserBundleLevel(rw.id,fname);                    // opens editable: Rework is a draft
     const sb=document.getElementById('sb3');
