@@ -1421,6 +1421,14 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
       <div id="eboost"></div>
     </div>
     <div id="rpanel">
+      <!-- LEVEL NAME (Jed 2026-12-18): saved in the level JSON as "name"; shown as the
+           Daily Puzzle's title when a level is picked for it. -->
+      <div class="rsec edit-only">
+        <div class="rtitle">Level name</div>
+        <input id="lvl-name" type="text" maxlength="40" placeholder="Name this level" autocomplete="off"
+               onchange="setLevelName(this.value)" onkeydown="event.stopPropagation()"
+               style="width:100%;box-sizing:border-box;padding:5px 6px;background:#14101c;color:#ffe9a8;border:1px solid #3a2f4a;border-radius:4px;font:13px system-ui,sans-serif;">
+      </div>
       <div class="rsec">
         <div class="rtitle">Grid</div>
         <div class="rrow"><span>Rows</span><span class="rval" id="info-r">—</span></div>
@@ -3257,6 +3265,15 @@ let editorFlyover=null; // level's flyover spec, persisted across flyTeardown() 
 //   "banner": { "arch": "A Partridge in a Pear Tree", "sub": "The First Day of Christmas" }
 // arch replaces "One Star Achieved" on the rainbow arc; sub sits under it. The text lives
 // IN the level file, so the same puzzle says the same thing every year — no table needed.
+// LEVEL NAME (Jed 2026-12-18): an Architect can name any level ("Leo's Masterpiece").
+// Lives in the level JSON as "name"; the Daily Puzzle shows it, and it's the credit a
+// level carries if it's ever picked as a puzzle. '' = unnamed.
+let levelName='';
+const LEVEL_NAME_MAX=40;
+// Put levelName into the editor's field (after a load or a fresh board).
+function syncLevelNameField(){ const el=document.getElementById('lvl-name'); if(el)el.value=levelName; }
+// The field's own handler: trim, cap, store.
+function setLevelName(v){ levelName=String(v||'').replace(/\s+/g,' ').trim().slice(0,LEVEL_NAME_MAX); syncLevelNameField(); }
 let levelBanner=null;
 // ASCENSION FINALE (Jed 2026-12-18, Day 1's partridge): "finale": { "ascend": [row, col] }.
 // When the level is won, after the zoom-out, the Ankh is "resurrected" where it left the
@@ -3471,7 +3488,7 @@ function openEditor(){
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -6007,6 +6024,7 @@ function serializeLevel(){
     objectives,
   };
   if(editorFlyover)out.flyover=editorFlyover; // emit from the persisted spec, NOT the runtime camera (torn down while editing)
+  if(levelName)out.name=levelName;            // the Architect's name for the level (Daily Puzzle title)
   if(levelBanner)out.banner=levelBanner;      // the level's own win banner survives a re-save
   if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
   return out;
@@ -12063,6 +12081,7 @@ function loadLevelData(json,num){
   // the L20/L23 regression from the canonical re-save (Jed 2026-08-05). editorFlyover
   // survives the teardown and is emitted verbatim on Save; no editor UI edits it yet.
   editorFlyover=(json.flyover&&Array.isArray(json.flyover.stops)&&json.flyover.stops.length)?json.flyover:null;
+  levelName=typeof json.name==='string'?json.name.replace(/\s+/g,' ').trim().slice(0,LEVEL_NAME_MAX):''; syncLevelNameField();   // the level's name, if it has one
   levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
   levelFinale=(json.finale&&Array.isArray(json.finale.ascend)&&json.finale.ascend.length===2)?{ascend:json.finale.ascend.map(Number)}:null;
   removeAscension();   // a new board never inherits the last one's perched Ankh
@@ -12934,7 +12953,7 @@ function updatePlayerHUD(){
   // updEditorFrame() no-ops there since #ehud/#eboost are display:none.
   if(editorSandboxPlay&&typeof updEditorFrame==='function')updEditorFrame();
   // Entrance is NOT Level 1 — Level 1 is reachable via Bundles. Distinct name.
-  document.getElementById('phud-level').textContent=entranceMode?TXT('lvl_qualifying'):dailyNum?('Day '+dailyNum):puzzleDate?'Daily Puzzle':TXT('lvl_prefix')+dispLevel(curLevelNum); // family number (26–50 in chapter 2)
+  document.getElementById('phud-level').textContent=entranceMode?TXT('lvl_qualifying'):dailyNum?('Day '+dailyNum):puzzleDate?(levelName||'Daily Puzzle'):TXT('lvl_prefix')+dispLevel(curLevelNum); // family number (26–50 in chapter 2)
   // Moves count UP from 0 — no-fail model, no limit shown.
   document.getElementById('phud-moves').textContent=previewMode?moves+' / '+PREVIEW_MOVES:moves; // preview: the free moves left
   const goalEl=document.getElementById('phud-goal');
