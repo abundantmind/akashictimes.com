@@ -5705,6 +5705,30 @@ function buildGPal(){
     p.appendChild(d);
   };
   pat(0); for(let n=1;n<=PAT_MAX;n++)pat(n);
+  // APPLY PATTERN (Jed 2026-12-18): one click tags EVERY plain gem with a number taken from
+  // its current colour, so the whole opening board is authored — every player starts on the
+  // same board (colours may swap round, the shape never changes). No hand-painting of numbers.
+  const all=document.createElement('div');
+  all.className='brushswatch';
+  all.style.cssText='grid-column:1/-1;width:auto;display:flex;align-items:center;justify-content:center;background:#1a1020;color:#ffe9a8;font:600 12px/1 system-ui,sans-serif;padding:6px 4px;';
+  all.textContent='Apply pattern to every gem';
+  all.title='Tag every gem with a pattern number from its colour (same colour → same number). Undo puts the old marks back.';
+  all.onclick=applyPatternAll;
+  p.appendChild(all);
+}
+// Tag every plain gem cell: pattern number = its colour's place in the level's palette (1..).
+function applyPatternAll(){
+  save();                                              // one Undo step takes it all back
+  let n=0, skipped=0;
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const cd=board[r][c];
+    if(!cd.active||cd.gem===null||cd.pu||cd.item||cd.gen||cd.startEmpty||isSolid(r,c))continue;   // only plain gems carry a pattern
+    const k=GEM_POOL.indexOf(cd.gem)+1;
+    if(k<1||k>PAT_MAX){ skipped++; continue; }         // a colour outside the palette (shouldn't happen) is left alone
+    cd.pat=k; n++;
+  }
+  render(); if(typeof updEditorFrame==='function')updEditorFrame();
+  document.getElementById('sb1').textContent='Pattern applied: '+n+' gems tagged by colour'+(skipped?' ('+skipped+' skipped)':'')+' — every play now starts on this board';
 }
 
 // ══ OBJECTIVES (editor Goals panel) ═══════════════════════════════════════════
