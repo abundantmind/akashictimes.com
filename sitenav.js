@@ -4,7 +4,7 @@
 // Now each page loads this file right after its <nav>, and this file writes the
 // same items into it. Edit the menu HERE, once, for the whole site.
 //
-//   Home · Match-3 ▾ · 🎄 12 Days · Workout · History        (+ the page's language picker, kept)
+//   Home · Match-3 ▾ · Event ▾ · Workout · History        (+ the page's language picker, kept)
 //
 // The page's own nav CSS (nav a, nav a.active) styles the links; the dropdown's CSS
 // lives below so no page has to copy it.
@@ -22,9 +22,13 @@
     { href: 'https://docs.google.com/forms/d/e/1FAIpQLScgCSDp9VM766fnAswlI9hEUJ4YanJ_jBKLkcLrHCyUydqf5Q/viewform',
       label: 'Bug Report', i18n: 'nav_bug', external: true }
   ];
-  // The top-level items after the Match-3 menu.
+  // Events: the seasonal one first, then the every-day puzzle.
+  var EVENT = [
+    { href: '/daily/',  label: '🎄 12 Days of Christmas' },
+    { href: '/puzzle/', label: '🧩 Daily Puzzle' }
+  ];
+  // The top-level items after the menus.
   var TOP = [
-    { href: '/daily/',   label: '🎄 12 Days' },
     { href: '/workout/', label: 'Workout' },
     { href: '/history/', label: 'History', i18n: 'nav_history' }
   ];
@@ -73,28 +77,38 @@
   var frag = document.createDocumentFragment();
   frag.appendChild(link({ href: '/', label: 'Home', i18n: 'nav_home' }));
 
-  // Match-3 ▾ — click to open (phones have no hover); outside click or Escape closes it.
-  var menu = document.createElement('div');
-  menu.className = 'navmenu';
-  var btn = document.createElement('button');
-  btn.className = 'navmenu-btn'; btn.type = 'button';
-  btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
-  btn.textContent = 'Match-3 ▾';
-  var list = document.createElement('div');
-  list.className = 'navmenu-list';
-  MATCH3.forEach(function (it) {
-    var a = link(it);
-    if (a.className === 'active') btn.classList.add('active');   // on a game page → underline Match-3
-    list.appendChild(a);
-  });
-  menu.appendChild(btn); menu.appendChild(list);
-  frag.appendChild(menu);
+  // A dropdown menu — click to open (phones have no hover); outside click or Escape closes it.
+  var menus=[];
+  function dropdown(title, items) {
+    var menu = document.createElement('div');
+    menu.className = 'navmenu';
+    var btn = document.createElement('button');
+    btn.className = 'navmenu-btn'; btn.type = 'button';
+    btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+    btn.textContent = title + ' ▾';
+    var list = document.createElement('div');
+    list.className = 'navmenu-list';
+    items.forEach(function (it) {
+      var a = link(it);
+      if (a.className === 'active') btn.classList.add('active');   // on one of its pages → underline the menu
+      list.appendChild(a);
+    });
+    menu.appendChild(btn); menu.appendChild(list);
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = !menu.classList.contains('open');
+      menus.forEach(function (m) { m.classList.remove('open'); });   // only one menu open at a time
+      menu.classList.toggle('open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    menus.push(menu);
+    return menu;
+  }
+  function closeAll() { menus.forEach(function (m) { m.classList.remove('open'); m.firstChild.setAttribute('aria-expanded', 'false'); }); }
+  document.addEventListener('click', function (e) { if (!menus.some(function (m) { return m.contains(e.target); })) closeAll(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
 
+  frag.appendChild(dropdown('Match-3', MATCH3));
+  frag.appendChild(dropdown('Event', EVENT));
   TOP.forEach(function (it) { frag.appendChild(link(it)); });
   nav.insertBefore(frag, keep);
-
-  function setOpen(o) { menu.classList.toggle('open', o); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); }
-  btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!menu.classList.contains('open')); });
-  document.addEventListener('click', function (e) { if (!menu.contains(e.target)) setOpen(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 })();
