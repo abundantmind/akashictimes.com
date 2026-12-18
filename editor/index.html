@@ -11230,11 +11230,13 @@ function celeArcSVG(text){
     +'<textPath href="#celearc" startOffset="50%" text-anchor="middle">'+text+'</textPath></text>'
     +'</svg>';
 }
-function celebrateStar(n){
+function celebrateStar(n,banner){
   const wrap=document.getElementById('cele-wrap');
-  // A level with its own banner (12 Days) shows that instead of "One Star Achieved".
-  const label=levelBanner?escHtml(levelBanner.arch):TXT('cele_head')(n)+' '+TXT('cele_achieved'); // e.g. "One Star Achieved"
-  const sub=(levelBanner&&levelBanner.sub)?'<div class="celesub">'+escHtml(levelBanner.sub)+'</div>':'';
+  // A level with its own banner (12 Days) shows that instead of "One Star Achieved";
+  // a caller can pass its own {arch, sub} too (the Daily Puzzle's "Daily Puzzle Completed!").
+  const bn=banner||levelBanner;
+  const label=bn?escHtml(bn.arch):TXT('cele_head')(n)+' '+TXT('cele_achieved'); // e.g. "One Star Achieved"
+  const sub=(bn&&bn.sub)?'<div class="celesub">'+escHtml(bn.sub)+'</div>':'';
   wrap.innerHTML=celeArcSVG(label)+sub+'<div class="celestars">'+'★'.repeat(n)+'</div>';
   // Centre over the PICTURE, not the window (Jed 2026-12-18): in the editor the board sits
   // off-centre between panels of different widths, so the arch landed half a cell to the left.
@@ -13310,7 +13312,9 @@ function tryFinish(win){
   document.getElementById('pwin-btn').onclick=function(){ location.reload(); };
   document.getElementById('pwin').classList.add('open');
   if(win&&puzzleDate) dailyPuzzleResult();   // record the run, then list the day's board on this card
-  if(win) celebrateStar(3);        // the fireworks, with no real star behind them
+  // Daily Puzzle arch (Jed 2026-12-18): "Daily Puzzle Completed!" over "in N moves", and the
+  // rank joins that line the moment the server answers (dailyPuzzleResult → setCeleSub).
+  if(win) celebrateStar(3, puzzleDate?{arch:'Daily Puzzle Completed!', sub:'in '+moves+' moves'}:null);
 }
 // DAILY PUZZLE LEADERBOARD (Jed 2026-12-18, db/025): send moves + seconds, then draw
 // the day's top 10 (and the player's own row) under the win message. Ranking: fewest
@@ -13330,6 +13334,9 @@ async function dailyPuzzleResult(){
   const rows=A?await A.dailyBoard(puzzleDate,10):null;
   if(!rows){ box.textContent='Leaderboard unavailable right now.'; return; }
   box.innerHTML='';
+  // the arch's second line: "in 15 moves | Rank 3 / 23" (or why there's no rank)
+  if(boosters) setCeleSub('in '+moves+' moves | not ranked (booster used)');
+  else if(mine&&mine.my_rank) setCeleSub('in '+moves+' moves | Rank '+mine.my_rank+' / '+mine.players);
   if(boosters){
     const h=document.createElement('div'); h.className='dlb-you';
     h.textContent='A booster was used, so this run isn\u2019t ranked. Play again without boosters to get on the board.';
@@ -13345,6 +13352,8 @@ async function dailyPuzzleResult(){
   }
   box.appendChild(dailyBoardTable(rows));
 }
+// Rewrite the celebration's second line while it is on screen (no-op once it has closed).
+function setCeleSub(text){ const el=document.querySelector('#cele-wrap .celesub'); if(el)el.textContent=text; }
 // "1:07" style time
 function fmtSecs(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 // The board as a small table: rank · name · moves · time (the player's row lit).
