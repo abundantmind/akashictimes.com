@@ -905,6 +905,11 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
   background:radial-gradient(circle,rgba(255,244,194,.55) 0 35%,rgba(255,215,100,.25) 55%,transparent 70%);
   box-shadow:0 0 0 2px rgba(255,229,138,.9),0 0 24px rgba(255,215,100,.8);}
 .asc-portal.open{transform:translate(-50%,-50%) scale(1);opacity:1;}
+#banner-cont{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;
+  padding:10px 26px;border-radius:22px;border:1px solid #ffe58a;background:rgba(30,20,50,.85);color:#ffe58a;
+  font:600 16px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s;
+  box-shadow:0 0 16px rgba(255,215,100,.45);}
+#banner-cont.show{opacity:1;pointer-events:auto;}
 #pstar-cele .celesub{font-family:Georgia,serif;font-style:italic;font-size:clamp(22px,5vw,34px);color:#fff4d6;text-shadow:0 0 14px rgba(255,190,60,.8),0 2px 6px rgba(0,0,0,.7);margin-top:-18px;letter-spacing:.5px;}
 #pstar-cele .celestars{font-size:60px;letter-spacing:10px;color:#ffd76b;filter:drop-shadow(0 0 12px rgba(255,190,60,.85));margin-top:2px;}
 @keyframes celepop{0%{transform:scale(.3);opacity:0;}100%{transform:scale(1);opacity:1;}}
@@ -12210,17 +12215,20 @@ function flyGo(stop,dur,ease){
 //  · win — once every goal is met, the camera pulls back so the picture spread
 //    across all the stages reads as one image (flyRevealThen).
 // Layout sizes (offsetWidth/Height) ignore transforms, so this is safe mid-pan.
-function flyOverview(dur,ease){
+function flyOverview(dur,ease,padTopCells){
   if(!flyover)return;
   const wrap=document.getElementById('board-wrap'),bd=document.getElementById('board');
   const bw=bd.offsetWidth, bh=bd.offsetHeight, ww=wrap.clientWidth, wh=wrap.clientHeight;
   if(!bw||!bh||!ww||!wh)return;
   const tall=flyover.axis!=='x';
+  // HEADROOM (Jed 2026-12-18): the finale's zoom-out leaves padTopCells of empty sky above
+  // a tall board, so an Ankh perched just above the top row (+ its halo) fits in the picture.
+  const pad=(tall&&padTopCells)?padTopCells*(CELL_SIZE+CELL_GAP):0;
   // fit along the scroll axis (the long side); never enlarge
-  const k=Math.min(1, tall?wh/bh:ww/bw);
+  const k=Math.min(1, tall?wh/(bh+pad):ww/bw);
   // centre: along the axis inside the window; across it inside the board's own box
   const tx=tall?(bw-bw*k)/2:(ww-bw*k)/2;
-  const ty=tall?(wh-bh*k)/2:(bh-bh*k)/2;
+  const ty=tall?(wh-(bh+pad)*k)/2+pad*k:(bh-bh*k)/2;
   bd.style.transformOrigin='0 0';
   bd.style.transition=dur?('transform '+dur+'ms '+(ease||'ease-in-out')):'none';
   bd.style.transform='translate('+tx+'px,'+ty+'px) scale('+k+')';
@@ -12234,7 +12242,7 @@ function flyRevealThen(then){
   if(_flyRevealing)return;            // boardQuiet can re-check the win during the reveal
   _flyRevealing=true; flyLock=true;
   const myShow=showGen;
-  flyOverview(1800,'ease-in-out');
+  flyOverview(1800,'ease-in-out',levelFinale?1.5:0);   // a finale gets 1.5 cells of sky for the perch + halo
   if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },1800);   // rises once the whole tree is in view
   setTimeout(()=>{
     _flyRevealing=false;
@@ -12300,8 +12308,18 @@ function runAscension(){
     place(a,at(tr,tc,T1),CELL_SIZE*1.25*k);
   },ASC_RISE_MS+200);
 }
+// The quiet exit after a banner level's celebration: one small button, shown once the
+// fireworks clear, over whatever the camera is showing (the perched Ankh, on a finale).
+function showBannerContinue(onGo,label){
+  document.getElementById('banner-cont')?.remove();
+  const b=document.createElement('button');
+  b.id='banner-cont'; b.type='button'; b.textContent=label||TXT('cont');
+  b.onclick=()=>{ b.remove(); onGo(); };
+  document.body.appendChild(b);
+  setTimeout(()=>b.classList.add('show'),3400);                  // after the 3.2s celebration
+}
 function removeAscension(){
-  document.querySelectorAll('.asc-ankh,.asc-portal').forEach(e=>e.remove());
+  document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont').forEach(e=>e.remove());
 }
 
 // Opening cutscene: snap to the bottom view, hold, then pan upward stop by stop —
@@ -13146,8 +13164,12 @@ function playerFinish(win){
   rb.style.display=showReset?'inline-block':'none';
   rb.textContent=TXT('reset_level_btn');
   document.getElementById('pwin-btn').textContent=win?TXT('cont'):TXT('retry');
-  document.getElementById('pwin').classList.add('open');
   pwinWon=win;
+  // BANNER LEVELS END ON THE SHOW (Jed 2026-12-18): no "Well done!" card after the haloed
+  // Ankh and the fireworks — the banner plays (every win, not only a new star) and a small
+  // Continue button sits over the close-up. Stars and records were banked above as usual.
+  if(win&&levelBanner){ celebrateStar(Math.max(1,stars)); showBannerContinue(exitToGrid); return; }
+  document.getElementById('pwin').classList.add('open');
   // THE 75TH STAR (Jed 2026-11-26): the star that completes Akashic Flow queues the
   // mastery splash; it opens as the star's own celebration clears (hideCelebration).
   if(earnedNew&&!curBundle&&flowStars()>=NATIVE_LEVELS*3&&!masteryInfo()){
@@ -13189,6 +13211,7 @@ async function tryLevelFile(path){
 // End of a #try run: the normal win/lose card, and its button simply plays it again.
 function tryFinish(win){
   playing=false; Motion.claim('overlay');
+  if(win&&levelBanner){ celebrateStar(3); showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
   document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves (test run, nothing saved)'):TXT('try_again');
