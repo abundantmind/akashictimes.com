@@ -890,6 +890,21 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 #pstar-cele.open{display:flex;}
 #pstar-cele #cele-fw{position:absolute;inset:0;width:100%;height:100%;}
 #pstar-cele .celewrap{position:relative;text-align:center;animation:celepop .55s cubic-bezier(.2,1.5,.4,1) both;}
+.asc-ankh{position:absolute;z-index:40;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
+  filter:drop-shadow(0 0 6px #fff4c2) drop-shadow(0 0 14px rgba(255,210,90,.9));}
+.asc-ankh.alive{opacity:1;animation:ascSway 1.3s ease-in-out infinite;}
+.asc-ankh svg{width:100%;height:100%;display:block;}
+.asc-halo{position:absolute;left:18%;right:18%;top:-22%;height:16%;border-radius:50%;
+  border:2px solid #ffe58a;box-shadow:0 0 8px #ffe58a,0 0 16px rgba(255,220,120,.8);}
+.asc-ankh.perched{animation:ascGlow 1.6s ease-in-out infinite;}
+@keyframes ascSway{0%,100%{margin-left:-3px}50%{margin-left:3px}}
+@keyframes ascGlow{0%,100%{filter:drop-shadow(0 0 6px #fff4c2) drop-shadow(0 0 14px rgba(255,210,90,.9))}
+  50%{filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 26px rgba(255,220,120,1))}}
+.asc-portal{position:absolute;z-index:39;transform:translate(-50%,-50%) scale(.1);border-radius:50%;pointer-events:none;
+  opacity:0;transition:transform 1.2s ease-out,opacity 1.2s;
+  background:radial-gradient(circle,rgba(255,244,194,.55) 0 35%,rgba(255,215,100,.25) 55%,transparent 70%);
+  box-shadow:0 0 0 2px rgba(255,229,138,.9),0 0 24px rgba(255,215,100,.8);}
+.asc-portal.open{transform:translate(-50%,-50%) scale(1);opacity:1;}
 #pstar-cele .celesub{font-family:Georgia,serif;font-style:italic;font-size:clamp(22px,5vw,34px);color:#fff4d6;text-shadow:0 0 14px rgba(255,190,60,.8),0 2px 6px rgba(0,0,0,.7);margin-top:-18px;letter-spacing:.5px;}
 #pstar-cele .celestars{font-size:60px;letter-spacing:10px;color:#ffd76b;filter:drop-shadow(0 0 12px rgba(255,190,60,.85));margin-top:2px;}
 @keyframes celepop{0%{transform:scale(.3);opacity:0;}100%{transform:scale(1);opacity:1;}}
@@ -3231,6 +3246,11 @@ let editorFlyover=null; // level's flyover spec, persisted across flyTeardown() 
 // arch replaces "One Star Achieved" on the rainbow arc; sub sits under it. The text lives
 // IN the level file, so the same puzzle says the same thing every year — no table needed.
 let levelBanner=null;
+// ASCENSION FINALE (Jed 2026-12-18, Day 1's partridge): "finale": { "ascend": [row, col] }.
+// When the level is won, after the zoom-out, the Ankh is "resurrected" where it left the
+// board and rises — haloed — to that cell (the tree's top: its portal) and perches there
+// while the banner plays. Pure show: no gameplay reads it. Level-level field, like banner.
+let levelFinale=null;
 let _flyEditorPreview=false; // true while the editor's ▶ Play is running the flyover camera (so ⏹ Stop tears it down)
 // Which gem indices spawn. Full set by default; levels narrow it via their
 // gemTypes list (Township L1–5 use 5 colors, no Amethyst), entrance uses 0–4.
@@ -3439,7 +3459,7 @@ function openEditor(){
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5947,6 +5967,7 @@ function serializeLevel(){
   };
   if(editorFlyover)out.flyover=editorFlyover; // emit from the persisted spec, NOT the runtime camera (torn down while editing)
   if(levelBanner)out.banner=levelBanner;      // the level's own win banner survives a re-save
+  if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
   return out;
 }
 
@@ -8663,6 +8684,7 @@ function collectExitedKeys(){
     const downstreamActive=nr>=0&&nr<R&&nc>=0&&nc<C&&(board[nr][nc].active||board[nr][nc].bark);
     if(!downstreamActive){ // at the exit edge
       cd.item=null; got++;
+      lastKeyExit=[r,c];   // the ascension finale resurrects it here
       if(window.spawnFragments)spawnFragments(r,c,3,'#e8c34a'); // gold collect burst
       playerGoals.forEach(g=>{if(g.kind==='key')g.have=Math.min(g.need,g.have+1);});
     }
@@ -11980,6 +12002,8 @@ function loadLevelData(json,num){
   // survives the teardown and is emitted verbatim on Save; no editor UI edits it yet.
   editorFlyover=(json.flyover&&Array.isArray(json.flyover.stops)&&json.flyover.stops.length)?json.flyover:null;
   levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
+  levelFinale=(json.finale&&Array.isArray(json.finale.ascend)&&json.finale.ascend.length===2)?{ascend:json.finale.ascend.map(Number)}:null;
+  removeAscension();   // a new board never inherits the last one's perched Ankh
   // Populate the Multi-Stage list from the loaded spec, so re-opening a flyover level
   // (new OR shipped L18/L20) shows its stops and edits with the same tools. The JSON
   // is untouched; this is just the runtime list. Reset the window to the origin.
@@ -12211,11 +12235,50 @@ function flyRevealThen(then){
   _flyRevealing=true; flyLock=true;
   const myShow=showGen;
   flyOverview(1800,'ease-in-out');
+  if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },1800);   // rises over the hold and on into the banner
   setTimeout(()=>{
     _flyRevealing=false;
     if(showIsOver(myShow))return;       // the player left / restarted mid-reveal
     then();
   },1800+1600);                         // zoom + a beat to take the picture in
+}
+
+let lastKeyExit=null;   // [r,c] of the last Ankh collected — see collectExitedKeys
+// The haloed Ankh. Drawn in #board-wrap at the ZOOMED board's on-screen positions (the
+// reveal has finished scaling when this runs), so it lines up with the picture.
+function runAscension(){
+  removeAscension();
+  const bd=document.getElementById('board'), wrap=document.getElementById('board-wrap');
+  if(!bd||!wrap||!levelFinale)return;
+  const br=bd.getBoundingClientRect(), wr=wrap.getBoundingClientRect();
+  const k=br.width/(bd.offsetWidth||br.width);                     // the reveal's zoom factor
+  const step=(CELL_SIZE+CELL_GAP)*k, size=Math.max(18,CELL_SIZE*k*1.25);
+  const at=(r,c)=>({x:br.left-wr.left+wrap.scrollLeft+(c*(CELL_SIZE+CELL_GAP)+CELL_SIZE/2)*k,
+                    y:br.top-wr.top+wrap.scrollTop+(r*(CELL_SIZE+CELL_GAP)+CELL_SIZE/2)*k});
+  const [tr,tc]=levelFinale.ascend;
+  const [sr,sc]=lastKeyExit||[R-1,tc];                             // no exit recorded: rise from the bottom
+  const from=at(sr+0.6,sc), to=at(tr,tc);
+  // the portal: a gold ring that opens at the top cell to receive it
+  const portal=document.createElement('div');
+  portal.className='asc-portal';
+  portal.style.cssText='left:'+to.x+'px;top:'+to.y+'px;width:'+(step*1.5)+'px;height:'+(step*1.5)+'px;';
+  // the Ankh with its halo (a small gold ellipse floating above it)
+  const a=document.createElement('div');
+  a.className='asc-ankh';
+  a.style.cssText='left:'+from.x+'px;top:'+from.y+'px;width:'+size+'px;height:'+size+'px;';
+  a.innerHTML='<div class="asc-halo"></div>'+keyIconSVG(Math.round(size));
+  wrap.appendChild(portal); wrap.appendChild(a);
+  // rise: fade in where it fell, sway gently as it climbs, settle into the portal
+  requestAnimationFrame(()=>{
+    portal.classList.add('open');
+    a.classList.add('alive');
+    a.style.transition='left 2.6s cubic-bezier(.45,0,.25,1), top 2.6s cubic-bezier(.45,0,.25,1), opacity .5s';
+    a.style.left=to.x+'px'; a.style.top=to.y+'px';
+  });
+  setTimeout(()=>a.classList.add('perched'),2650);                 // halo pulse once it has arrived
+}
+function removeAscension(){
+  document.querySelectorAll('.asc-ankh,.asc-portal').forEach(e=>e.remove());
 }
 
 // Opening cutscene: snap to the bottom view, hold, then pan upward stop by stop —
@@ -13173,6 +13236,7 @@ function clearChoosing(){
   if(window.SFX)SFX.comboSpinStop();   // and a Ball+Ball whoosh still running
 }
 function exitToGrid(){
+  removeAscension();   // leaving the level takes the perched Ankh with it
   clearChoosing();   // no reticle survives leaving the board
   hintDisarm();      // leaving the board — kill the hint cycle + fuse
   stopFlowPreview(); // leaving the board — kill the loop and its idle timer
