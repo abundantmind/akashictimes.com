@@ -113,6 +113,25 @@
     nav a:hover { opacity: 1; }
     nav a.active { opacity: 1; border-bottom: 1px solid #0f0; }
 
+    /* ── Match-3 nav dropdown (Jed 2026-12-18): Pricing / Objective / Bug Report
+          live under the game's name, so Workout can sit beside it as its own item ── */
+    .navmenu { position: relative; display: inline-flex; }
+    .navmenu-btn {
+      background: transparent; border: 0; padding: 0; cursor: pointer;
+      color: #0f0; opacity: 0.7; transition: opacity 0.2s;
+      font: inherit; letter-spacing: inherit; text-transform: inherit;
+    }
+    .navmenu-btn:hover, .navmenu.open .navmenu-btn { opacity: 1; }
+    .navmenu-list {
+      position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+      min-width: 170px; list-style: none; margin: 0; padding: 4px;
+      background: #001200; border: 1px solid #0a3a0a; border-radius: 4px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.6); display: none; z-index: 1000;
+    }
+    .navmenu.open .navmenu-list { display: block; }
+    .navmenu-list a { display: block; padding: 8px 12px; white-space: nowrap; }
+    .navmenu-list a:hover { background: #002800; }
+
     /* ── Language picker (icon → scrollable dropdown) ── */
     .langpick { position: relative; display: inline-flex; }
     .langpick-btn {
@@ -255,10 +274,17 @@
   <!-- Navigation -->
   <nav>
     <a href="/" class="active" data-i18n="nav_home">Home</a>
-    <a href="/pricing/" data-i18n="nav_pricing">Pricing</a>
-    <a href="/objective/" data-i18n="nav_objective">Objective</a>
+    <!-- Match-3 dropdown: the game's own pages grouped under one item (Jed 2026-12-18) -->
+    <div class="navmenu">
+      <button class="navmenu-btn" type="button" aria-haspopup="true" aria-expanded="false">Match-3 ▾</button>
+      <div class="navmenu-list">
+        <a href="/pricing/" data-i18n="nav_pricing">Pricing</a>
+        <a href="/objective/" data-i18n="nav_objective">Objective</a>
+        <a href="https://docs.google.com/forms/d/e/1FAIpQLScgCSDp9VM766fnAswlI9hEUJ4YanJ_jBKLkcLrHCyUydqf5Q/viewform" target="_blank" rel="noopener" data-i18n="nav_bug">Bug Report</a>
+      </div>
+    </div>
+    <a href="/workout/">Workout</a>
     <a href="/history/" data-i18n="nav_history">History</a>
-    <a href="https://docs.google.com/forms/d/e/1FAIpQLScgCSDp9VM766fnAswlI9hEUJ4YanJ_jBKLkcLrHCyUydqf5Q/viewform" target="_blank" rel="noopener" data-i18n="nav_bug">Bug Report</a>
     <div class="langpick">
       <button class="langpick-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Language / Idioma / 언어">
         <svg class="langpick-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 20c0-3.4 2.5-5.8 5.5-5.8s5.5 2.4 5.5 5.8"/><path d="M16 8.5a4.2 4.2 0 0 1 0 7"/><path d="M18.7 6a7.6 7.6 0 0 1 0 12"/></svg>
@@ -309,6 +335,18 @@
 
   <!-- Persistent visitor identity (generated handle / signed-in username) — shared
        same-origin with the game so the ID minted in-game is the one we greet here. -->
+  <script>
+    // Match-3 nav dropdown — click to open (works on phones, where there is no hover);
+    // any click outside it, or Escape, closes it.
+    (function(){
+      var m=document.querySelector('.navmenu'); if(!m) return;
+      var b=m.querySelector('.navmenu-btn');
+      function set(open){ m.classList.toggle('open',open); b.setAttribute('aria-expanded',open?'true':'false'); }
+      b.addEventListener('click',function(ev){ ev.stopPropagation(); set(!m.classList.contains('open')); });
+      document.addEventListener('click',function(ev){ if(!m.contains(ev.target)) set(false); });
+      document.addEventListener('keydown',function(ev){ if(ev.key==='Escape') set(false); });
+    })();
+  </script>
   <script src="/identity.js"></script>
   <script>
     // ── i18n — EN + 한국어 + Español, shared with the game via localStorage (same origin) ──
