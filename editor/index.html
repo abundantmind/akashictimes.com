@@ -12874,7 +12874,7 @@ function updatePlayerHUD(){
   // updEditorFrame() no-ops there since #ehud/#eboost are display:none.
   if(editorSandboxPlay&&typeof updEditorFrame==='function')updEditorFrame();
   // Entrance is NOT Level 1 — Level 1 is reachable via Bundles. Distinct name.
-  document.getElementById('phud-level').textContent=entranceMode?TXT('lvl_qualifying'):TXT('lvl_prefix')+dispLevel(curLevelNum); // family number (26–50 in chapter 2)
+  document.getElementById('phud-level').textContent=entranceMode?TXT('lvl_qualifying'):dailyNum?('Day '+dailyNum):TXT('lvl_prefix')+dispLevel(curLevelNum); // family number (26–50 in chapter 2)
   // Moves count UP from 0 — no-fail model, no limit shown.
   document.getElementById('phud-moves').textContent=previewMode?moves+' / '+PREVIEW_MOVES:moves; // preview: the free moves left
   const goalEl=document.getElementById('phud-goal');
@@ -13194,6 +13194,21 @@ function tryHostOK(){
   const h=location.hostname;
   return isLocalDev()||/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
 }
+// ── 12 DAYS OF CHRISTMAS — the public daily puzzle (Jed 2026-12-18) ──────────
+// editor/index.html#daily=N plays editor/daily/day-NN.json through the same path as
+// #try (real camera, gates, finale; nothing saved — leaderboards come next). Day N
+// unlocks at local midnight on Dec 24+N (Day 1 = Dec 25 … Day 12 = Jan 5); before that
+// the link sends the visitor back to the countdown at /daily/. The dev machine (and its
+// Wi-Fi address) is never locked, so drafts can be played early.
+let dailyNum=0;                                   // the day being played (0 = not a daily)
+const DAILY_YEAR=2026;                            // the season: Dec 25 2026 → Jan 5 2027
+const dailyUnlock=n=>new Date(DAILY_YEAR,11,24+n); // local midnight; Date rolls Dec 32+ into January
+function playDaily(n){
+  if(!(n>=1&&n<=12)){ location.href='/daily/'; return; }
+  if(!tryHostOK()&&Date.now()<dailyUnlock(n).getTime()){ location.href='/daily/'; return; }   // still locked
+  dailyNum=n;
+  tryLevelFile('daily/day-'+String(n).padStart(2,'0')+'.json');
+}
 async function tryLevelFile(path){
   let json;
   try{
@@ -13211,10 +13226,10 @@ async function tryLevelFile(path){
 // End of a #try run: the normal win/lose card, and its button simply plays it again.
 function tryFinish(win){
   playing=false; Motion.claim('overlay');
-  if(win&&levelBanner){ celebrateStar(3); showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
+  if(win&&levelBanner){ celebrateStar(3); dailyNum?showBannerContinue(()=>{location.href='/daily/';}):showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
-  document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves (test run, nothing saved)'):TXT('try_again');
+  document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves'+(dailyNum?'':' (test run, nothing saved)')):TXT('try_again');
   document.getElementById('pwin-rec').textContent='';
   document.getElementById('pwin-reset').style.display='none';
   document.getElementById('pwin-btn').textContent='Play again';
@@ -13326,7 +13341,9 @@ function exitToGrid(){
 // (or hold the #dev key) get past it. Qualification + chosen path persist in
 // localStorage (this device only — no server), so returning visitors skip the
 // entrance and land on their track. Replaying it requires clearing site data.
-if(location.hash.startsWith('#try=') && tryHostOK()){
+if(location.hash.startsWith('#daily=')){
+  playDaily(parseInt(location.hash.slice(7),10));   // public daily puzzle (see playDaily)
+}else if(location.hash.startsWith('#try=') && tryHostOK()){
   tryLevelFile(decodeURIComponent(location.hash.slice(5)));   // test a level file (see tryLevelFile)
 }else if(location.hash==='#dev' || isLocalDev()){
   localStorage.setItem('akashicswaps-qualified','1'); // dev/architect bypass — localhost never re-qualifies
