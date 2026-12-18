@@ -5041,6 +5041,7 @@ function updRunBtns(){
     b.dataset.tip=b.dataset.tip||b.title; b.title=designSnap?'⏹ Stop the run first — the board on screen has been played.':b.dataset.tip; });
 }
 function stopRun(){
+  removeAscension();   // ⏹ Stop: the finale's haloed Ankh + Continue go with the run
   if(!designSnap&&!playing&&!editorSandboxPlay) return;
   // A won (or lost) sandbox run ends with playing=false but still in Play mode → leave it properly.
   if(!playing&&editorSandboxPlay) playing=true;
@@ -7088,6 +7089,7 @@ async function flyIt(){
 // writing to PlayerProgress the moment Session 24's sandbox goal-tracking
 // shipped (commit 1e2960e), live on production until this fix.
 function togglePlay(sandbox=true){
+  removeAscension();   // ▶ Play / ⏸ Pause after a win: no left-over halo over the next run's board
   // moves/cleared PERSIST across the play⇄edit toggle so an author can pause, edit
   // the grid into a specific test condition, and resume the SAME run — 3 swaps then
   // an edit then Play resumes on move #4 (Jed 2026-08-06). They reset only on a
@@ -12314,9 +12316,9 @@ function showBannerContinue(onGo,label){
   document.getElementById('banner-cont')?.remove();
   const b=document.createElement('button');
   b.id='banner-cont'; b.type='button'; b.textContent=label||TXT('cont');
-  b.onclick=()=>{ b.remove(); onGo(); };
+  b.onclick=(ev)=>{ ev.stopPropagation(); b.remove(); clearTimeout(window.__celeT); hideCelebration(); onGo(); };
   document.body.appendChild(b);
-  setTimeout(()=>b.classList.add('show'),3400);                  // after the 3.2s celebration
+  setTimeout(()=>b.classList.add('show'),1200);                  // fades in ON the rainbow screen, once the banner has landed
 }
 function removeAscension(){
   document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont').forEach(e=>e.remove());
@@ -12761,6 +12763,7 @@ function enterNativePlay(){
 
 // Shared board-scaling + mode-switch used by both normal levels and the entrance level.
 function beginPlaySession(){
+  removeAscension();   // a fresh player run starts clean
   enterNativePlay(); // must run inside the tap's user-gesture window
   fitPlayBoard();
 
@@ -13239,6 +13242,10 @@ function tryFinish(win){
 }
 function sandboxPlayerFinish(win){
   playing=false; Motion.claim('overlay');
+  // A banner level ends on its show here too (Jed 2026-12-18): rainbow banner, then the gold
+  // Continue — which ends the run (⏹ Stop), taking the halo with it. The win still proves
+  // the level for ✓ Approve.
+  if(win&&levelBanner){ celebrateStar(3); recordWinProof(); showBannerContinue(()=>{ hideCelebration(); stopRun(); }); return; }
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
   document.getElementById('pwin-msg').textContent=win?TXT('win_msg')(dispLevel(curLevelNum),moves):TXT('try_again');
