@@ -499,6 +499,12 @@ body.border-mode #board .cell:hover{box-shadow:none;}
 #seam-hover.bad{background:rgba(120,120,120,.35);box-shadow:0 0 0 1px #888;}
 /* editor: faint ghost tile so the Base layer stays paintable/visible */
 .cell.inactive{background:#241b30;opacity:.5;box-shadow:0 0 0 1px #33264a;}
+/* BARK (Jed 2026-12-18, 12 Days Day 1): a Board-layer value beside Active and Hole. To the
+   engine it IS a hole — never cleared, never matched, no goal, no clover, gems and Ankhs
+   slip around it, Dragonfly beams pass over it. It is just drawn: dark vertical grain. */
+.cell.inactive.bark,body.player-playing .cell.inactive.bark{opacity:1;border-radius:3px;
+  background:repeating-linear-gradient(90deg,#2e1b0e 0 2px,#5a3820 2px 6px,#3b2414 6px 9px,#6b4526 9px 11px);
+  box-shadow:0 0 0 1px #24140a, inset 0 0 6px rgba(0,0,0,.55);}
 /* play: inactive = a real hole — nothing but the scene shows through */
 body.player-playing .cell.inactive{background:transparent;opacity:1;box-shadow:none;border-radius:0;}
 body.player-playing .cell.inactive:hover{box-shadow:none;}
@@ -1280,6 +1286,8 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
         <div class="ptitle">Base</div>
         <button class="bbtn on" id="b-hole" onclick="setBase('inactive')"><span class="ldot" style="background:#0d0a14;box-shadow:0 0 0 1px #444"></span>Hole</button>
         <button class="bbtn" id="b-active" onclick="setBase('active')"><span class="ldot" style="background:#7F77DD"></span>Active</button>
+        <!-- Bark (Jed 2026-12-18): a hole you can see — permanent, gems slip around it -->
+        <button class="bbtn" id="b-bark" onclick="setBase('bark')"><span class="ldot" style="background:#5a3820;box-shadow:0 0 0 1px #24140a"></span>Bark</button>
       </div>
       <!-- Flow brush (Jed 2026-09-24): pick a direction, then ONE click per cell sets it.
            Replaces click-to-cycle (down→right→left→up), which took 3 clicks to reach Up.
@@ -5447,7 +5455,7 @@ function buildCellEl(r,c,dropping){
   el.className='cell';el.dataset.r=r;el.dataset.c=c;
   el.style.width=el.style.height=CELL_SIZE+'px';  // dynamic cell size (board scaling)
   const cd=board[r][c];
-  if(!cd.active){el.classList.add('inactive');}
+  if(!cd.active){el.classList.add('inactive'); if(cd.bark)el.classList.add('bark');} // bark = a hole drawn as tree bark
   // FLOW ARROWS ARE AN EDITING VIEW (Jed 2026-11-28, L55): ▶ Play with the Flow layer open
   // stayed on the arrows — no gems to play. While a run is playing the board always shows
   // gems; the Flow layer stays selected, so ⏸ Pause / ⏹ Stop brings the arrows back.
@@ -5875,7 +5883,7 @@ function serializeLevel(){
   const FL={down:'v',up:'^',left:'<',right:'>'};
   const cprops={},oprops={},sprops={}; // companion maps: Contents (crate HP), Overlay (chain/leaf HP), Source (window pair)
   const layers={
-    board:     grid(cd=>cd.active?'#':'.'),
+    board:     grid(cd=>cd.active?'#':(cd.bark?'b':'.')),   // L1: Active '#', Bark 'b', Hole '.'
     flow:      grid((cd,r,c)=>cd.active?(FL[flow[r][c]]||'v'):'.'),
     source:    grid((cd,r,c)=>{                                // L3 'I'nlet / 'D'rain / Window 'E'xit / 'R'e-entry
       if(!cd.active)return '.';
@@ -6505,7 +6513,7 @@ function setBase(v){
   selBase=v;
   paintBlockedHint();
   document.querySelectorAll('#base-pal .bbtn').forEach(b=>b.classList.remove('on'));
-  document.getElementById(v==='active'?'b-active':'b-hole').classList.add('on');
+  document.getElementById(v==='active'?'b-active':v==='bark'?'b-bark':'b-hole').classList.add('on');
   // Base is its own layer — drop the Tile-layer swatch highlights so only one
   // brush ever looks selected (the unified-selection contract, both directions).
   document.querySelectorAll('#gpal div,#pupal div,#srcpal div,#subpal div,#ovlpal div,#blkpal div,#tirepal div,#itmpal div')
@@ -6516,7 +6524,7 @@ function setBase(v){
   // then a crate click silently did nothing because layer stayed 'base'). Spell
   // that out here since it's the one persistent readout that won't get
   // overwritten by cell-hover (#sb3 shows live (col,row) on every mouseenter).
-  document.getElementById('sb1').textContent='Layer: Base ('+(v==='active'?'Active':'Hole')+') — pick a brush below to paint content again';
+  document.getElementById('sb1').textContent='Layer: Base ('+(v==='active'?'Active':v==='bark'?'Bark':'Hole')+') — pick a brush below to paint content again';
 }
 
 function setTool(t){
@@ -6684,6 +6692,7 @@ function paintCell(r,c){
   // The Undo snapshot, then the lift — so lifting the Zeer and the paint that replaced it are ONE Undo step.
   const snap=()=>{ save(); if(liftZeer)removeZeer(r,c); };
   if(layer==='base'){save();if(zeerHole)removeZeer(r,c);cd.active=(selBase==='active'); // SET to the chosen brush, not toggle
+    if(selBase==='bark')cd.bark=true; else delete cd.bark;   // Bark = a hole that shows; Active/Hole wipe it
     // A HOLE HOLDS NOTHING (Jed 2026-11-07, Akashic Window L21). Painting Hole used to keep
     // the cell's contents hidden underneath — so re-painting it Active brought back the
     // crate + clover + Empty he had just "deleted" with the row. The save never writes a
@@ -11860,6 +11869,7 @@ function loadCanonicalLayers(json){
     for(let c=0;c<C;c++){
       const active=at(L.board,r,c)==='#';
       const cell={gem:null,active,obs:null,pu:null,sub:null,item:null};
+      if(at(L.board,r,c)==='b')cell.bark=true;                // L1 Bark: an inactive cell drawn as bark
       flow[r].push(active?(FLOW_FROM[at(L.flow,r,c)]||'down'):'down');
       if(active){
         const sc=at(L.source,r,c);                            // L3 Source
