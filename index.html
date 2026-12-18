@@ -113,25 +113,6 @@
     nav a:hover { opacity: 1; }
     nav a.active { opacity: 1; border-bottom: 1px solid #0f0; }
 
-    /* ── Match-3 nav dropdown (Jed 2026-12-18): Pricing / Objective / Bug Report
-          live under the game's name, so Workout can sit beside it as its own item ── */
-    .navmenu { position: relative; display: inline-flex; }
-    .navmenu-btn {
-      background: transparent; border: 0; padding: 0; cursor: pointer;
-      color: #0f0; opacity: 0.7; transition: opacity 0.2s;
-      font: inherit; letter-spacing: inherit; text-transform: inherit;
-    }
-    .navmenu-btn:hover, .navmenu.open .navmenu-btn { opacity: 1; }
-    .navmenu-list {
-      position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
-      min-width: 170px; list-style: none; margin: 0; padding: 4px;
-      background: #001200; border: 1px solid #0a3a0a; border-radius: 4px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.6); display: none; z-index: 1000;
-    }
-    .navmenu.open .navmenu-list { display: block; }
-    .navmenu-list a { display: block; padding: 8px 12px; white-space: nowrap; }
-    .navmenu-list a:hover { background: #002800; }
-
     /* ── Language picker (icon → scrollable dropdown) ── */
     .langpick { position: relative; display: inline-flex; }
     .langpick-btn {
@@ -224,24 +205,19 @@
       background: #000;
       color: #0f0;
     }
-    /* Secondary "How to Play" button — outline, sits under the primary CTA. */
-    .cta-ghost {
-      display: inline-block;
-      padding: 13px 34px;
-      border: 1.5px solid #0a5a0a;
-      color: #0f0;
-      background: transparent;
-      font-family: 'Courier New', monospace;
-      font-size: 0.95em;
-      font-weight: bold;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      text-decoration: none;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
-      margin-bottom: 56px;
+    /* Daily Puzzle — festive red + gold, a size up from the qualify CTA. */
+    .cta-daily {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 18px 46px; margin-bottom: 22px;
+      background: #b3141c; border: 2px solid #ffd34d; border-radius: 6px; color: #ffe9a8;
+      font-family: 'Courier New', monospace; text-decoration: none; text-transform: uppercase;
+      box-shadow: 0 0 22px rgba(255,211,77,0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
     }
-    .cta-ghost:hover { border-color: #0f0; background: #001400; }
+    .cta-daily:hover { transform: scale(1.03); box-shadow: 0 0 34px rgba(255,211,77,0.6); }
+    .cta-daily .cd-title { font-size: 1.45em; font-weight: bold; letter-spacing: 0.08em; }
+    .cta-daily .cd-sub { font-size: 0.8em; letter-spacing: 0.06em; opacity: 0.9; }
+
 
     /* ── Links ── */
     .links {
@@ -273,20 +249,7 @@
 
   <!-- Navigation -->
   <nav>
-    <a href="/" class="active" data-i18n="nav_home">Home</a>
-    <!-- Match-3 dropdown: the game's own pages grouped under one item (Jed 2026-12-18) -->
-    <div class="navmenu">
-      <button class="navmenu-btn" type="button" aria-haspopup="true" aria-expanded="false">Match-3 ▾</button>
-      <div class="navmenu-list">
-        <a href="/pricing/" data-i18n="nav_pricing">Pricing</a>
-        <a href="/objective/" data-i18n="nav_objective">Objective</a>
-        <a href="https://docs.google.com/forms/d/e/1FAIpQLScgCSDp9VM766fnAswlI9hEUJ4YanJ_jBKLkcLrHCyUydqf5Q/viewform" target="_blank" rel="noopener" data-i18n="nav_bug">Bug Report</a>
-      </div>
-    </div>
-    <!-- 12 Days of Christmas daily puzzles (Jed 2026-12-18): countdown now, Day 1 opens Dec 25 -->
-    <a href="/daily/">🎄 12 Days</a>
-    <a href="/workout/">Workout</a>
-    <a href="/history/" data-i18n="nav_history">History</a>
+    <!-- Menu items are written by /sitenav.js — the one menu bar for the whole site (Jed 2026-12-18) -->
     <div class="langpick">
       <button class="langpick-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Language / Idioma / 언어">
         <svg class="langpick-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 20c0-3.4 2.5-5.8 5.5-5.8s5.5 2.4 5.5 5.8"/><path d="M16 8.5a4.2 4.2 0 0 1 0 7"/><path d="M18.7 6a7.6 7.6 0 0 1 0 12"/></svg>
@@ -295,6 +258,7 @@
       <ul class="langpick-menu" role="listbox"></ul>
     </div>
   </nav>
+  <script src="/sitenav.js"></script>
 
   <main>
     <h1 data-i18n="brand">AKASHIC SWAPS</h1>
@@ -307,29 +271,32 @@
       <span class="virtue" data-i18n="v3">Be Humble.</span>
     </div>
 
+    <!-- DAILY PUZZLE (Jed 2026-12-18) — the biggest button on the page, above the qualify CTA.
+         Goes to the /daily/ hub (countdown, or today's puzzle once it opens); the small line
+         under it is filled in by the script at the bottom of the page. -->
+    <a class="cta-daily" id="cta-daily" href="/daily/">
+      <span class="cd-title">🎄 Daily Puzzle</span>
+      <span class="cd-sub" id="cta-daily-sub">The 12 Days of Christmas</span>
+    </a>
+
     <!-- Primary CTA — Level 1 entrance (power-up training).
          Qualified visitors are greeted by their earned title instead
          (localStorage is shared with the game — same origin); the #enter
          routing already sends them straight to their track. -->
     <!-- Same tab (Jed 2026-10-27): the game is this site, not an outside link — a new
          tab per click piled up copies of the editor. -->
-    <a class="cta" id="cta-main"
+    <a class="cta" id="cta-main" style="margin-bottom:56px"
        href="./editor/index.html#enter">
       See if you qualify...
     </a>
 
-    <!-- How to Play — its own button under the primary CTA (Jed 2026-08-14). -->
-    <a class="cta-ghost" href="/how-to-play/" data-i18n="lnk_htp">How to Play</a>
-
     <!-- Secondary links -->
     <div class="links">
-      <a href="/about/" data-i18n="lnk_about">About</a>
       <!-- YouTube channel (Jed 2026-11-30) — replaced "Level Editor", which only doubled the qualify CTA -->
       <a href="https://www.youtube.com/@AkashicTimes" target="_blank" rel="noopener" data-i18n="lnk_youtube">▶ YouTube @AkashicTimes — Watch the Build</a>
       <a href="https://www.reddit.com/r/AkashicSwapsGame/" target="_blank" rel="noopener" data-i18n="lnk_reddit">r/AkashicSwapsGame — Follow the Build, Join In</a>
       <a href="/install/" data-i18n="lnk_install">📲 Install on your phone</a>
       <!-- Traffic hook (Jed 2026-12-17): free 7-minute workout, revives the retired iOS classic -->
-      <a href="/daily/">🎄 The 12 Days of Christmas — a free puzzle a day from Dec 25</a>
       <a href="/workout/">💪 Akashic 7 — Free 7-Minute Workout</a>
     </div>
   </main>
@@ -339,15 +306,19 @@
   <!-- Persistent visitor identity (generated handle / signed-in username) — shared
        same-origin with the game so the ID minted in-game is the one we greet here. -->
   <script>
-    // Match-3 nav dropdown — click to open (works on phones, where there is no hover);
-    // any click outside it, or Escape, closes it.
+    // Daily Puzzle button's small line: "Day 1 opens in 6d 13h", or "Day N — play today".
     (function(){
-      var m=document.querySelector('.navmenu'); if(!m) return;
-      var b=m.querySelector('.navmenu-btn');
-      function set(open){ m.classList.toggle('open',open); b.setAttribute('aria-expanded',open?'true':'false'); }
-      b.addEventListener('click',function(ev){ ev.stopPropagation(); set(!m.classList.contains('open')); });
-      document.addEventListener('click',function(ev){ if(!m.contains(ev.target)) set(false); });
-      document.addEventListener('keydown',function(ev){ if(ev.key==='Escape') set(false); });
+      var el=document.getElementById('cta-daily-sub'); if(!el) return;
+      var YEAR=2026, unlock=function(n){ return new Date(YEAR,11,24+n); };   // keep in step with /daily/
+      function tick(){
+        var now=new Date(), open=0;
+        for(var n=1;n<=12;n++) if(now>=unlock(n)) open=n;
+        if(open>=12&&now>=unlock(13)){ el.textContent='The 12 Days of Christmas'; return; }
+        if(open){ el.textContent='Day '+open+' is open — play today'; return; }
+        var ms=unlock(1)-now, d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4);
+        el.textContent='12 Days of Christmas · Day 1 in '+(d?d+'d ':'')+h+'h '+m+'m';
+      }
+      tick(); setInterval(tick,30000);
     })();
   </script>
   <script src="/identity.js"></script>
