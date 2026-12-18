@@ -205,9 +205,9 @@
       background: #000;
       color: #0f0;
     }
-    /* Daily Puzzle — festive red + gold, a size up from the qualify CTA. */
+    /* Daily Puzzle — red + gold, a size up from the qualify CTA. */
     .cta-daily {
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      display: inline-block; font-size: 1.45em; font-weight: bold; letter-spacing: 0.08em;
       padding: 18px 46px; margin-bottom: 22px;
       background: #b3141c; border: 2px solid #ffd34d; border-radius: 6px; color: #ffe9a8;
       font-family: 'Courier New', monospace; text-decoration: none; text-transform: uppercase;
@@ -215,8 +215,6 @@
       transition: transform 0.15s, box-shadow 0.15s;
     }
     .cta-daily:hover { transform: scale(1.03); box-shadow: 0 0 34px rgba(255,211,77,0.6); }
-    .cta-daily .cd-title { font-size: 1.45em; font-weight: bold; letter-spacing: 0.08em; }
-    .cta-daily .cd-sub { font-size: 0.8em; letter-spacing: 0.06em; opacity: 0.9; }
 
 
     /* ── Links ── */
@@ -272,12 +270,8 @@
     </div>
 
     <!-- DAILY PUZZLE (Jed 2026-12-18) — the biggest button on the page, above the qualify CTA.
-         Goes to the /daily/ hub (countdown, or today's puzzle once it opens); the small line
-         under it is filled in by the script at the bottom of the page. -->
-    <a class="cta-daily" id="cta-daily" href="/daily/">
-      <span class="cd-title">🎄 Daily Puzzle</span>
-      <span class="cd-sub" id="cta-daily-sub">The 12 Days of Christmas</span>
-    </a>
+         Plain on purpose: it never needs changing when a seasonal event ends. -->
+    <a class="cta-daily" href="/puzzle/">🧩 Daily Puzzle</a>
 
     <!-- Primary CTA — Level 1 entrance (power-up training).
          Qualified visitors are greeted by their earned title instead
@@ -301,26 +295,10 @@
     </div>
   </main>
 
-  <footer>#BeCCH &nbsp;|&nbsp; #TimeToBeCCH &nbsp;|&nbsp; #GridCCH &nbsp;|&nbsp; <a href="/privacy/" data-i18n="lnk_privacy">Privacy</a></footer>
+  <footer>“Be curious. Be confident. Be humble.” ~AbundantMind, circa 2005 &nbsp;|&nbsp; <a href="/privacy/" data-i18n="lnk_privacy">Privacy</a></footer>
 
   <!-- Persistent visitor identity (generated handle / signed-in username) — shared
        same-origin with the game so the ID minted in-game is the one we greet here. -->
-  <script>
-    // Daily Puzzle button's small line: "Day 1 opens in 6d 13h", or "Day N — play today".
-    (function(){
-      var el=document.getElementById('cta-daily-sub'); if(!el) return;
-      var YEAR=2026, unlock=function(n){ return new Date(YEAR,11,24+n); };   // keep in step with /daily/
-      function tick(){
-        var now=new Date(), open=0;
-        for(var n=1;n<=12;n++) if(now>=unlock(n)) open=n;
-        if(open>=12&&now>=unlock(13)){ el.textContent='The 12 Days of Christmas'; return; }
-        if(open){ el.textContent='Day '+open+' is open — play today'; return; }
-        var ms=unlock(1)-now, d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4);
-        el.textContent='12 Days of Christmas · Day 1 in '+(d?d+'d ':'')+h+'h '+m+'m';
-      }
-      tick(); setInterval(tick,30000);
-    })();
-  </script>
   <script src="/identity.js"></script>
   <script>
     // ── i18n — EN + 한국어 + Español, shared with the game via localStorage (same origin) ──
