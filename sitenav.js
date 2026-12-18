@@ -25,7 +25,8 @@
   // Events: the seasonal one first, then the every-day puzzle.
   var EVENT = [
     { href: '/daily/',  label: '🎄 12 Days of Christmas' },
-    { href: '/puzzle/', label: '🧩 Daily Puzzle' }
+    { href: '/puzzle/', label: '🧩 Daily Puzzle' },
+    { href: '/leaderboard/', label: '🏆 Leaderboard' }   // today's Daily Puzzle leaders
   ];
   // The top-level items after the menus.
   var TOP = [
