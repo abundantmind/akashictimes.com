@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- NATIVE FEEL (Jed 2026-07-17): no pinch zoom, edge-to-edge behind notches -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <meta name="theme-color" content="#000000"/>
+  <title>Akashic Times — History, Phase 3</title>
+
+  <!-- ── SEO (Jed 2026-07-20) — long-tail: match-3 you can BUILD, no lives, no move limit ── -->
+  <meta name="description" content="A free match-3 you actually build. No lives, no move limits — play handcrafted levels in your browser, make your own, and follow the game being built in public."/>
+  <link rel="canonical" href="https://akashictimes.com/history/phase3/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="Akashic Swaps"/>
+  <meta property="og:title" content="Akashic Swaps — The Match-3 You Build Yourself"/>
+  <meta property="og:description" content="Free browser match-3 with no lives and no move limit. Play handcrafted levels, build your own, follow the build in public."/>
+  <meta property="og:url" content="https://akashictimes.com/"/>
+  <meta property="og:image" content="https://akashictimes.com/og-image.jpg"/>
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Akashic Swaps — The Match-3 You Build Yourself"/>
+  <meta name="twitter:description" content="Free browser match-3 with no lives and no move limit. Play, then build your own levels."/>
+  <meta name="twitter:image" content="https://akashictimes.com/og-image.jpg"/>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Akashic Swaps",
+    "url": "https://akashictimes.com/",
+    "image": "https://akashictimes.com/og-image.jpg",
+    "description": "A free browser match-3 with no lives and no move limit. Play handcrafted levels, build your own with the level editor, and follow the game being built in public.",
+    "genre": ["Puzzle", "Match 3"],
+    "gamePlatform": ["Web Browser", "Android", "iOS"],
+    "applicationCategory": "Game",
+    "operatingSystem": "Any",
+    "inLanguage": ["en", "ko"],
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
+  <!-- Plausible analytics — privacy-first, no cookie banner -->
+  <!-- Requires free account activation at plausible.io (Architect action) -->
+  <script defer data-domain="akashictimes.com" src="https://plausible.io/js/script.js"></script>
+
+  <!-- Unmoatable Analytics — cookieless; no-ops on localhost; SPA routing tracked automatically -->
+  <script defer src="https://ingest.unmoatable.com/pa.js" data-site-id="pa_spZhTchqubt2"></script>
+
+  <!-- Unpinchable on iOS Safari tabs: gesture events are Safari's only pinch hook -->
+  <script>['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();},{passive:false});});</script>
+
+  <!-- PWA: add-to-home-screen app identity + instant-open offline shell -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Akashic">
+  <script>(function(){if(!('serviceWorker' in navigator))return;var h=location.hostname;if(h==='akashictimes.com'||h.endsWith('.akashictimes.com')){navigator.serviceWorker.register('/sw.js').catch(function(){});}else{navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}).catch(function(){});if(window.caches&&caches.keys)caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});}).catch(function(){});}})();</script>
+
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Native-feel surface (kill the web-isms, Jed 2026-07-17) ──
+       pan-only touch = no pinch/double-tap zoom; no rubber-band; no tap flash.
+       Text selection stays ON here — the landing is a readable document. */
+    html { touch-action: pan-x pan-y; overscroll-behavior: none; }
+    body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+           padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+    /* ── Base ── */
+    body {
+      font-family: 'Courier New', monospace;
+      background: #000;
+      color: #0f0;
+      min-height: 100vh;
+      min-height: 100dvh; /* real visible height on mobile (vh line = fallback) */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── Korean mode — language selection drives the type/appearance ──
+       Hangul needs a Gothic stack (Courier New has no Korean glyphs and
+       falls back inconsistently); uppercase + wide tracking are Latin
+       tricks that do nothing good to Korean, so both relax under ko. */
+    html[lang="ko"] body { font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
+    html[lang="ko"] h1 { letter-spacing: 0.04em; font-weight: 800; }
+    html[lang="ko"] nav { text-transform: none; letter-spacing: 0.05em; }
+    html[lang="ko"] .cta { font-family: inherit; text-transform: none; letter-spacing: 0.04em; }
+    html[lang="ko"] .tagline, html[lang="ko"] .virtue { letter-spacing: 0.02em; }
+
+    /* ── Nav ── */
+    nav {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      padding: 18px 24px;
+      border-bottom: 1px solid #0a3a0a;
+      font-size: 0.85em;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    nav a {
+      color: #0f0;
+      text-decoration: none;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+    }
+    nav a:hover { opacity: 1; }
+    nav a.active { opacity: 1; border-bottom: 1px solid #0f0; }
+
+    /* ── Language picker (icon → scrollable dropdown) ── */
+    .langpick { position: relative; display: inline-flex; }
+    .langpick-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: transparent; border: 1px solid #0a3a0a; border-radius: 3px;
+      color: #0f0; opacity: 0.7; cursor: pointer;
+      font-family: 'Courier New', monospace; font-size: 1em;
+      letter-spacing: 0.1em; padding: 3px 8px; text-transform: uppercase;
+      transition: opacity 0.2s;
+    }
+    .langpick-btn:hover { opacity: 1; }
+    .langpick-ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .langpick-menu {
+      position: absolute; top: calc(100% + 6px); right: 0;
+      min-width: 168px; max-height: 200px; overflow-y: auto;
+      list-style: none; margin: 0; padding: 4px;
+      background: #001200; border: 1px solid #0a3a0a; border-radius: 4px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.6); display: none; z-index: 1000;
+      text-transform: none;
+    }
+    .langpick.open .langpick-menu { display: block; }
+    .langpick-menu li {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      cursor: pointer; color: #0f0; opacity: 0.65; white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+    .langpick-menu li:hover { opacity: 1; background: #002800; }
+    .langpick-menu li[aria-selected="true"] { opacity: 1; background: #052f05; }
+    .lp-code { font-weight: bold; width: 2.2em; }
+    .lp-name { flex: 1; }
+    .lp-flag { font-size: 1.05em; }
+
+    /* ── Hero ── */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 24px 80px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: clamp(2.5em, 8vw, 4.5em);
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+      margin-bottom: 12px;
+    }
+
+    .tagline {
+      font-size: clamp(0.9em, 2.5vw, 1.15em);
+      opacity: 0.5;
+      letter-spacing: 0.06em;
+      margin-bottom: 48px;
+    }
+
+    /* ── Virtues ── */
+    .virtues {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 56px;
+    }
+    .virtue {
+      font-size: clamp(1em, 3vw, 1.5em);
+      opacity: 0.8;
+    }
+    .virtue::before { content: "◆ "; font-size: 0.6em; vertical-align: middle; }
+
+    /* ── CTA ── */
+    .cta {
+      display: inline-block;
+      padding: 16px 40px;
+      border: 2px solid #0f0;
+      color: #000;
+      background: #0f0;
+      font-family: 'Courier New', monospace;
+      font-size: 1.1em;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      margin-bottom: 18px;
+    }
+    .cta:hover {
+      background: #000;
+      color: #0f0;
+    }
+    /* Secondary "How to Play" button — outline, sits under the primary CTA. */
+    .cta-ghost {
+      display: inline-block;
+      padding: 13px 34px;
+      border: 1.5px solid #0a5a0a;
+      color: #0f0;
+      background: transparent;
+      font-family: 'Courier New', monospace;
+      font-size: 0.95em;
+      font-weight: bold;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 56px;
+    }
+    .cta-ghost:hover { border-color: #0f0; background: #001400; }
+
+    /* ── Links ── */
+    .links {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.9em;
+      opacity: 0.6;
+      margin-bottom: 56px;
+    }
+    .links a { color: #0f0; text-decoration: underline; }
+    .links a:hover { opacity: 1; }
+
+    /* ── Footer ── */
+    footer {
+      padding: 20px 24px;
+      font-size: 0.75em;
+      opacity: 0.35;
+      letter-spacing: 0.1em;
+      border-top: 1px solid #0a3a0a;
+      width: 100%;
+      text-align: center;
+    }
+    footer a { color: #0f0; text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <!-- Archive strip — this is a preserved snapshot of the landing page as it shipped
+       on 2026-12-18 (before the Match-3 / Workout nav reorg), not the live landing -->
+  <div style="width:100%;text-align:center;padding:8px 24px;font-size:0.75em;letter-spacing:0.12em;
+              background:#031a03;color:#0f0;opacity:0.8;border-bottom:1px solid #0a3a0a;">
+    ARCHIVE · PHASE 3 — THE MARKETPLACE ERA · PRESERVED 2026-12-18 · <a href="/history/" style="color:#0f0;">ALL PHASES</a>
+  </div>
+
+  <!-- Navigation -->
+  <nav>
+    <a href="/" class="active" data-i18n="nav_home">Home</a>
+    <a href="/pricing/" data-i18n="nav_pricing">Pricing</a>
+    <a href="/objective/" data-i18n="nav_objective">Objective</a>
+    <a href="/history/" data-i18n="nav_history">History</a>
+    <a href="https://docs.google.com/forms/d/e/1FAIpQLScgCSDp9VM766fnAswlI9hEUJ4YanJ_jBKLkcLrHCyUydqf5Q/viewform" target="_blank" rel="noopener" data-i18n="nav_bug">Bug Report</a>
+    <div class="langpick">
+      <button class="langpick-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Language / Idioma / 언어">
+        <svg class="langpick-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 20c0-3.4 2.5-5.8 5.5-5.8s5.5 2.4 5.5 5.8"/><path d="M16 8.5a4.2 4.2 0 0 1 0 7"/><path d="M18.7 6a7.6 7.6 0 0 1 0 12"/></svg>
+        <span class="langpick-cur">EN</span>
+      </button>
+      <ul class="langpick-menu" role="listbox"></ul>
+    </div>
+  </nav>
+
+  <main>
+    <h1 data-i18n="brand">AKASHIC SWAPS</h1>
+    <p class="tagline" data-i18n="tagline">The Record of Creator Action</p>
+
+    <!-- BeCCH virtues — core identity, preserved -->
+    <div class="virtues">
+      <span class="virtue" data-i18n="v1">Be Curious.</span>
+      <span class="virtue" data-i18n="v2">Be Confident.</span>
+      <span class="virtue" data-i18n="v3">Be Humble.</span>
+    </div>
+
+    <!-- Primary CTA — Level 1 entrance (power-up training).
+         Qualified visitors are greeted by their earned title instead
+         (localStorage is shared with the game — same origin); the #enter
+         routing already sends them straight to their track. -->
+    <!-- Same tab (Jed 2026-10-27): the game is this site, not an outside link — a new
+         tab per click piled up copies of the editor. -->
+    <a class="cta" id="cta-main"
+       href="./editor/index.html#enter">
+      See if you qualify...
+    </a>
+
+    <!-- How to Play — its own button under the primary CTA (Jed 2026-08-14). -->
+    <a class="cta-ghost" href="/how-to-play/" data-i18n="lnk_htp">How to Play</a>
+
+    <!-- Secondary links -->
+    <div class="links">
+      <a href="/about/" data-i18n="lnk_about">About</a>
+      <!-- YouTube channel (Jed 2026-11-30) — replaced "Level Editor", which only doubled the qualify CTA -->
+      <a href="https://www.youtube.com/@AkashicTimes" target="_blank" rel="noopener" data-i18n="lnk_youtube">▶ YouTube @AkashicTimes — Watch the Build</a>
+      <a href="https://www.reddit.com/r/AkashicSwapsGame/" target="_blank" rel="noopener" data-i18n="lnk_reddit">r/AkashicSwapsGame — Follow the Build, Join In</a>
+      <a href="/install/" data-i18n="lnk_install">📲 Install on your phone</a>
+      <!-- Traffic hook (Jed 2026-12-17): free 7-minute workout, revives the retired iOS classic -->
+      <a href="/workout/">💪 Akashic 7 — Free 7-Minute Workout</a>
+    </div>
+  </main>
+
+  <footer>#BeCCH &nbsp;|&nbsp; #TimeToBeCCH &nbsp;|&nbsp; #GridCCH &nbsp;|&nbsp; <a href="/privacy/" data-i18n="lnk_privacy">Privacy</a></footer>
+
+  <!-- Persistent visitor identity (generated handle / signed-in username) — shared
+       same-origin with the game so the ID minted in-game is the one we greet here. -->
+  <script src="/identity.js"></script>
+  <script>
+    // ── i18n — EN + 한국어 + Español, shared with the game via localStorage (same origin) ──
+    (function(){
+      var I18N={
+        en:{nav_home:'Home',nav_pricing:'Pricing',nav_objective:'Objective',nav_history:'History',nav_bug:'Bug Report',
+            brand:'AKASHIC SWAPS',
+            tagline:'The Record of Creator Action',
+            v1:'Be Curious.',v2:'Be Confident.',v3:'Be Humble.',
+            cta:'See if you qualify...',hi_arch:'Hello, Architect',hi_exp:'Hello, Explorer',hi_back:'Welcome back',
+            lnk_htp:'How to Play',lnk_about:'About',
+            lnk_youtube:'▶ YouTube @AkashicTimes — Watch the Build',
+            lnk_reddit:'r/AkashicSwapsGame — Follow the Build, Join In',
+            lnk_install:'📲 Install on your phone',lnk_privacy:'Privacy'},
+        ko:{nav_home:'홈',nav_pricing:'요금',nav_objective:'목표',nav_history:'히스토리',nav_bug:'버그 신고',
+            brand:'아카식 스왑스',
+            tagline:'창작자 행동의 기록',
+            v1:'호기심 있게.',v2:'자신 있게.',v3:'겸손하게.',
+            cta:'자격이 있는지 확인해 보세요...',hi_arch:'안녕하세요, 설계자님',hi_exp:'안녕하세요, 탐험가님',hi_back:'다시 오신 것을 환영합니다',
+            lnk_htp:'플레이 방법',lnk_about:'소개',
+            lnk_youtube:'▶ YouTube @AkashicTimes — 개발 과정 보기',
+            lnk_reddit:'r/AkashicSwapsGame — 개발 과정을 지켜보고 함께하세요',
+            lnk_install:'📲 폰에 설치하기',lnk_privacy:'개인정보처리방침'},
+        // Español (neutral / es-419) — needs a native-speaker tone pass before public reliance
+        es:{nav_home:'Inicio',nav_pricing:'Precios',nav_objective:'Objetivo',nav_history:'Historia',nav_bug:'Reportar error',
+            brand:'AKASHIC SWAPS',
+            tagline:'El Registro de la Acción del Creador',
+            v1:'Sé curioso.',v2:'Sé confiado.',v3:'Sé humilde.',
+            cta:'Descubre si calificas...',hi_arch:'Hola, Arquitecto',hi_exp:'Hola, Explorador',hi_back:'Bienvenido de nuevo',
+            lnk_htp:'Cómo jugar',lnk_about:'Acerca de',
+            lnk_youtube:'▶ YouTube @AkashicTimes — Mira el desarrollo',
+            lnk_reddit:'r/AkashicSwapsGame — Sigue el desarrollo, únete',
+            lnk_install:'📲 Instala en tu teléfono',lnk_privacy:'Privacidad'}
+      };
+      // ── shared language picker (icon → scrollable dropdown; scales to N langs) ──
+      var LANGS=[
+        {code:'en',label:'EN',name:'English',flag:'🇬🇧'},
+        {code:'ko',label:'KO',name:'한국어',flag:'🇰🇷'},
+        {code:'es',label:'ES',name:'Español',flag:'🇪🇸'}
+      ];
+      var LANG;
+      try{LANG=localStorage.getItem('akashicswaps-lang')
+        ||(function(){var n=(navigator.language||'').slice(0,2);return n==='ko'?'ko':n==='es'?'es':'en';})();}catch(e){LANG='en';}
+      function apply(){
+        var d=I18N[LANG]||I18N.en;
+        document.documentElement.lang=LANG;
+        document.querySelectorAll('[data-i18n]').forEach(function(el){
+          var v=d[el.dataset.i18n];if(v!==undefined)el.textContent=v;
+        });
+        refreshPickers();
+        // CTA: qualified visitors get greeted BY NAME, in their language — the
+        // persistent identity (signed-in username, else generated handle) survives
+        // whichever path they took (Jed 2026-08-12). Unqualified → the qualify CTA.
+        var cta=d.cta;
+        try{
+          if(localStorage.getItem('akashicswaps-qualified')==='1'){
+            var who=window.AkashicID?AkashicID.name():'';
+            // KO puts the name first with the 님 honorific; EN/ES append after a comma.
+            cta=who?(LANG==='ko'?(who+'님, '+d.hi_back):(d.hi_back+', '+who)):d.hi_back;
+          }
+        }catch(e){/* storage blocked — keep the default CTA */}
+        document.getElementById('cta-main').textContent=cta;
+      }
+      function menuHTML(){return LANGS.map(function(l){return '<li role="option" data-lang="'+l.code+'" tabindex="0">'
+        +'<span class="lp-code">'+l.label+'</span><span class="lp-name">'+l.name+'</span><span class="lp-flag">'+l.flag+'</span></li>';}).join('');}
+      function closeMenus(){var o=document.querySelectorAll('.langpick.open');for(var i=0;i<o.length;i++){o[i].classList.remove('open');o[i].querySelector('.langpick-btn').setAttribute('aria-expanded','false');}}
+      function refreshPickers(){
+        var cur=null;for(var i=0;i<LANGS.length;i++){if(LANGS[i].code===LANG)cur=LANGS[i];}if(!cur)cur=LANGS[0];
+        var picks=document.querySelectorAll('.langpick');
+        for(var j=0;j<picks.length;j++){
+          var lab=picks[j].querySelector('.langpick-cur');if(lab)lab.textContent=cur.label;
+          var lis=picks[j].querySelectorAll('li[data-lang]');
+          for(var k=0;k<lis.length;k++){lis[k].setAttribute('aria-selected',lis[k].dataset.lang===LANG?'true':'false');}
+        }
+      }
+      function pick(code){LANG=code;try{localStorage.setItem('akashicswaps-lang',LANG);}catch(e){}apply();}
+      document.querySelectorAll('.langpick').forEach(function(p){
+        var menu=p.querySelector('.langpick-menu'),btn=p.querySelector('.langpick-btn');
+        menu.innerHTML=menuHTML();
+        btn.addEventListener('click',function(ev){ev.stopPropagation();var open=p.classList.contains('open');closeMenus();if(!open){p.classList.add('open');btn.setAttribute('aria-expanded','true');}});
+        menu.addEventListener('click',function(ev){var li=ev.target.closest('li[data-lang]');if(!li)return;pick(li.dataset.lang);closeMenus();});
+      });
+      document.addEventListener('click',closeMenus);
+      document.addEventListener('keydown',function(ev){if(ev.key==='Escape')closeMenus();});
+      apply();
+    })();
+  </script>
+
+</body>
+</html>

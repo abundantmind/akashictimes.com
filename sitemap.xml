@@ -31,6 +31,11 @@
     <priority>0.3</priority>
   </url>
   <url>
+    <loc>https://akashictimes.com/history/phase3/</loc>
+    <lastmod>2026-12-18</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://akashictimes.com/privacy/</loc>
     <lastmod>2026-07-20</lastmod>
     <priority>0.2</priority>
