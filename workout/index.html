@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- NATIVE FEEL: no pinch zoom, edge-to-edge behind notches (same as the rest of the site) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <meta name="theme-color" content="#000000"/>
+  <title>Akashic 7 — The 7-Minute Workout</title>
+
+  <!-- ── SEO — traffic hook page (Jed 2026-12-17): free 7-minute workout, revives the retired iOS classic ── -->
+  <meta name="description" content="The classic 12-move, 7-minute workout. 30 seconds work, 10 seconds rest, a voice coach and a heartbeat. Free, no sign-up, runs in your browser."/>
+  <link rel="canonical" href="https://akashictimes.com/workout/"/>
+  <meta property="og:title" content="Akashic 7 — The 7-Minute Workout"/>
+  <meta property="og:description" content="12 moves. 30 seconds each. Voice coach + heartbeat. Free, in your browser."/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://akashictimes.com/workout/"/>
+  <meta property="og:image" content="https://akashictimes.com/og-image.jpg"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+
+  <!-- Unmoatable Analytics — cookieless; no-ops on localhost -->
+  <script defer src="https://ingest.unmoatable.com/pa.js" data-site-id="pa_spZhTchqubt2"></script>
+
+  <!-- Unpinchable on iOS Safari tabs -->
+  <script>['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();},{passive:false});});</script>
+
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { touch-action: pan-x pan-y; overscroll-behavior: none; }
+
+    /* ── Base — the site's terminal aesthetic (black + phosphor green, Courier) ── */
+    body {
+      font-family: 'Courier New', monospace;
+      background: #000;
+      color: #0f0;
+      min-height: 100dvh;
+      -webkit-tap-highlight-color: transparent;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    /* ── Nav (matches about/ pricing/) ── */
+    nav {
+      width: 100%; display: flex; justify-content: center; gap: 32px;
+      padding: 18px 24px; border-bottom: 1px solid #0a3a0a;
+      font-size: 0.85em; letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    nav a { color: #0f0; text-decoration: none; opacity: 0.7; }
+    nav a:hover, nav a.active { opacity: 1; }
+    nav a.active { border-bottom: 1px solid #0f0; }
+
+    /* ── Workout panel ── */
+    main { width: 100%; max-width: 520px; padding: 20px 18px 40px; display: flex; flex-direction: column; gap: 14px; }
+    h1 { font-size: 1.1em; letter-spacing: 0.25em; text-transform: uppercase; text-align: center; opacity: 0.85; }
+
+    .phase { text-align: center; letter-spacing: 0.3em; font-size: 0.85em; text-transform: uppercase; opacity: 0.8; min-height: 1.2em; }
+    .phase.work { color: #7f7; opacity: 1; text-shadow: 0 0 8px #0f0; }
+    .exname { text-align: center; font-size: 1.6em; font-weight: bold; letter-spacing: 0.04em; min-height: 1.3em; }
+    .count { text-align: center; font-size: 0.8em; opacity: 0.6; letter-spacing: 0.15em; }
+
+    /* The stage: a 2D silhouette doing one rep, looped */
+    .stage {
+      /* capped by viewport height so Start/Pause stays on screen on phones */
+      width: 100%; max-width: 44dvh; margin: 0 auto; aspect-ratio: 1 / 1; border: 1px solid #0a3a0a; border-radius: 6px;
+      background: radial-gradient(circle at 50% 45%, #021a02 0%, #000 75%);
+      position: relative; overflow: hidden;
+    }
+    .stage svg { width: 100%; height: 100%; display: block; }
+    .stage.resting svg { opacity: 0.45; }
+    /* Big countdown laid over the figure */
+    .clock {
+      /* top-LEFT: the step-up figure stands tall on the right side of the stage */
+      position: absolute; top: 10px; left: 14px; font-size: 2.6em; font-weight: bold;
+      text-shadow: 0 0 10px #0f0; font-variant-numeric: tabular-nums;
+    }
+
+    /* Interval progress + whole-workout progress */
+    .bar { height: 6px; background: #031503; border: 1px solid #0a3a0a; border-radius: 3px; overflow: hidden; }
+    .bar > div { height: 100%; width: 0%; background: #0f0; box-shadow: 0 0 8px #0f0; }
+    .bar.total > div { background: #0a6a0a; box-shadow: none; }
+    .meta { display: flex; justify-content: space-between; font-size: 0.75em; opacity: 0.6; letter-spacing: 0.1em; }
+
+    /* Controls */
+    .controls { display: flex; gap: 10px; justify-content: center; margin-top: 4px; }
+    button {
+      font-family: inherit; font-size: 1em; letter-spacing: 0.15em; text-transform: uppercase;
+      background: transparent; color: #0f0; border: 1px solid #0f0; border-radius: 4px;
+      padding: 12px 22px; cursor: pointer;
+    }
+    button.primary { background: #0f0; color: #000; font-weight: bold; min-width: 9em; }
+    button:disabled { opacity: 0.3; cursor: default; }
+
+    /* The 12-move list, current one highlighted */
+    ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; font-size: 0.8em; margin-top: 6px; }
+    ol li { opacity: 0.45; }
+    ol li.done { opacity: 0.25; text-decoration: line-through; }
+    ol li.now { opacity: 1; text-shadow: 0 0 6px #0f0; }
+    .note { font-size: 0.7em; opacity: 0.45; text-align: center; line-height: 1.5; }
+    .note a { color: #0f0; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/about/">About</a>
+    <a href="/workout/" class="active">Workout</a>
+  </nav>
+
+  <main>
+    <h1>Akashic 7 · 7-Minute Workout</h1>
+
+    <div class="phase" id="phase">Ready when you are</div>
+    <div class="exname" id="exname">Jumping Jacks</div>
+    <div class="count" id="count">12 moves · 30s work · 10s rest</div>
+
+    <div class="stage resting" id="stage">
+      <svg id="fig" viewBox="0 -24 200 214" aria-label="Exercise demonstration"></svg>
+      <div class="clock" id="clock">0:30</div>
+    </div>
+
+    <div class="bar" id="ibar"><div></div></div>
+    <div class="bar total" id="tbar"><div></div></div>
+    <div class="meta"><span id="elapsed">0:00</span><span id="remaining">-8:00</span></div>
+
+    <div class="controls">
+      <button class="primary" id="go">Start</button>
+      <button id="reset" disabled>Reset</button>
+    </div>
+
+    <ol id="list"></ol>
+
+    <p class="note">Turn your sound up — a voice coach calls every interval over the heartbeat.<br/>
+      Check with a doctor before starting any new exercise. Brought to you by <a href="/">Akashic Swaps</a>.</p>
+  </main>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   AKASHIC 7 — v1.00
+   The classic 12-move "7-minute workout": 10s get-ready, then 12 × (30s work),
+   with a 10s rest between moves. Voice cues via the browser's speech engine,
+   the site's "thwump thwump" heartbeat looping under everything.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── Timing constants (seconds) ── */
+const PREP = 10, WORK = 30, REST = 10;
+
+/* ── Pose model ──────────────────────────────────────────────────────────
+   A figure is 11 points in SVG units (ground at y=186, head ~y=40 standing).
+   N = near-side limb (drawn bright), F = far-side limb (drawn dim) — for
+   side views that gives depth; front views set front:true so both are bright. */
+function P(head, neck, hip, eN, hN, eF, hF, kN, fN, kF, fF) {
+  return { head, neck, hip, eN, hN, eF, hF, kN, fN, kF, fF };
+}
+/* Copy a pose and override some joints — keeps keyframes short */
+const mod = (pose, o) => Object.assign({}, pose, o);
+
+/* Shared standing pose (side view, facing right) */
+const STAND = P([100,40],[100,60],[100,112], [104,86],[106,110], [96,86],[94,110], [102,149],[102,186], [98,149],[98,186]);
+
+/* Push-up up/down + the rotation frame (side plank, top arm raised) */
+const PU_UP   = P([162,114],[146,124],[100,150], [150,155],[148,184], [146,155],[144,184], [70,166],[36,184], [68,166],[34,184]);
+const PU_DOWN = P([164,158],[146,164],[100,170], [128,170],[148,184], [126,170],[144,184], [70,177],[36,184], [68,177],[34,184]);
+const PU_ROT  = mod(PU_UP, { head:[160,112], eF:[147,98], hF:[148,72] });
+
+/* ── The 12 moves, in the classic order ──
+   frames: keyframes played ping-pong (A→B→…→B→A) once per `period` seconds = one rep.
+   prop: scenery drawn behind the figure (wall / chair). */
+const MOVES = [
+  { name: 'Jumping Jacks', period: 1.1, front: true, frames: [
+      P([100,40],[100,60],[100,112], [112,86],[114,112], [88,86],[86,112], [106,149],[107,186], [94,149],[93,186]),
+      P([100,40],[100,60],[100,112], [124,40],[116,16],  [76,40],[84,16],   [116,149],[128,186], [84,149],[72,186]) ] },
+
+  { name: 'Wall Sit', period: 3, prop: 'wall', frames: [
+      P([74,60],[72,78],[72,134], [86,106],[104,128], [84,106],[102,128], [112,134],[112,186], [110,134],[110,186]),
+      P([74,61],[72,79],[72,135], [86,107],[104,129], [84,107],[102,129], [112,135],[112,186], [110,135],[110,186]) ] },
+
+  { name: 'Push-Ups', period: 2.2, frames: [ PU_UP, PU_DOWN ] },
+
+  { name: 'Abdominal Crunch', period: 2, frames: [
+      P([20,172],[38,178],[88,180], [42,160],[28,166], [40,162],[26,168], [116,152],[136,184], [114,152],[134,184]),
+      P([44,134],[52,150],[88,180], [64,138],[50,136], [62,140],[48,138], [116,152],[136,184], [114,152],[134,184]) ] },
+
+  { name: 'Step-Up onto Chair', period: 2.6, prop: 'chairR', frames: [
+      mod(STAND, { head:[84,40], neck:[84,60], hip:[84,112], eN:[88,86], hN:[92,110], eF:[80,86], hF:[78,110], kN:[86,149], fN:[86,186], kF:[84,149], fF:[84,186] }),
+      P([98,47],[96,66],[92,118], [104,90],[112,108], [88,92],[84,114], [124,110],[126,140], [90,154],[86,186]),
+      P([130,-6],[130,14],[130,66], [134,40],[138,64], [126,40],[122,64], [132,103],[132,140], [128,103],[128,140]) ] },
+
+  { name: 'Squat', period: 2.4, frames: [
+      mod(STAND, { eN:[118,62], hN:[140,62], eF:[116,64], hF:[138,64] }),
+      P([114,77],[106,94],[76,142], [126,96],[148,96], [124,98],[146,98], [114,144],[104,186], [112,144],[102,186]) ] },
+
+  { name: 'Triceps Dip on Chair', period: 2.4, prop: 'chairL', frames: [
+      P([88,78],[84,96],[90,146], [82,118],[80,140], [80,118],[78,140], [138,150],[146,186], [136,150],[144,186]),
+      P([93,103],[88,120],[92,170], [64,124],[80,140], [62,124],[78,140], [138,166],[146,186], [136,166],[144,186]) ] },
+
+  { name: 'Plank', period: 3, frames: [
+      P([166,140],[148,146],[100,162], [148,184],[172,184], [145,184],[169,184], [68,173],[36,184], [66,173],[34,184]),
+      P([166,139],[148,145],[100,160], [148,184],[172,184], [145,184],[169,184], [68,172],[36,184], [66,172],[34,184]) ] },
+
+  { name: 'High Knees Running in Place', period: 0.7, front: true, frames: [
+      P([100,38],[100,58],[100,110], [114,80],[108,62], [88,86],[88,110], [106,147],[107,186], [90,122],[92,156]),
+      P([100,38],[100,58],[100,110], [112,86],[112,110], [86,80],[92,62], [110,122],[108,156], [94,147],[93,186]) ] },
+
+  { name: 'Lunge', period: 2.6, frames: [
+      mod(STAND, { eN:[110,88], hN:[102,108], eF:[108,88], hF:[100,108] }),
+      P([100,60],[98,80],[96,132], [108,106],[100,126], [106,106],[98,126], [128,146],[130,186], [86,170],[60,184]) ] },
+
+  { name: 'Push-Up and Rotation', period: 3.6, frames: [ PU_DOWN, PU_UP, PU_ROT ] },
+
+  { name: 'Side Plank', period: 3, frames: [
+      P([168,118],[150,130],[100,155], [150,158],[170,184], [150,104],[150,80], [68,170],[35,184], [66,170],[33,184]),
+      P([168,119],[150,131],[100,159], [150,158],[170,184], [150,105],[150,81], [68,172],[35,184], [66,172],[33,184]) ] },
+];
+
+/* ── Build the timeline: list of segments {kind, move, start, dur} ── */
+const SEGS = [];
+(function buildTimeline() {
+  let t = 0;
+  SEGS.push({ kind: 'prep', move: 0, start: t, dur: PREP }); t += PREP;
+  MOVES.forEach((m, i) => {
+    SEGS.push({ kind: 'work', move: i, start: t, dur: WORK }); t += WORK;
+    if (i < MOVES.length - 1) { SEGS.push({ kind: 'rest', move: i + 1, start: t, dur: REST }); t += REST; }
+  });
+})();
+const TOTAL = SEGS[SEGS.length - 1].start + WORK;   // 480 s
+
+/* ── Voice cues: absolute times → what to say (+ chimes) ──
+   prep:  0 "Get ready. First up, X."  7/8/9 "3, 2, 1"
+   work:  0 chime   15 "Halfway home."  27/28/29 "3, 2, 1"
+   rest:  0 "Next up, X."  7/8/9 "3, 2, 1"
+   end:   chime + "Workout complete." */
+const CUES = [];
+SEGS.forEach(s => {
+  const name = MOVES[s.move].name;
+  const cd = s.dur - 3;   // countdown starts 3s before the interval closes
+  if (s.kind === 'prep') CUES.push({ t: s.start, say: `Get ready. First up: ${name}.` });
+  if (s.kind === 'rest') CUES.push({ t: s.start, say: `Next up: ${name}.`, chime: 'low' });
+  if (s.kind === 'work') {
+    CUES.push({ t: s.start, chime: 'high' });
+    CUES.push({ t: s.start + WORK / 2, say: 'Halfway home.' });
+  }
+  ['3', '2', '1'].forEach((n, k) => CUES.push({ t: s.start + cd + k, say: n, urgent: true }));
+});
+CUES.push({ t: TOTAL, say: 'Workout complete. Nice work.', chime: 'high' });
+CUES.sort((a, b) => a.t - b.t);
+
+/* ══════════════ AUDIO ══════════════ */
+let actx = null, bedGain = null, bedSrc = null, bedBuf = null;
+const BED_LEVEL = 0.55, BED_DUCK = 0.22;   // heartbeat level, and while the coach talks
+
+/* Create the audio graph + start the heartbeat loop. Must run inside a tap (iOS). */
+async function startBed() {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    bedGain = actx.createGain(); bedGain.gain.value = BED_LEVEL; bedGain.connect(actx.destination);
+  }
+  if (actx.state === 'suspended') await actx.resume();
+  if (!bedBuf) {
+    const r = await fetch('thwump-loop.wav');        // 1.034 s seamless loop of the site bed
+    bedBuf = await actx.decodeAudioData(await r.arrayBuffer());
+  }
+  if (!bedSrc) {
+    bedSrc = actx.createBufferSource(); bedSrc.buffer = bedBuf; bedSrc.loop = true;
+    bedSrc.connect(bedGain); bedSrc.start();
+  }
+}
+function stopBed() { if (bedSrc) { try { bedSrc.stop(); } catch (e) {} bedSrc = null; } }
+
+/* Smoothly move the heartbeat level (ducking under speech) */
+function bedTo(v) { if (bedGain) bedGain.gain.setTargetAtTime(v, actx.currentTime, 0.08); }
+
+/* Short synthesized bell — 'high' = go, 'low' = rest */
+function chime(kind) {
+  if (!actx) return;
+  const f = kind === 'high' ? 880 : 587, now = actx.currentTime;
+  [1, 2].forEach((h, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = f * h; o.type = 'sine';
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(i ? 0.08 : 0.3, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+    o.connect(g); g.connect(actx.destination); o.start(now); o.stop(now + 1);
+  });
+}
+
+/* Speech coach — picks an English voice once; countdown numbers pre-empt anything queued */
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find(v => /en[-_]US/i.test(v.lang) && /Samantha|Google US|Aria|Jenny/i.test(v.name))
+       || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function say(text, urgent) {
+  if (!('speechSynthesis' in window)) return;
+  if (urgent) speechSynthesis.cancel();     // keep "3, 2, 1" on the beat
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.rate = 1.0; u.pitch = 1.0;
+  u.onstart = () => bedTo(BED_DUCK);
+  u.onend = u.onerror = () => bedTo(BED_LEVEL);
+  speechSynthesis.speak(u);
+}
+
+/* ══════════════ FIGURE DRAWING ══════════════ */
+const svg = document.getElementById('fig');
+const NS = 'http://www.w3.org/2000/svg';
+
+/* Scenery props, drawn dim behind the figure */
+const PROPS = {
+  wall:   '<rect x="38" y="-24" width="26" height="210" fill="#063306"/>',
+  chairR: '<g fill="none" stroke="#0a5a0a" stroke-width="5" stroke-linecap="round"><path d="M112 140 H160 M114 140 V186 M158 140 V186 M158 140 V92"/></g>',
+  chairL: '<g fill="none" stroke="#0a5a0a" stroke-width="5" stroke-linecap="round"><path d="M30 140 H78 M32 140 V186 M76 140 V186 M32 140 V92"/></g>',
+};
+
+/* Lerp two points */
+const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+/* Pose at phase p∈[0,1): ping-pong through the keyframes with eased segments */
+function poseAt(move, p) {
+  const f = move.frames;
+  if (f.length === 1) return f[0];
+  const seq = f.concat(f.slice(1, -1).reverse());     // A B C → A B C B (then wraps to A)
+  const n = seq.length, x = p * n, i = Math.floor(x) % n;
+  const t = (1 - Math.cos((x - Math.floor(x)) * Math.PI)) / 2;   // ease-in-out
+  const a = seq[i], b = seq[(i + 1) % n], out = {};
+  for (const k in a) out[k] = L(a[k], b[k], t);
+  return out;
+}
+
+/* Render one frame of the silhouette */
+function draw(move, pose) {
+  const dim = move.front ? '#0f0' : '#0a7a0a';         // far limbs dimmer in side views
+  const seg = (a, b, c, w) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const limb = (a, b, c, col) => seg(a, b, col, 10) + seg(b, c, col, 9);
+  svg.innerHTML =
+    (PROPS[move.prop] || '') +
+    '<line x1="0" y1="187" x2="200" y2="187" stroke="#0a3a0a" stroke-width="2"/>' +
+    `<g filter="url(#glow)">` +
+      limb(pose.hip, pose.kF, pose.fF, dim) + limb(pose.neck, pose.eF, pose.hF, dim) +   // far side first
+      seg(pose.neck, pose.hip, '#0f0', 16) +                                             // torso
+      limb(pose.hip, pose.kN, pose.fN, '#0f0') + limb(pose.neck, pose.eN, pose.hN, '#0f0') +
+      // head pushed 25% further out along neck→head so it reads as a head, not a shoulder lump
+      `<circle cx="${pose.neck[0] + (pose.head[0] - pose.neck[0]) * 1.25}" cy="${pose.neck[1] + (pose.head[1] - pose.neck[1]) * 1.25}" r="11" fill="#0f0"/>` +
+    `</g>` +
+    '<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+}
+
+/* ══════════════ STATE + LOOP ══════════════ */
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+let running = false, finished = false;
+let elapsed = 0;          // workout seconds elapsed (excludes paused time)
+let lastNow = 0;          // performance.now() at the previous tick
+let cueIdx = 0;           // next cue to fire
+let wakeLock = null;
+
+/* Build the move list once */
+$('list').innerHTML = MOVES.map((m, i) => `<li id="li${i}">${String(i + 1).padStart(2, '0')} ${m.name}</li>`).join('');
+
+/* Which segment is `t` seconds into the workout? */
+function segAt(t) { for (let i = SEGS.length - 1; i >= 0; i--) if (t >= SEGS[i].start) return SEGS[i]; return SEGS[0]; }
+
+/* Advance the clock + fire any due cues. Runs on a 100 ms interval so cues
+   still fire if rAF is throttled. */
+function tick() {
+  if (!running) return;
+  const now = performance.now();
+  elapsed += (now - lastNow) / 1000; lastNow = now;
+  while (cueIdx < CUES.length && CUES[cueIdx].t <= elapsed) {
+    const c = CUES[cueIdx++];
+    if (c.chime) chime(c.chime);
+    if (c.say) say(c.say, c.urgent);
+  }
+  if (elapsed >= TOTAL) finish();
+}
+
+/* Paint UI + figure every animation frame */
+function render() {
+  const t = Math.min(elapsed, TOTAL), s = segAt(t), m = MOVES[s.move];
+  const inSeg = t - s.start, left = s.dur - inSeg;
+
+  if (finished) {
+    $('phase').textContent = 'Done'; $('phase').className = 'phase work';
+    $('exname').textContent = 'Workout complete'; $('count').textContent = '12 of 12 · nice work';
+    $('clock').textContent = '0:00';
+  } else {
+    $('phase').textContent = { prep: 'Get ready', work: 'Work', rest: 'Rest · next up' }[s.kind];
+    $('phase').className = 'phase' + (s.kind === 'work' ? ' work' : '');
+    $('exname').textContent = m.name;
+    $('count').textContent = `Exercise ${s.move + 1} of ${MOVES.length}`;
+    $('clock').textContent = fmt(left);
+  }
+  $('ibar').firstElementChild.style.width = (finished ? 100 : inSeg / s.dur * 100) + '%';
+  $('tbar').firstElementChild.style.width = (t / TOTAL * 100) + '%';
+  $('elapsed').textContent = fmt(t); $('remaining').textContent = '-' + fmt(TOTAL - t);
+
+  // Move list highlighting
+  MOVES.forEach((_, i) => {
+    $('li' + i).className = (finished || i < s.move) ? 'done' : (i === s.move ? 'now' : '');
+  });
+  // Before the first tap, invite rather than command
+  if (!running && elapsed === 0) $('phase').textContent = 'Ready when you are';
+
+  // Figure: animates during work (one rep per period, looped); frozen on frame A otherwise
+  const working = running && s.kind === 'work' && !finished;
+  $('stage').classList.toggle('resting', !working);
+  draw(m, working ? poseAt(m, (inSeg % m.period) / m.period) : m.frames[0]);
+
+  requestAnimationFrame(render);
+}
+
+/* Keep the phone screen awake while working out (where supported) */
+async function holdWake() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+function dropWake() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') holdWake(); });
+
+/* ── Controls ── */
+async function start() {
+  if (finished) reset();
+  running = true; lastNow = performance.now();
+  $('go').textContent = 'Pause'; $('reset').disabled = false;
+  // Fire the t=0 cue synchronously inside the tap so iOS unlocks speech
+  tick();
+  if ('speechSynthesis' in window) speechSynthesis.resume();
+  holdWake();
+  try { await startBed(); } catch (e) { console.warn('heartbeat failed', e); }
+}
+function pause() {
+  running = false; $('go').textContent = 'Resume';
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (actx) actx.suspend();
+  dropWake();
+}
+function finish() {
+  running = false; finished = true; elapsed = TOTAL;
+  $('go').textContent = 'Again';
+  setTimeout(() => { stopBed(); dropWake(); }, 4000);   // let the last words land over the beat
+}
+function reset() {
+  running = false; finished = false; elapsed = 0; cueIdx = 0;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  stopBed(); dropWake();
+  $('go').textContent = 'Start'; $('reset').disabled = true;
+  $('phase').textContent = 'Ready when you are';
+}
+
+$('go').onclick = () => (running ? pause() : start());
+$('reset').onclick = reset;
+
+setInterval(tick, 100);
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
