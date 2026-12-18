@@ -11217,10 +11217,20 @@ function celebrateStar(n){
   const label=levelBanner?escHtml(levelBanner.arch):TXT('cele_head')(n)+' '+TXT('cele_achieved'); // e.g. "One Star Achieved"
   const sub=(levelBanner&&levelBanner.sub)?'<div class="celesub">'+escHtml(levelBanner.sub)+'</div>':'';
   wrap.innerHTML=celeArcSVG(label)+sub+'<div class="celestars">'+'★'.repeat(n)+'</div>';
+  // Centre over the PICTURE, not the window (Jed 2026-12-18): in the editor the board sits
+  // off-centre between panels of different widths, so the arch landed half a cell to the left.
+  wrap.style.left=(celeCenterX()-window.innerWidth/2)+'px';   // 'left', not transform: the pop-in animation owns transform
   document.getElementById('pstar-cele').classList.add('open');
   startFireworks(document.getElementById('cele-fw'));
   clearTimeout(window.__celeT);
   window.__celeT=setTimeout(hideCelebration,3200); // auto-reveal the win overlay beneath; tap dismisses early
+}
+// The x the celebration centres on: the perched Ankh (a finale), else the board's window.
+function celeCenterX(){
+  const el=document.querySelector('.asc-ankh')||document.getElementById('board-wrap');
+  if(!el)return window.innerWidth/2;
+  const b=el.getBoundingClientRect();
+  return b.width?b.left+b.width/2:window.innerWidth/2;
 }
 function hideCelebration(){
   document.getElementById('pstar-cele').classList.remove('open');
@@ -12340,6 +12350,7 @@ function showBannerContinue(onGo,label){
   document.getElementById('banner-cont')?.remove();
   const b=document.createElement('button');
   b.id='banner-cont'; b.type='button'; b.textContent=label||TXT('cont');
+  b.style.left=celeCenterX()+'px';                                // under the arch, which centres on the picture
   b.onclick=(ev)=>{ ev.stopPropagation(); b.remove(); clearTimeout(window.__celeT); hideCelebration(); onGo(); };
   document.body.appendChild(b);
   setTimeout(()=>b.classList.add('show'),1200);                  // fades in ON the rainbow screen, once the banner has landed
