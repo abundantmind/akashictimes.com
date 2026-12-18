@@ -5795,7 +5795,11 @@ function boardCounts(){
   let clover=0,key=0,egg=0,crate=0,tire=0,shedeh=0,fog=0,honey=0;
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){
     const cd=board[r][c]; if(!cd||!cd.active)continue;
-    if(!isSolid(r,c)&&cd.sub!=='clover')clover++;
+    // EVERY CELL THAT CAN EVER GROW CLOVER (Jed 2026-12-18, Day 1 clip): crates, fog, honey and
+    // Zeers are solid at the start but open ground once cleared, so they count too — leaving
+    // them out let the plant goal close with their cells still bare. Only a generator is
+    // permanent. (Bark and holes aren't active, so they never count.)
+    if(!isGen(r,c)&&cd.sub!=='clover')clover++;
     if(cd.item==='key')key++;
     if(cd.item==='egg')egg++;
     if(isCrate(r,c))crate++;                       // any-HP crate cell = one to clear
