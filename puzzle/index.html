@@ -50,6 +50,13 @@
     .today.none .name { color: #0f0; opacity: 0.7; }
 
     .next { font-size: 0.85em; opacity: 0.7; margin-bottom: 26px; }
+    .lbh { font-size: 0.9em; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.8; margin-bottom: 10px; }
+    .board { margin-bottom: 26px; font-size: 0.9em; }
+    .board table { margin: 0 auto; border-collapse: collapse; min-width: 300px; }
+    .board th { opacity: 0.6; font-weight: normal; padding: 4px 10px; border-bottom: 1px solid #0a3a0a; }
+    .board td { padding: 4px 10px; }
+    .board td:nth-child(2) { text-align: left; }
+    .board .empty { opacity: 0.6; }
     .note { font-size: 0.75em; opacity: 0.45; line-height: 1.6; }
     .note a { color: #0f0; }
   </style>
@@ -69,8 +76,12 @@
 
     <p class="next" id="next"></p>
 
+    <!-- Today's leaderboard (db/025): fewest moves, then fewest boosters, then fastest -->
+    <h2 class="lbh">Today's leaderboard</h2>
+    <div id="board" class="board">Loading…</div>
+
     <p class="note">One new puzzle every day, the same board for everyone.<br>
-      Leaderboard coming soon. Looking for Christmas? <a href="/daily/">The 12 Days of Christmas</a>.</p>
+      Ranked by fewest moves, then fewest boosters, then time. Looking for Christmas? <a href="/daily/">The 12 Days of Christmas</a>.</p>
   </main>
 
   <script>
@@ -95,6 +106,26 @@
           card.className='today none';
           card.innerHTML='<div class="name">Today\u2019s puzzle is on its way — check back soon.</div>';
         });
+
+      // Today's board, read straight from the database (the read is open to everyone;
+      // the publishable key is the same one the game ships with — RLS is the boundary).
+      var SB='https://eodepykfvphrsuvlasum.supabase.co', KEY='sb_publishable_ofI9efm2CEvJiQ-qRt5NvA_FesTRmax';
+      var boardEl=document.getElementById('board');
+      function fmt(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+      fetch(SB+'/rest/v1/rpc/daily_board',{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({p_date:today,p_limit:10})})
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(rows){
+          if(!rows.length){ boardEl.innerHTML='<div class="empty">No finishers yet today. Be the first.</div>'; return; }
+          var t=document.createElement('table'), h=t.insertRow();
+          ['#','Player','Moves','Boosters','Time'].forEach(function(x){ var th=document.createElement('th'); th.textContent=x; h.appendChild(th); });
+          rows.forEach(function(row){
+            var tr=t.insertRow();
+            [row.rank,row.display_name,row.moves,row.boosters||'—',fmt(row.seconds)].forEach(function(v){ tr.insertCell().textContent=v; });
+          });
+          boardEl.innerHTML=''; boardEl.appendChild(t);
+        })
+        .catch(function(){ boardEl.innerHTML='<div class="empty">The leaderboard is not open yet.</div>'; });
 
       // countdown to tomorrow's puzzle (local midnight)
       var el=document.getElementById('next');
