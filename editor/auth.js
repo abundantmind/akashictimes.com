@@ -338,6 +338,24 @@ const AkashicAuth = {
     return true;
   },
 
+  // ── DAILY PUZZLE LEADERBOARD (db/025, Jed 2026-12-18) ───────────────────────
+  // submitDaily records a win (the server keeps the player's best run of the day)
+  // and returns {my_rank, players}; null when there is no signed-in user (off
+  // production, where no anonymous user is minted) or the call fails.
+  async submitDaily(date, moves, boosters, seconds){
+    if(!this.user) return null;
+    const { data, error } = await supabase.rpc('submit_daily_result',
+      { p_date: date, p_moves: moves, p_boosters: boosters, p_seconds: seconds });
+    if(error){ console.warn('[auth] daily submit failed', error.message); return null; }
+    return (data && data[0]) || null;
+  },
+  // The day's top N, plus the caller's own row when it falls outside them.
+  async dailyBoard(date, limit){
+    const { data, error } = await supabase.rpc('daily_board', { p_date: date, p_limit: limit || 10 });
+    if(error){ console.warn('[auth] daily board failed', error.message); return null; }
+    return data || [];
+  },
+
   // ── MASTERY + ERASE STARS (db/018, Jed 2026-11-26) ──────────────────────────
   // 75/75 on Akashic Flow is permanent: record_mastery() stamps the first time the
   // cloud's BEST stars add up to 75 and returns {mastered_at, rank}. The device's rows

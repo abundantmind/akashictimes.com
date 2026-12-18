@@ -886,6 +886,13 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 @keyframes starpulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.28);opacity:.55;}}
 
 /* ── Star-earned celebration (rainbow arc text + fireworks canvas) ── */
+/* Daily Puzzle board on the win card (Jed 2026-12-18) */
+.dlb-you{margin:10px 0 6px;font-weight:700;color:#ffe58a;}
+table.dlb{margin:6px auto 0;border-collapse:collapse;font-size:13px;min-width:260px;}
+table.dlb th{font-weight:600;opacity:.7;padding:3px 8px;border-bottom:1px solid rgba(255,255,255,.2);}
+table.dlb td{padding:3px 8px;text-align:center;}
+table.dlb td:nth-child(2){text-align:left;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+table.dlb tr.me td{color:#ffe58a;font-weight:700;}
 #pstar-cele{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:320;overflow:hidden;background:rgba(8,6,14,.35);}
 #pstar-cele.open{display:flex;}
 #pstar-cele #cele-fw{position:absolute;inset:0;width:100%;height:100%;}
@@ -12828,7 +12835,7 @@ function beginPlaySession(){
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
   playerMode=true; playing=false;
   flyWindow(); // flyover levels: fixed camera window (after playerMode is set; clears on normal levels)
-  moves=0; cleared=0; resetCreepClock(); // FRESH player run — zero the move counter. togglePlay() PERSISTS moves
+  moves=0; cleared=0; resetCreepClock(); window.__runT0=0;   // __runT0: Daily Puzzle clock, set on the first move // FRESH player run — zero the move counter. togglePlay() PERSISTS moves
   // (for the editor's pause→edit→resume), so the player entry must reset it here or a
   // stale count carries into the next level (Jed 2026-08-07: L9 opened at Moves=10 and kept climbing).
   window.runMaxSeq=0; // star canon: best PU-sequence of THIS run (feeds ★3: 3-chain)
@@ -12913,6 +12920,7 @@ function goalBells(){
   if(ring)SFX.goalBell();
 }
 function updatePlayerHUD(){
+  if(moves>0&&!window.__runT0)window.__runT0=Date.now();   // the Daily Puzzle clock starts with the first move
   syncCreeperGoals();   // fog/honey "need" = cleared + still on the board, before anything reads it
   goalBells();   // ring before a possible win (the last goal met still gets its bell)
   // A goal may have just been met by whatever called us — end it here rather than
@@ -13301,7 +13309,49 @@ function tryFinish(win){
   document.getElementById('pwin-btn').textContent='Play again';
   document.getElementById('pwin-btn').onclick=function(){ location.reload(); };
   document.getElementById('pwin').classList.add('open');
+  if(win&&puzzleDate) dailyPuzzleResult();   // record the run, then list the day's board on this card
   if(win) celebrateStar(3);        // the fireworks, with no real star behind them
+}
+// DAILY PUZZLE LEADERBOARD (Jed 2026-12-18, db/025): send moves / boosters / seconds,
+// then draw the day's top 10 (and the player's own row) under the win message.
+// Ranking: fewest moves, then fewest boosters, then fastest. No server (off
+// production, or the table not there yet) → the card simply says so.
+async function dailyPuzzleResult(){
+  const secs=window.__runT0?Math.max(0,Math.round((Date.now()-window.__runT0)/1000)):0;
+  const boosters=window.runBoosterCount||0;
+  const msg=document.getElementById('pwin-msg');
+  msg.textContent='Solved in '+moves+' moves · '+fmtSecs(secs)+(boosters?' · '+boosters+' booster'+(boosters>1?'s':''):' · no boosters');
+  const box=document.getElementById('pwin-rec');
+  box.textContent='Checking the leaderboard…';
+  const A=window.AkashicAuth;
+  for(let i=0;i<20&&A&&!A.ready;i++) await new Promise(r=>setTimeout(r,250));   // the session may still be loading
+  const mine=A?await A.submitDaily(puzzleDate,moves,boosters,secs):null;
+  const rows=A?await A.dailyBoard(puzzleDate,10):null;
+  if(!rows){ box.textContent='Leaderboard unavailable right now.'; return; }
+  box.innerHTML='';
+  if(mine&&mine.my_rank){
+    const h=document.createElement('div'); h.className='dlb-you';
+    h.textContent='You are #'+mine.my_rank+' of '+mine.players+' today';
+    box.appendChild(h);
+  }else if(!A.user){
+    const h=document.createElement('div'); h.className='dlb-you';
+    h.textContent='(Not signed in on this device, so this run is not on the board.)';
+    box.appendChild(h);
+  }
+  box.appendChild(dailyBoardTable(rows));
+}
+// "1:07" style time
+function fmtSecs(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+// The board as a small table: rank · name · moves · boosters · time (the player's row lit).
+function dailyBoardTable(rows){
+  const t=document.createElement('table'); t.className='dlb';
+  const hd=t.insertRow(); ['#','Player','Moves','Boosters','Time'].forEach(x=>{ const th=document.createElement('th'); th.textContent=x; hd.appendChild(th); });
+  if(!rows.length){ const r=t.insertRow(); const c=r.insertCell(); c.colSpan=5; c.textContent='No finishers yet. You could be first.'; }
+  rows.forEach(row=>{
+    const r=t.insertRow(); if(row.is_me) r.className='me';
+    [row.rank, row.display_name, row.moves, row.boosters||'—', fmtSecs(row.seconds)].forEach(v=>{ r.insertCell().textContent=v; });
+  });
+  return t;
 }
 function sandboxPlayerFinish(win){
   playing=false; Motion.claim('overlay');
