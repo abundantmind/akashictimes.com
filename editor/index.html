@@ -884,6 +884,7 @@ body.player-playing #bpanel{display:flex;flex-direction:column;flex:1 1 0;min-wi
 #pstar-cele.open{display:flex;}
 #pstar-cele #cele-fw{position:absolute;inset:0;width:100%;height:100%;}
 #pstar-cele .celewrap{position:relative;text-align:center;animation:celepop .55s cubic-bezier(.2,1.5,.4,1) both;}
+#pstar-cele .celesub{font-family:Georgia,serif;font-style:italic;font-size:clamp(22px,5vw,34px);color:#fff4d6;text-shadow:0 0 14px rgba(255,190,60,.8),0 2px 6px rgba(0,0,0,.7);margin-top:-18px;letter-spacing:.5px;}
 #pstar-cele .celestars{font-size:60px;letter-spacing:10px;color:#ffd76b;filter:drop-shadow(0 0 12px rgba(255,190,60,.85));margin-top:2px;}
 @keyframes celepop{0%{transform:scale(.3);opacity:0;}100%{transform:scale(1);opacity:1;}}
 /* ── Mastery splash (75/75 Akashic Flow, Jed 2026-11-26): over the win overlay, under the star fireworks ── */
@@ -3217,6 +3218,11 @@ let selBase='inactive'; // Base brush: 'active' or 'inactive'(Hole) — click ce
 // serializeLevel() emits these directly (the objectives slice of the canonical object).
 let editorObjectives=[];
 let editorFlyover=null; // level's flyover spec, persisted across flyTeardown() so Save preserves it
+// A level may carry its OWN win banner (Jed 2026-12-18, 12 Days of Christmas):
+//   "banner": { "arch": "A Partridge in a Pear Tree", "sub": "The First Day of Christmas" }
+// arch replaces "One Star Achieved" on the rainbow arc; sub sits under it. The text lives
+// IN the level file, so the same puzzle says the same thing every year — no table needed.
+let levelBanner=null;
 let _flyEditorPreview=false; // true while the editor's ▶ Play is running the flyover camera (so ⏹ Stop tears it down)
 // Which gem indices spawn. Full set by default; levels narrow it via their
 // gemTypes list (Township L1–5 use 5 colors, no Amethyst), entrance uses 0–4.
@@ -3425,7 +3431,7 @@ function openEditor(){
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;renderObjectives(); // fresh board starts with no goals, no flyover
+  editorObjectives=[];editorFlyover=null;levelBanner=null;renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5932,6 +5938,7 @@ function serializeLevel(){
     objectives,
   };
   if(editorFlyover)out.flyover=editorFlyover; // emit from the persisted spec, NOT the runtime camera (torn down while editing)
+  if(levelBanner)out.banner=levelBanner;      // the level's own win banner survives a re-save
   return out;
 }
 
@@ -11108,6 +11115,7 @@ function hideStarSplash(){document.getElementById('pstar-splash').classList.remo
 
 // Rainbow text bent along an upward arc (a rainbow shape), fill = 7-stop gradient.
 function celeArcSVG(text){
+  const fs=Math.max(28,Math.min(52,Math.round(52*18/Math.max(18,text.length)))); // long titles shrink to stay on the arc
   return '<svg viewBox="0 0 640 250" width="min(90vw,640px)" style="overflow:visible">'
     +'<defs>'
     +'<linearGradient id="rbwg" x1="0" y1="0" x2="1" y2="0">'
@@ -11119,15 +11127,17 @@ function celeArcSVG(text){
     +'<feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="#000" flood-opacity="0.55"/></filter>'
     +'</defs>'
     +'<path id="celearc" d="M 40 205 Q 320 25 600 205" fill="none"/>'
-    +'<text font-family="system-ui,Segoe UI,Roboto,sans-serif" font-size="52" font-weight="800" '
+    +'<text font-family="system-ui,Segoe UI,Roboto,sans-serif" font-size="'+fs+'" font-weight="800" '
     +'fill="url(#rbwg)" filter="url(#rbwsh)" letter-spacing="1">'
     +'<textPath href="#celearc" startOffset="50%" text-anchor="middle">'+text+'</textPath></text>'
     +'</svg>';
 }
 function celebrateStar(n){
   const wrap=document.getElementById('cele-wrap');
-  const label=TXT('cele_head')(n)+' '+TXT('cele_achieved'); // e.g. "One Star Achieved" / "별 하나 획득!"
-  wrap.innerHTML=celeArcSVG(label)+'<div class="celestars">'+'★'.repeat(n)+'</div>';
+  // A level with its own banner (12 Days) shows that instead of "One Star Achieved".
+  const label=levelBanner?escHtml(levelBanner.arch):TXT('cele_head')(n)+' '+TXT('cele_achieved'); // e.g. "One Star Achieved"
+  const sub=(levelBanner&&levelBanner.sub)?'<div class="celesub">'+escHtml(levelBanner.sub)+'</div>':'';
+  wrap.innerHTML=celeArcSVG(label)+sub+'<div class="celestars">'+'★'.repeat(n)+'</div>';
   document.getElementById('pstar-cele').classList.add('open');
   startFireworks(document.getElementById('cele-fw'));
   clearTimeout(window.__celeT);
@@ -11942,6 +11952,7 @@ function loadLevelData(json,num){
   // the L20/L23 regression from the canonical re-save (Jed 2026-08-05). editorFlyover
   // survives the teardown and is emitted verbatim on Save; no editor UI edits it yet.
   editorFlyover=(json.flyover&&Array.isArray(json.flyover.stops)&&json.flyover.stops.length)?json.flyover:null;
+  levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
   // Populate the Multi-Stage list from the loaded spec, so re-opening a flyover level
   // (new OR shipped L18/L20) shows its stops and edits with the same tools. The JSON
   // is untouched; this is just the runtime list. Reset the window to the origin.
