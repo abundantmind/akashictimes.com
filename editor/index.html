@@ -12916,7 +12916,7 @@ function updatePlayerHUD(){
   // updEditorFrame() no-ops there since #ehud/#eboost are display:none.
   if(editorSandboxPlay&&typeof updEditorFrame==='function')updEditorFrame();
   // Entrance is NOT Level 1 — Level 1 is reachable via Bundles. Distinct name.
-  document.getElementById('phud-level').textContent=entranceMode?TXT('lvl_qualifying'):dailyNum?('Day '+dailyNum):TXT('lvl_prefix')+dispLevel(curLevelNum); // family number (26–50 in chapter 2)
+  document.getElementById('phud-level').textContent=entranceMode?TXT('lvl_qualifying'):dailyNum?('Day '+dailyNum):puzzleDate?'Daily Puzzle':TXT('lvl_prefix')+dispLevel(curLevelNum); // family number (26–50 in chapter 2)
   // Moves count UP from 0 — no-fail model, no limit shown.
   document.getElementById('phud-moves').textContent=previewMode?moves+' / '+PREVIEW_MOVES:moves; // preview: the free moves left
   const goalEl=document.getElementById('phud-goal');
@@ -13251,13 +13251,29 @@ function playDaily(n){
   dailyNum=n;
   tryLevelFile('daily/day-'+String(n).padStart(2,'0')+'.json');
 }
+// ── DAILY PUZZLE — a new puzzle every day (Jed 2026-12-18) ──────────────────
+// editor/index.html#puzzle plays TODAY's puzzle; #puzzle=YYYY-MM-DD plays that day's.
+// Each day is one file, editor/puzzle/YYYY-MM-DD.json (dated by the visitor's own local
+// day), played through the same path as #try / #daily. A future date sends the visitor
+// back to /puzzle/ (the dev machine can play ahead, to test). Scores come with the leaderboard.
+let puzzleDate='';                                // the day being played ('' = not a daily puzzle)
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function playPuzzle(date){
+  const today=ymd(new Date());
+  if(!date)date=today;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(date>today&&!tryHostOK())){ location.href='/puzzle/'; return; }   // malformed, or not out yet
+  puzzleDate=date;
+  tryLevelFile('puzzle/'+date+'.json');
+}
 async function tryLevelFile(path){
   let json;
   try{
     const resp=await fetch(path,{cache:'no-cache'});   // always the file as it is on disk now
     if(!resp.ok) throw new Error('http '+resp.status);
     json=await resp.json();
-  }catch(e){ alert('Could not load '+path+' ('+e.message+')'); return; }
+  }catch(e){
+    if(puzzleDate){ location.href='/puzzle/'; return; }   // no puzzle file for that day: back to the puzzle page
+    alert('Could not load '+path+' ('+e.message+')'); return; }
   tryMode=true;
   // No renderBundles() here: auth.js repaints the level grid whenever #pgrid-title is in
   // the page, and that repaint would cover the board a moment after it opens.
@@ -13268,10 +13284,10 @@ async function tryLevelFile(path){
 // End of a #try run: the normal win/lose card, and its button simply plays it again.
 function tryFinish(win){
   playing=false; Motion.claim('overlay');
-  if(win&&levelBanner){ celebrateStar(3); dailyNum?showBannerContinue(()=>{location.href='/daily/';}):showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
+  if(win&&levelBanner){ celebrateStar(3); dailyNum?showBannerContinue(()=>{location.href='/daily/';}):puzzleDate?showBannerContinue(()=>{location.href='/puzzle/';}):showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
-  document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves'+(dailyNum?'':' (test run, nothing saved)')):TXT('try_again');
+  document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves'+((dailyNum||puzzleDate)?'':' (test run, nothing saved)')):TXT('try_again');
   document.getElementById('pwin-rec').textContent='';
   document.getElementById('pwin-reset').style.display='none';
   document.getElementById('pwin-btn').textContent='Play again';
@@ -13387,7 +13403,9 @@ function exitToGrid(){
 // (or hold the #dev key) get past it. Qualification + chosen path persist in
 // localStorage (this device only — no server), so returning visitors skip the
 // entrance and land on their track. Replaying it requires clearing site data.
-if(location.hash.startsWith('#daily=')){
+if(location.hash==='#puzzle'||location.hash.startsWith('#puzzle=')){
+  playPuzzle(location.hash.slice(8));               // the Daily Puzzle (see playPuzzle)
+}else if(location.hash.startsWith('#daily=')){
   playDaily(parseInt(location.hash.slice(7),10));   // public daily puzzle (see playDaily)
 }else if(location.hash.startsWith('#try=') && tryHostOK()){
   tryLevelFile(decodeURIComponent(location.hash.slice(5)));   // test a level file (see tryLevelFile)
