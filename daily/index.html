@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- NATIVE FEEL: no pinch zoom, edge-to-edge behind notches (same as the rest of the site) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <meta name="theme-color" content="#000000"/>
+  <title>The 12 Days of Christmas — a free daily match-3 puzzle</title>
+
+  <!-- ── SEO — 12 Days of Christmas daily puzzles (Jed 2026-12-18): one free puzzle a day, Dec 25 → Jan 5 ── -->
+  <meta name="description" content="Twelve free match-3 puzzles, one for each day of Christmas, Dec 25 to Jan 5. Each one hides a picture across its stages. Play in your browser, no sign-up."/>
+  <link rel="canonical" href="https://akashictimes.com/daily/"/>
+  <meta property="og:title" content="The 12 Days of Christmas — a free daily puzzle"/>
+  <meta property="og:description" content="One free match-3 puzzle for each day of Christmas. Day 1 opens Dec 25."/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://akashictimes.com/daily/"/>
+  <meta property="og:image" content="https://akashictimes.com/og-image.jpg"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+
+  <!-- Unmoatable Analytics — cookieless; no-ops on localhost -->
+  <script defer src="https://ingest.unmoatable.com/pa.js" data-site-id="pa_spZhTchqubt2"></script>
+
+  <!-- Unpinchable on iOS Safari tabs -->
+  <script>['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();},{passive:false});});</script>
+
+  <style>
+    /* ── Reset + base: the site's green-on-black Courier ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { touch-action: pan-x pan-y; overscroll-behavior: none; }
+    body { font-family: 'Courier New', monospace; background: #000; color: #0f0; min-height: 100dvh;
+           display: flex; flex-direction: column; align-items: center; }
+    nav { width: 100%; display: flex; justify-content: center; gap: 28px; padding: 18px 24px;
+          border-bottom: 1px solid #0a3a0a; font-size: 0.85em; letter-spacing: 0.1em; text-transform: uppercase; }
+    nav a { color: #0f0; text-decoration: none; opacity: 0.7; }
+    nav a:hover, nav a.active { opacity: 1; }
+    nav a.active { border-bottom: 1px solid #0f0; }
+    main { width: 100%; max-width: 720px; padding: 28px 18px 40px; text-align: center; }
+    h1 { font-size: 1.6em; letter-spacing: 0.08em; text-shadow: 0 0 10px rgba(0,255,0,.5); }
+    .sub { opacity: 0.6; margin: 8px 0 22px; font-size: 0.9em; line-height: 1.5; }
+
+    /* the big countdown to the next day that opens */
+    .next { border: 1px solid #0a3a0a; background: #021202; border-radius: 6px; padding: 16px; margin-bottom: 24px; }
+    .next .lbl { font-size: 0.75em; opacity: 0.6; letter-spacing: 0.15em; text-transform: uppercase; }
+    .next .gift { font-size: 1.1em; margin: 6px 0; color: #ffe58a; }
+    .clock { font-size: 2em; letter-spacing: 0.08em; text-shadow: 0 0 12px rgba(0,255,0,.6); }
+
+    /* the 12 tiles: locked → countdown, open → Play */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .day { border: 1px solid #0a3a0a; border-radius: 6px; padding: 12px 10px; text-align: left;
+           color: #0f0; text-decoration: none; background: #010801; min-height: 112px; display: flex; flex-direction: column; }
+    .day .n { font-size: 0.7em; opacity: 0.55; letter-spacing: 0.12em; text-transform: uppercase; }
+    .day .g { margin: 6px 0; font-size: 0.92em; line-height: 1.3; flex: 1; }
+    .day .s { font-size: 0.75em; opacity: 0.7; }
+    .day.locked { opacity: 0.55; }
+    .day.locked .g::before { content: '🔒 '; }
+    .day.open { border-color: #0f0; background: #031a03; box-shadow: 0 0 12px rgba(0,255,0,.25); }
+    .day.open .s { color: #ffe58a; opacity: 1; }
+    .day.open:hover { background: #052805; }
+    .day.soon { opacity: 0.45; }   /* opens on its date, but its puzzle isn't built yet */
+    .note { margin-top: 26px; font-size: 0.75em; opacity: 0.45; line-height: 1.6; }
+    .note a { color: #0f0; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/daily/" class="active">12 Days</a>
+    <a href="/workout/">Workout</a>
+    <a href="/history/">History</a>
+  </nav>
+
+  <main>
+    <h1>🎄 The 12 Days of Christmas</h1>
+    <p class="sub">One free match-3 puzzle for each day of Christmas, Dec 25 → Jan 5.<br>
+      Each one hides a picture across its stages. Finish it to see it.</p>
+
+    <div class="next" id="next">
+      <div class="lbl" id="next-lbl">Day 1 opens in</div>
+      <div class="gift" id="next-gift">A Partridge in a Pear Tree</div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <p class="note">Free, in your browser, no sign-up. A new day opens at midnight, your time.<br>
+      Follow the build: <a href="https://www.youtube.com/@AkashicTimes" target="_blank" rel="noopener">YouTube @AkashicTimes</a></p>
+  </main>
+
+  <script>
+    // ── The calendar ────────────────────────────────────────────────────────────
+    // Day N opens at local midnight on Dec 24+N (Day 1 = Dec 25 … Day 12 = Jan 5).
+    // MUST match DAILY_YEAR / dailyUnlock in editor/index.html, which enforces the lock.
+    var YEAR = 2026;
+    var GIFTS = ['A Partridge in a Pear Tree', 'Two Turtle Doves', 'Three French Hens', 'Four Calling Birds',
+                 'Five Gold Rings', 'Six Geese a-Laying', 'Seven Swans a-Swimming', 'Eight Maids a-Milking',
+                 'Nine Ladies Dancing', 'Ten Lords a-Leaping', 'Eleven Pipers Piping', 'Twelve Drummers Drumming'];
+    // Days whose puzzle exists in editor/daily/ — the rest show their date but no Play yet.
+    var BUILT = 1;
+    var unlock = function (n) { return new Date(YEAR, 11, 24 + n); };   // Date rolls Dec 32+ into January
+    var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+
+    // "3d 04:12:09" until a moment
+    function until(t) {
+      var s = Math.max(0, Math.floor((t - Date.now()) / 1000));
+      var d = Math.floor(s / 86400); s -= d * 86400;
+      var h = Math.floor(s / 3600); s -= h * 3600;
+      var m = Math.floor(s / 60); s -= m * 60;
+      return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m) + ':' + pad(s);
+    }
+
+    function draw() {
+      var now = Date.now(), html = '', next = 0;
+      for (var n = 1; n <= 12; n++) {
+        var u = unlock(n), open = now >= u.getTime(), built = n <= BUILT;
+        if (!open && !next) next = n;                                  // the next day to open
+        var date = MON[u.getMonth()] + ' ' + u.getDate();
+        if (open && built) {
+          html += '<a class="day open" href="/editor/index.html#daily=' + n + '">' +
+                  '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +
+                  '<span class="s">▶ Play</span></a>';
+        } else {
+          html += '<div class="day ' + (open ? 'soon' : 'locked') + '">' +
+                  '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +
+                  '<span class="s">' + (open ? 'Coming soon' : 'Opens in ' + until(u)) + '</span></div>';
+        }
+      }
+      document.getElementById('grid').innerHTML = html;
+      // the big countdown: the next day still to open, or a farewell once all twelve are out
+      if (next) {
+        document.getElementById('next-lbl').textContent = 'Day ' + next + ' opens in';
+        document.getElementById('next-gift').textContent = GIFTS[next - 1];
+        document.getElementById('clock').textContent = until(unlock(next));
+      } else {
+        document.getElementById('next').style.display = 'none';
+      }
+    }
+    draw();
+    setInterval(draw, 1000);
+  </script>
+</body>
+</html>
