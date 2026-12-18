@@ -12130,7 +12130,11 @@ function flyKeyBase(stop,top,viewBottom){
 function flyGo(stop,dur,ease){
   if(!flyover)return;
   flyStop=stop;
-  if(flyover.axis!=='x'){ const top=flyover.stops[stop]; flyover._keyBase={stop,n:keysBelowView(top,top+flyover.viewRows-1)}; } // see flyKeyBase
+  // Record the arrival count only on a REAL arrival at a new stop. A re-anchor at the same stop (a
+  // resize / phone rotation calls flyGo(flyStop,0)) must keep it: re-measuring mid-stage counted an
+  // Ankh already resting on the view's bottom row as "was always there", and the camera never
+  // followed it down (Jed 2026-12-17, 12 Days Day 1 draft — the partridge stuck on R8).
+  if(flyover.axis!=='x' && (!flyover._keyBase||flyover._keyBase.stop!==stop)){ const top=flyover.stops[stop]; flyover._keyBase={stop,n:keysBelowView(top,top+flyover.viewRows-1)}; } // see flyKeyBase
   const bd=document.getElementById('board');
   bd.style.transformOrigin='0 0';   // zoom (flyOverview) and pan share one origin
   bd.style.transition=dur?('transform '+dur+'ms '+(ease||'ease-in-out')):'none';
