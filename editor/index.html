@@ -8658,7 +8658,9 @@ function collectExitedKeys(){
     if(isChained(r,c))continue;                               // frozen in Natron: collected once the crust is gone
     const [dr,dc]=FLOW_VEC[(flow[r]&&flow[r][c])||'down'];
     const nr=r+dr,nc=c+dc;
-    const downstreamActive=nr>=0&&nr<R&&nc>=0&&nc<C&&board[nr][nc].active;
+    // BARK is never an exit (Jed 2026-12-18, Day 1's trunk tunnel): an Ankh resting on bark
+    // waits to slip diagonally past it, like one resting on a crate. Holes keep the old rule.
+    const downstreamActive=nr>=0&&nr<R&&nc>=0&&nc<C&&(board[nr][nc].active||board[nr][nc].bark);
     if(!downstreamActive){ // at the exit edge
       cd.item=null; got++;
       if(window.spawnFragments)spawnFragments(r,c,3,'#e8c34a'); // gold collect burst
@@ -10110,6 +10112,21 @@ function gravityWithMap(){
           if(nr>=0&&nr<R&&nc>=0&&nc<C&&board[nr][nc].active&&region[nr][nc]===-1){
             region[nr][nc]=rid;stack.push([nr,nc]);
           }
+        }
+        // BARK IS SLIPPERY (Jed 2026-12-18, Day 1's trunk tunnel): two cells touching only
+        // CORNER-TO-CORNER across bark are one region, so a gem (or the Ankh) slips round a
+        // bark turn instead of the far side becoming its own sealed pocket — which got
+        // promoted to a spring and filled itself from the bark. Joined only when both cells
+        // of the corner are bark-or-active and at least one is bark: holes keep isolating
+        // exactly as before, so a board with no bark is unchanged.
+        const barkish=(r1,c1)=>r1>=0&&r1<R&&c1>=0&&c1<C&&(board[r1][c1].active||board[r1][c1].bark);
+        for(const [dr2,dc2] of [[-1,-1],[-1,1],[1,-1],[1,1]]){
+          const nr=qr+dr2,nc=qc+dc2;
+          if(nr<0||nr>=R||nc<0||nc>=C||!board[nr][nc].active||region[nr][nc]!==-1)continue;
+          const a=[qr,nc],b=[nr,qc];                       // the two cells of the shared corner
+          if(!barkish(...a)||!barkish(...b))continue;
+          if(!board[a[0]][a[1]].bark&&!board[b[0]][b[1]].bark)continue;
+          region[nr][nc]=rid;stack.push([nr,nc]);
         }
       }
       rid++;
