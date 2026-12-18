@@ -12973,6 +12973,8 @@ function playerFinish(win){
   if(editorSandboxPlay){ sandboxPlayerFinish(win); return; }
   // Shopper's 10-move test of a bundle they don't own: nothing is ever saved (preview.js).
   if(previewMode){ previewFinish(win); return; }
+  // #try=<file> test run (dev machine only): celebrate, save nothing — see tryLevelFile.
+  if(tryMode){ tryFinish(win); return; }
   playing=false; Motion.claim('overlay'); // lock the board
   // STAR CANON (sober, Jed 2026-07-29 — see memory project_star_canon):
   // SEQUENTIAL ENABLEMENT — stars are earned strictly in order, AT MOST ONE
@@ -13034,6 +13036,45 @@ function playerFinish(win){
 // zero PlayerProgress reads/writes (see editorSandboxPlay above). Continue
 // just closes back to the editor's own board, not exitToGrid()'s real-Explore
 // teardown (that assumes a player-shell that doesn't exist here).
+// ── TRY A LEVEL FILE (dev machine only, Jed 2026-12-18) ─────────────────────
+// editor/index.html#try=Bundles/Portrait/Twelve-Days/level-001.json plays ANY level
+// JSON through the real player path — flyover camera, stage gates, zoom-out reveal —
+// exactly as a player would get it, but banks no stars and touches no progress.
+// Exists so a draft (e.g. a 12 Days puzzle) can be tested from one link, on the Mac
+// or on a phone over Wi-Fi, before it has a home in any bundle.
+let tryMode=false;
+// localhost OR this Mac's own Wi-Fi address (phone testing) — never the live site
+function tryHostOK(){
+  const h=location.hostname;
+  return isLocalDev()||/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+}
+async function tryLevelFile(path){
+  let json;
+  try{
+    const resp=await fetch(path,{cache:'no-cache'});   // always the file as it is on disk now
+    if(!resp.ok) throw new Error('http '+resp.status);
+    json=await resp.json();
+  }catch(e){ alert('Could not load '+path+' ('+e.message+')'); return; }
+  tryMode=true;
+  // No renderBundles() here: auth.js repaints the level grid whenever #pgrid-title is in
+  // the page, and that repaint would cover the board a moment after it opens.
+  if(!loadLevelData(json,1)) return;
+  entranceMode=false;              // never the Qualifying level
+  beginPlaySession();              // no star splash: the flyover opening plays at once
+}
+// End of a #try run: the normal win/lose card, and its button simply plays it again.
+function tryFinish(win){
+  playing=false; Motion.claim('overlay');
+  document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
+  document.getElementById('pwin-stars').textContent=win?'★★★':'';
+  document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves (test run, nothing saved)'):TXT('try_again');
+  document.getElementById('pwin-rec').textContent='';
+  document.getElementById('pwin-reset').style.display='none';
+  document.getElementById('pwin-btn').textContent='Play again';
+  document.getElementById('pwin-btn').onclick=function(){ location.reload(); };
+  document.getElementById('pwin').classList.add('open');
+  if(win) celebrateStar(3);        // the fireworks, with no real star behind them
+}
 function sandboxPlayerFinish(win){
   playing=false; Motion.claim('overlay');
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
@@ -13137,7 +13178,9 @@ function exitToGrid(){
 // (or hold the #dev key) get past it. Qualification + chosen path persist in
 // localStorage (this device only — no server), so returning visitors skip the
 // entrance and land on their track. Replaying it requires clearing site data.
-if(location.hash==='#dev' || isLocalDev()){
+if(location.hash.startsWith('#try=') && tryHostOK()){
+  tryLevelFile(decodeURIComponent(location.hash.slice(5)));   // test a level file (see tryLevelFile)
+}else if(location.hash==='#dev' || isLocalDev()){
   localStorage.setItem('akashicswaps-qualified','1'); // dev/architect bypass — localhost never re-qualifies
 }else if(location.hash==='#play'||location.hash==='#player'){
   renderBundles();
