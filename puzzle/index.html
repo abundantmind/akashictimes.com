@@ -76,12 +76,12 @@
 
     <p class="next" id="next"></p>
 
-    <!-- Today's leaderboard (db/025): fewest moves, then fewest boosters, then fastest -->
+    <!-- Today's leaderboard (db/025): fewest moves, then fastest; booster runs aren't ranked -->
     <h2 class="lbh">Today's leaderboard</h2>
     <div id="board" class="board">Loading…</div>
 
     <p class="note">One new puzzle every day, the same board for everyone.<br>
-      Ranked by fewest moves, then fewest boosters, then time. Looking for Christmas? <a href="/daily/">The 12 Days of Christmas</a>.</p>
+      Ranked by fewest moves, then time. No boosters. Looking for Christmas? <a href="/daily/">The 12 Days of Christmas</a>.</p>
   </main>
 
   <script>
@@ -118,10 +118,10 @@
         .then(function(rows){
           if(!rows.length){ boardEl.innerHTML='<div class="empty">No finishers yet today. Be the first.</div>'; return; }
           var t=document.createElement('table'), h=t.insertRow();
-          ['#','Player','Moves','Boosters','Time'].forEach(function(x){ var th=document.createElement('th'); th.textContent=x; h.appendChild(th); });
+          ['#','Player','Moves','Time'].forEach(function(x){ var th=document.createElement('th'); th.textContent=x; h.appendChild(th); });
           rows.forEach(function(row){
             var tr=t.insertRow();
-            [row.rank,row.display_name,row.moves,row.boosters||'—',fmt(row.seconds)].forEach(function(v){ tr.insertCell().textContent=v; });
+            [row.rank,row.display_name,row.moves,fmt(row.seconds)].forEach(function(v){ tr.insertCell().textContent=v; });
           });
           boardEl.innerHTML=''; boardEl.appendChild(t);
         })

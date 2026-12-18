@@ -342,10 +342,10 @@ const AkashicAuth = {
   // submitDaily records a win (the server keeps the player's best run of the day)
   // and returns {my_rank, players}; null when there is no signed-in user (off
   // production, where no anonymous user is minted) or the call fails.
-  async submitDaily(date, moves, boosters, seconds){
+  async submitDaily(date, moves, seconds){
     if(!this.user) return null;
     const { data, error } = await supabase.rpc('submit_daily_result',
-      { p_date: date, p_moves: moves, p_boosters: boosters, p_seconds: seconds });
+      { p_date: date, p_moves: moves, p_seconds: seconds });
     if(error){ console.warn('[auth] daily submit failed', error.message); return null; }
     return (data && data[0]) || null;
   },
