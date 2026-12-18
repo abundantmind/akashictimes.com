@@ -12235,47 +12235,70 @@ function flyRevealThen(then){
   _flyRevealing=true; flyLock=true;
   const myShow=showGen;
   flyOverview(1800,'ease-in-out');
-  if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },1800);   // rises over the hold and on into the banner
+  if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },1800);   // rises once the whole tree is in view
   setTimeout(()=>{
     _flyRevealing=false;
     if(showIsOver(myShow))return;       // the player left / restarted mid-reveal
     then();
-  },1800+1600);                         // zoom + a beat to take the picture in
+  },levelFinale?1800+ASC_TOTAL_MS:1800+1600);   // zoom + a beat to take the picture in (+ the finale's ascent and close-up)
 }
 
 let lastKeyExit=null;   // [r,c] of the last Ankh collected — see collectExitedKeys
-// The haloed Ankh. Drawn in #board-wrap at the ZOOMED board's on-screen positions (the
-// reveal has finished scaling when this runs), so it lines up with the picture.
+// The haloed Ankh. It lives in #board-wrap, NOT #board (render() rebuilds #board's
+// children), and is moved in step with the board's camera transform: every position is
+// computed as board-origin + translate + cell*scale, for whichever transform is current.
+// Sequence (Jed 2026-12-18): the reveal shows the whole tree → the Ankh rises to the
+// portal → the camera closes in on it, partridge and halo centred → (then) the banner.
+const ASC_RISE_MS=2600, ASC_ZOOM_MS=1400, ASC_HOLD_MS=1300, ASC_ZOOM_K=1.6;
+const ASC_TOTAL_MS=ASC_RISE_MS+200+ASC_ZOOM_MS+ASC_HOLD_MS;
 function runAscension(){
   removeAscension();
   const bd=document.getElementById('board'), wrap=document.getElementById('board-wrap');
   if(!bd||!wrap||!levelFinale)return;
+  // the board's untransformed origin inside the wrap, from its current transform
+  const m=new DOMMatrix(getComputedStyle(bd).transform==='none'?undefined:getComputedStyle(bd).transform);
   const br=bd.getBoundingClientRect(), wr=wrap.getBoundingClientRect();
-  const k=br.width/(bd.offsetWidth||br.width);                     // the reveal's zoom factor
-  const step=(CELL_SIZE+CELL_GAP)*k, size=Math.max(18,CELL_SIZE*k*1.25);
-  const at=(r,c)=>({x:br.left-wr.left+wrap.scrollLeft+(c*(CELL_SIZE+CELL_GAP)+CELL_SIZE/2)*k,
-                    y:br.top-wr.top+wrap.scrollTop+(r*(CELL_SIZE+CELL_GAP)+CELL_SIZE/2)*k});
+  const ox=br.left-wr.left+wrap.scrollLeft-m.e, oy=br.top-wr.top+wrap.scrollTop-m.f;
+  const STEP=CELL_SIZE+CELL_GAP;
+  const at=(r,c,T)=>({x:ox+T.x+(c*STEP+CELL_SIZE/2)*T.k, y:oy+T.y+(r*STEP+CELL_SIZE/2)*T.k});
+  const place=(el,p,sz)=>{ el.style.left=p.x+'px'; el.style.top=p.y+'px'; el.style.width=el.style.height=sz+'px'; };
+  const T0={x:m.e,y:m.f,k:m.a||1};                                // the reveal's zoomed-out view
   const [tr,tc]=levelFinale.ascend;
   const [sr,sc]=lastKeyExit||[R-1,tc];                             // no exit recorded: rise from the bottom
-  const from=at(sr+0.6,sc), to=at(tr,tc);
   // the portal: a gold ring that opens at the top cell to receive it
-  const portal=document.createElement('div');
-  portal.className='asc-portal';
-  portal.style.cssText='left:'+to.x+'px;top:'+to.y+'px;width:'+(step*1.5)+'px;height:'+(step*1.5)+'px;';
+  const portal=document.createElement('div'); portal.className='asc-portal';
   // the Ankh with its halo (a small gold ellipse floating above it)
-  const a=document.createElement('div');
-  a.className='asc-ankh';
-  a.style.cssText='left:'+from.x+'px;top:'+from.y+'px;width:'+size+'px;height:'+size+'px;';
-  a.innerHTML='<div class="asc-halo"></div>'+keyIconSVG(Math.round(size));
+  const a=document.createElement('div'); a.className='asc-ankh';
+  const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
+  a.innerHTML='<div class="asc-halo"></div>'+keyIconSVG(icon);
+  place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
+  place(a,at(sr+0.6,sc,T0),CELL_SIZE*1.25*T0.k);
   wrap.appendChild(portal); wrap.appendChild(a);
-  // rise: fade in where it fell, sway gently as it climbs, settle into the portal
+  const myShow=showGen;
+  // 1) rise: fade in where it fell, sway gently as it climbs, settle into the portal
   requestAnimationFrame(()=>{
-    portal.classList.add('open');
-    a.classList.add('alive');
-    a.style.transition='left 2.6s cubic-bezier(.45,0,.25,1), top 2.6s cubic-bezier(.45,0,.25,1), opacity .5s';
-    a.style.left=to.x+'px'; a.style.top=to.y+'px';
+    portal.classList.add('open'); a.classList.add('alive');
+    a.style.transition='left '+ASC_RISE_MS+'ms cubic-bezier(.45,0,.25,1), top '+ASC_RISE_MS+'ms cubic-bezier(.45,0,.25,1), opacity .5s';
+    place(a,at(tr,tc,T0),CELL_SIZE*1.25*T0.k);
   });
-  setTimeout(()=>a.classList.add('perched'),2650);                 // halo pulse once it has arrived
+  // 2) close-up: the camera zooms in until the perched Ankh + its halo sit in the
+  //    middle of the window; the Ankh and portal ride the same transition, so they stay put
+  setTimeout(()=>{
+    if(showIsOver(myShow)||!a.isConnected)return;
+    a.classList.add('perched');
+    const bw=bd.offsetWidth,bh=bd.offsetHeight,ww=wrap.clientWidth,wh=wrap.clientHeight;
+    const tall=!flyover||flyover.axis!=='x';
+    const cx=tall?bw/2:ww/2, cy=tall?wh/2:bh/2;                    // window centre, in the frame flyOverview uses
+    const k=ASC_ZOOM_K;
+    // aim a little ABOVE the cell centre, so the halo is inside the centred group too
+    const T1={k, x:cx-(tc*STEP+CELL_SIZE/2)*k, y:cy-(tr*STEP+CELL_SIZE/2-CELL_SIZE*0.18)*k};
+    const ease=ASC_ZOOM_MS+'ms ease-in-out';
+    bd.style.transition='transform '+ease;
+    bd.style.transform='translate('+T1.x+'px,'+T1.y+'px) scale('+k+')';
+    [a,portal].forEach(el=>el.style.transition='left '+ease+', top '+ease+', width '+ease+', height '+ease);
+    place(portal,at(tr,tc,T1),STEP*1.5*k);
+    place(a,at(tr,tc,T1),CELL_SIZE*1.25*k);
+  },ASC_RISE_MS+200);
 }
 function removeAscension(){
   document.querySelectorAll('.asc-ankh,.asc-portal').forEach(e=>e.remove());
