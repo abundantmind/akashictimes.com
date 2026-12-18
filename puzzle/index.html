@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- NATIVE FEEL: no pinch zoom, edge-to-edge behind notches (same as the rest of the site) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <meta name="theme-color" content="#000000"/>
+  <title>Daily Puzzle — a free match-3 puzzle every day</title>
+
+  <!-- ── SEO — the Daily Puzzle (Jed 2026-12-18): one free puzzle a day, every day ── -->
+  <meta name="description" content="A new free match-3 puzzle every day. Same board for everyone. Play in your browser, no sign-up."/>
+  <link rel="canonical" href="https://akashictimes.com/puzzle/"/>
+  <meta property="og:title" content="Akashic Swaps — Daily Puzzle"/>
+  <meta property="og:description" content="A new free match-3 puzzle every day. Same board for everyone."/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://akashictimes.com/puzzle/"/>
+  <meta property="og:image" content="https://akashictimes.com/og-image.jpg"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+
+  <!-- Unmoatable Analytics — cookieless; no-ops on localhost -->
+  <script defer src="https://ingest.unmoatable.com/pa.js" data-site-id="pa_spZhTchqubt2"></script>
+
+  <!-- Unpinchable on iOS Safari tabs -->
+  <script>['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();},{passive:false});});</script>
+
+  <style>
+    /* ── Reset + base: the site's green-on-black Courier ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { touch-action: pan-x pan-y; overscroll-behavior: none; }
+    body { font-family: 'Courier New', monospace; background: #000; color: #0f0; min-height: 100dvh;
+           display: flex; flex-direction: column; align-items: center; }
+    nav { width: 100%; display: flex; justify-content: center; gap: 28px; padding: 18px 24px;
+          border-bottom: 1px solid #0a3a0a; font-size: 0.85em; letter-spacing: 0.1em; text-transform: uppercase; }
+    nav a { color: #0f0; text-decoration: none; opacity: 0.7; }
+    nav a:hover, nav a.active { opacity: 1; }
+    nav a.active { border-bottom: 1px solid #0f0; }
+    main { width: 100%; max-width: 560px; padding: 36px 18px 40px; text-align: center; }
+    h1 { font-size: 1.7em; letter-spacing: 0.08em; text-shadow: 0 0 10px rgba(0,255,0,.5); }
+    .date { opacity: 0.6; margin: 8px 0 26px; letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.85em; }
+
+    /* today's puzzle card */
+    .today { border: 1px solid #0f0; background: #031a03; border-radius: 6px; padding: 22px 16px;
+             box-shadow: 0 0 14px rgba(0,255,0,.25); margin-bottom: 22px; }
+    .today .name { font-size: 1.3em; color: #ffe58a; margin-bottom: 16px; }
+    .play { display: inline-block; padding: 16px 44px; background: #0f0; color: #000; border: 2px solid #0f0;
+            font-family: inherit; font-weight: bold; font-size: 1.1em; letter-spacing: 0.1em; text-transform: uppercase;
+            text-decoration: none; }
+    .play:hover { background: #000; color: #0f0; }
+    .today.none { border-color: #0a3a0a; background: #010801; box-shadow: none; }
+    .today.none .name { color: #0f0; opacity: 0.7; }
+
+    .next { font-size: 0.85em; opacity: 0.7; margin-bottom: 26px; }
+    .note { font-size: 0.75em; opacity: 0.45; line-height: 1.6; }
+    .note a { color: #0f0; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">Home</a>
+  </nav>
+  <script src="/sitenav.js"></script>  <!-- one site menu bar: writes the links into the nav above -->
+
+  <main>
+    <h1>🧩 Daily Puzzle</h1>
+    <p class="date" id="date"></p>
+
+    <!-- Today's card: filled in below from editor/puzzle/<today>.json -->
+    <div class="today" id="today"><div class="name">Loading…</div></div>
+
+    <p class="next" id="next"></p>
+
+    <p class="note">One new puzzle every day, the same board for everyone.<br>
+      Leaderboard coming soon. Looking for Christmas? <a href="/daily/">The 12 Days of Christmas</a>.</p>
+  </main>
+
+  <script>
+    // TODAY = the visitor's own local date; its puzzle is editor/puzzle/YYYY-MM-DD.json
+    // (the same rule the game's #puzzle route uses). A missing file = "coming soon".
+    (function(){
+      function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+      var now=new Date(), today=ymd(now);
+      document.getElementById('date').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+      var card=document.getElementById('today');
+
+      fetch('/editor/puzzle/'+today+'.json',{cache:'no-cache'})
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(j){
+          // the level's own name, if it has one (e.g. "Leo's Masterpiece")
+          var name=(j&&(j.name||j.title))||"Today's puzzle";
+          card.innerHTML='';
+          var n=document.createElement('div'); n.className='name'; n.textContent=name; card.appendChild(n);
+          var a=document.createElement('a'); a.className='play'; a.href='/editor/index.html#puzzle='+today; a.textContent='▶ Play'; card.appendChild(a);
+        })
+        .catch(function(){
+          card.className='today none';
+          card.innerHTML='<div class="name">Today\u2019s puzzle is on its way — check back soon.</div>';
+        });
+
+      // countdown to tomorrow's puzzle (local midnight)
+      var el=document.getElementById('next');
+      function tick(){
+        var mid=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1), ms=mid-new Date();
+        if(ms<=0){ location.reload(); return; }   // a new day: show its puzzle
+        var h=Math.floor(ms/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3);
+        el.textContent='Next puzzle in '+h+'h '+String(m).padStart(2,'0')+'m '+String(s).padStart(2,'0')+'s';
+      }
+      tick(); setInterval(tick,1000);
+    })();
+  </script>
+</body>
+</html>
