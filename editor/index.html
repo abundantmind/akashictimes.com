@@ -13361,8 +13361,15 @@ async function dailyPuzzleResult(){
     h.textContent='A booster was used, so this run isn\u2019t ranked. Play again without boosters to get on the board.';
     box.appendChild(h);
   }else if(mine&&mine.my_rank){
+    // The board keeps each player's BEST run of the day (Jed 2026-12-18: a 36-move replay
+    // didn't show, because the same player already stood at #1 with 31). Say which run
+    // the rank belongs to when this one didn't beat it.
+    const me=rows.find(r=>r.is_me);
+    const better=!me||(me.moves===moves&&me.seconds===secs);
     const h=document.createElement('div'); h.className='dlb-you';
-    h.textContent='You are #'+mine.my_rank+' of '+mine.players+' today';
+    h.textContent=better?('You are #'+mine.my_rank+' of '+mine.players+' today')
+      :('This run didn\u2019t beat your best today ('+me.moves+' moves · '+fmtSecs(me.seconds)+'), which stands at #'+mine.my_rank+' of '+mine.players);
+    if(!better) setCeleSub('in '+moves+' moves | Best today: #'+mine.my_rank+' / '+mine.players);
     box.appendChild(h);
   }else if(!A.user){
     const h=document.createElement('div'); h.className='dlb-you';
