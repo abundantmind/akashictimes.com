@@ -6045,7 +6045,11 @@ async function saveLevelToDisk(){
   // grant FIRST — before the level-number prompt — or Chrome rejects the picker
   // ("Must be handling a user gesture"). Granted once, reused all session; the
   // later getFileHandle/write on an already-granted handle needs no fresh gesture.
-  if(!levelsDirHandle){
+  // ASK EVERY TIME (Jed 2026-12-18): the folder used to be picked once and then silently
+  // reused all session, so saves from a second bundle went to the first bundle's folder
+  // without a word. Now the picker opens on every Save — at the last folder used, so the
+  // same folder is still one click — and the prompt below names the folder actually chosen.
+  {
     try{
       levelsDirHandle=await window.showDirectoryPicker({id:'akashic-levels',mode:'readwrite'});
     }catch(e){
@@ -6055,17 +6059,21 @@ async function saveLevelToDisk(){
   }
   // Level number: default to the loaded level, let Jed redirect (blank editor = 1).
   const def=curLevelNum||1;
-  const raw=prompt('Save as level number (writes level-0NN.json into editor/levels/):',def);
+  const folder=levelsDirHandle.name;           // the folder really chosen, not an assumed one
+  const raw=prompt('Save into folder “'+folder+'” as level number (writes level-0NN.json):',def);
   if(raw==null)return;
   const n=parseInt(raw,10);
   if(!(n>=1)){alert('Level number must be a positive integer.');return;}
   const name='level-'+String(n).padStart(3,'0')+'.json';
+  // never overwrite a file without saying so
+  let exists=false; try{ await levelsDirHandle.getFileHandle(name); exists=true; }catch(e){}
+  if(exists&&!confirm(name+' already exists in “'+folder+'”. Replace it?'))return;
   try{
     const fh=await levelsDirHandle.getFileHandle(name,{create:true}); // lands in editor/levels/
     const w=await fh.createWritable();
     await w.write(JSON.stringify(serializeLevel(),null,2)+'\n');
     await w.close();
-    document.getElementById('sb3').textContent='Saved '+name+' → editor/levels/';
+    document.getElementById('sb3').textContent='Saved '+name+' → '+folder+'/';
   }catch(e){
     levelsDirHandle=null; // a stale/denied handle shouldn't stick for the session
     alert('Save failed: '+e.message);
