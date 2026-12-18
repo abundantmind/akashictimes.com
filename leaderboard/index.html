@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- NATIVE FEEL: no pinch zoom, edge-to-edge behind notches (same as the rest of the site) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <meta name="theme-color" content="#000000"/>
+  <title>Daily Puzzle Leaderboard — Akashic Swaps</title>
+
+  <!-- ── SEO — today's Daily Puzzle leaders (Jed 2026-12-18) ── -->
+  <meta name="description" content="Today's Daily Puzzle leaders: fewest moves, then fastest time, no boosters. Same board for everyone."/>
+  <link rel="canonical" href="https://akashictimes.com/leaderboard/"/>
+  <meta property="og:title" content="Akashic Swaps — Daily Puzzle Leaderboard"/>
+  <meta property="og:description" content="Who solved today's puzzle in the fewest moves? Same board for everyone."/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://akashictimes.com/leaderboard/"/>
+  <meta property="og:image" content="https://akashictimes.com/og-image.jpg"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+
+  <!-- Unmoatable Analytics — cookieless; no-ops on localhost -->
+  <script defer src="https://ingest.unmoatable.com/pa.js" data-site-id="pa_spZhTchqubt2"></script>
+
+  <!-- Unpinchable on iOS Safari tabs -->
+  <script>['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();},{passive:false});});</script>
+
+  <style>
+    /* ── Reset + base: the site's green-on-black Courier ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { touch-action: pan-x pan-y; overscroll-behavior: none; }
+    body { font-family: 'Courier New', monospace; background: #000; color: #0f0; min-height: 100dvh;
+           display: flex; flex-direction: column; align-items: center; }
+    nav { width: 100%; display: flex; justify-content: center; gap: 28px; padding: 18px 24px;
+          border-bottom: 1px solid #0a3a0a; font-size: 0.85em; letter-spacing: 0.1em; text-transform: uppercase; }
+    nav a { color: #0f0; text-decoration: none; opacity: 0.7; }
+    nav a:hover, nav a.active { opacity: 1; }
+    nav a.active { border-bottom: 1px solid #0f0; }
+    main { width: 100%; max-width: 600px; padding: 36px 18px 40px; text-align: center; }
+    h1 { font-size: 1.7em; letter-spacing: 0.08em; text-shadow: 0 0 10px rgba(0,255,0,.5); }
+    .date { opacity: 0.6; margin: 8px 0 6px; letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.85em; }
+    .pname { color: #ffe58a; font-size: 1.15em; margin-bottom: 22px; min-height: 1.3em; }
+
+    /* the board */
+    .board { margin-bottom: 26px; font-size: 0.95em; }
+    .board table { margin: 0 auto; border-collapse: collapse; min-width: 320px; }
+    .board th { opacity: 0.6; font-weight: normal; padding: 6px 12px; border-bottom: 1px solid #0a3a0a; }
+    .board td { padding: 6px 12px; }
+    .board td:nth-child(2) { text-align: left; }
+    .board tr.top td { color: #ffe58a; }            /* the podium: first three */
+    .board .empty { opacity: 0.6; padding: 18px 0; }
+    .count { font-size: 0.8em; opacity: 0.55; margin-top: 10px; }
+
+    .play { display: inline-block; padding: 14px 40px; background: #0f0; color: #000; border: 2px solid #0f0;
+            font-family: inherit; font-weight: bold; font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase;
+            text-decoration: none; margin-bottom: 22px; }
+    .play:hover { background: #000; color: #0f0; }
+    .note { font-size: 0.75em; opacity: 0.45; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">Home</a>
+  </nav>
+  <script src="/sitenav.js"></script>  <!-- one site menu bar: writes the links into the nav above -->
+
+  <main>
+    <h1>🏆 Today's Leaders</h1>
+    <p class="date" id="date"></p>
+    <p class="pname" id="pname"></p>
+
+    <div id="board" class="board">Loading…</div>
+
+    <a class="play" id="play" href="/puzzle/">▶ Play today's puzzle</a>
+
+    <p class="note">Ranked by fewest moves, then fastest time. No boosters.<br>
+      Each player's best run of the day counts. A new puzzle and a fresh board every midnight.</p>
+  </main>
+
+  <script>
+    // TODAY = the visitor's own local date — the same day the game and /puzzle/ use.
+    (function(){
+      function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+      function fmt(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+      var now=new Date(), today=ymd(now);
+      document.getElementById('date').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+      // the puzzle's name, from its own file
+      fetch('/editor/puzzle/'+today+'.json',{cache:'no-cache'})
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(j){ if(j&&j.name) document.getElementById('pname').textContent=j.name; })
+        .catch(function(){});
+
+      // Top 50, read straight from the database (open read; the publishable key is the
+      // one the game ships with — RLS is the boundary). Same call as /puzzle/, longer list.
+      var SB='https://eodepykfvphrsuvlasum.supabase.co', KEY='sb_publishable_ofI9efm2CEvJiQ-qRt5NvA_FesTRmax';
+      var boardEl=document.getElementById('board');
+      fetch(SB+'/rest/v1/rpc/daily_board',{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},
+            body:JSON.stringify({p_date:today,p_limit:50})})
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(rows){
+          if(!rows.length){ boardEl.innerHTML='<div class="empty">No finishers yet today. Be the first.</div>'; return; }
+          var t=document.createElement('table'), h=t.insertRow();
+          ['#','Player','Moves','Time'].forEach(function(x){ var th=document.createElement('th'); th.textContent=x; h.appendChild(th); });
+          rows.forEach(function(row){
+            var tr=t.insertRow(); if(row.rank<=3) tr.className='top';
+            var medal=row.rank===1?'🥇':row.rank===2?'🥈':row.rank===3?'🥉':row.rank;
+            [medal,row.display_name,row.moves,fmt(row.seconds)].forEach(function(v){ tr.insertCell().textContent=v; });
+          });
+          boardEl.innerHTML=''; boardEl.appendChild(t);
+          var c=document.createElement('div'); c.className='count';
+          c.textContent=rows.length+(rows.length===1?' player':' players')+' on the board today';
+          boardEl.appendChild(c);
+        })
+        .catch(function(){ boardEl.innerHTML='<div class="empty">The leaderboard can\u2019t be reached right now.</div>'; });
+    })();
+  </script>
+</body>
+</html>
