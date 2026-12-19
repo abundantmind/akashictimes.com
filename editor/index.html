@@ -12829,9 +12829,10 @@ function enterNativePlay(){
   // Lock to the BOARD's shape, not always landscape (Jed 2026-09-26): a portrait
   // bundle (R>C, e.g. 11×9) was being forced sideways on phones that honour the lock.
   // R/C are already loaded when beginPlaySession calls this.
-  const want=(R>C)?'portrait':'landscape';
+  // A SQUARE board (e.g. the 10×10 Daily Puzzle) fits either way: no lock, the player holds the phone as they like (Jed 2026-12-19).
+  const want=(R>C)?'portrait':(R===C)?null:'landscape';
   Promise.resolve(fs).catch(()=>{}).then(()=>{
-    if(screen.orientation&&screen.orientation.lock)
+    if(want&&screen.orientation&&screen.orientation.lock)
       screen.orientation.lock(want).catch(()=>{}); // browsers that refuse: rotate curtain handles it
   }); // the resize listener refits the board once fullscreen dimensions land
 }
@@ -12850,7 +12851,8 @@ function beginPlaySession(){
   document.body.classList.add('player-playing');
   // Portrait board (more rows than cols, e.g. 11×9): played in portrait, so the
   // landscape "rotate your device" curtain must not fire (Jed 2026-09-22).
-  document.body.classList.toggle('board-portrait', R>C);
+  // Square boards too: they lay out fine upright, so no rotate nag (Jed 2026-12-19).
+  document.body.classList.toggle('board-portrait', R>=C);
   document.getElementById('info-r').textContent=R;
   document.getElementById('info-c').textContent=C;
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
