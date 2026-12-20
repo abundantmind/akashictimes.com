@@ -4,7 +4,7 @@
 // Now each page loads this file right after its <nav>, and this file writes the
 // same items into it. Edit the menu HERE, once, for the whole site.
 //
-//   Home · Match-3 ▾ · Event ▾ · Workout · History        (+ the page's language picker, kept)
+//   Home · Match-3 ▾ · Event ▾ · Fitness ▾ · History        (+ the page's language picker, kept)
 //
 // The page's own nav CSS (nav a, nav a.active) styles the links; the dropdown's CSS
 // lives below so no page has to copy it.
@@ -28,9 +28,15 @@
     { href: '/puzzle/', label: '🧩 Daily Puzzle' },
     { href: '/leaderboard/', label: '🏆 Leaderboard' }   // today's Daily Puzzle leaders
   ];
+  // Fitness (was the single "Workout" link, Jed 2026-12-20): the live 7-minute
+  // workout, plus the Akashic Workout that isn't built yet — `soon` items open a
+  // "Coming Soon" card instead of navigating.
+  var FITNESS = [
+    { href: '/workout/', label: '7 Minute Workout' },
+    { href: '#akashic-workout', label: 'Akashic Workout', soon: true }
+  ];
   // The top-level items after the menus.
   var TOP = [
-    { href: '/workout/', label: 'Workout' },
     { href: '/history/', label: 'History', i18n: 'nav_history' }
   ];
 
@@ -66,6 +72,15 @@
     '.navmenu-list a:hover{background:#002800;}' +
     // phones: every item stays on one line, the bar wraps BETWEEN items, never inside one
     'nav>a,.navmenu-btn{white-space:nowrap;}' +
+    // "Coming Soon" card: dimmed backdrop, centred terminal-green card, one Close button
+    '.navsoon{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:2000;}' +
+    '.navsoon-card{background:#001200;border:1px solid #0f0;border-radius:6px;padding:28px 34px;text-align:center;color:#0f0;' +
+      'font-family:inherit;box-shadow:0 8px 30px rgba(0,0,0,.7);max-width:80vw;}' +
+    '.navsoon-card h3{margin:0 0 6px;font-size:1.1em;letter-spacing:.05em;}' +
+    '.navsoon-card p{margin:0 0 20px;font-size:1.6em;letter-spacing:.08em;}' +
+    '.navsoon-card button{background:transparent;color:#0f0;border:1px solid #0f0;border-radius:4px;padding:8px 22px;' +
+      'cursor:pointer;font:inherit;}' +
+    '.navsoon-card button:hover{background:#002800;}' +
     '@media (max-width:520px){nav{flex-wrap:wrap!important;justify-content:center!important;gap:10px 16px!important;overflow:visible!important;font-size:.78em!important;}}';
   document.head.appendChild(css);
 
@@ -91,6 +106,9 @@
     list.className = 'navmenu-list';
     items.forEach(function (it) {
       var a = link(it);
+      if (it.soon) a.addEventListener('click', function (e) {   // not built yet → card, no navigation
+        e.preventDefault(); closeAll(); comingSoon(it.label);
+      });
       if (a.className === 'active') btn.classList.add('active');   // on one of its pages → underline the menu
       list.appendChild(a);
     });
@@ -104,12 +122,29 @@
     menus.push(menu);
     return menu;
   }
+  // The "Coming Soon" card for a menu item that isn't built yet. Close button,
+  // backdrop click or Escape dismisses it.
+  function comingSoon(title) {
+    var back = document.createElement('div');
+    back.className = 'navsoon';
+    back.innerHTML = '<div class="navsoon-card" role="dialog" aria-modal="true">' +
+      '<h3></h3><p>Coming Soon</p><button type="button">Close</button></div>';
+    back.querySelector('h3').textContent = title;
+    function close() { back.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    back.querySelector('button').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(back);
+    back.querySelector('button').focus();
+  }
   function closeAll() { menus.forEach(function (m) { m.classList.remove('open'); m.firstChild.setAttribute('aria-expanded', 'false'); }); }
   document.addEventListener('click', function (e) { if (!menus.some(function (m) { return m.contains(e.target); })) closeAll(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
 
   frag.appendChild(dropdown('Match-3', MATCH3));
   frag.appendChild(dropdown('Event', EVENT));
+  frag.appendChild(dropdown('Fitness', FITNESS));
   TOP.forEach(function (it) { frag.appendChild(link(it)); });
   nav.insertBefore(frag, keep);
 })();
