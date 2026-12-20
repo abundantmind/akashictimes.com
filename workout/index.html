@@ -5,12 +5,12 @@
   <!-- NATIVE FEEL: no pinch zoom, edge-to-edge behind notches (same as the rest of the site) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
   <meta name="theme-color" content="#000000"/>
-  <title>Akashic 7 — The 7-Minute Workout</title>
+  <title>The 7-Minute Workout</title>
 
   <!-- ── SEO — traffic hook page (Jed 2026-12-17): free 7-minute workout, revives the retired iOS classic ── -->
   <meta name="description" content="The classic 12-move, 7-minute workout. 30 seconds work, 10 seconds rest, a voice coach and a heartbeat. Free, no sign-up, runs in your browser."/>
   <link rel="canonical" href="https://akashictimes.com/workout/"/>
-  <meta property="og:title" content="Akashic 7 — The 7-Minute Workout"/>
+  <meta property="og:title" content="The 7-Minute Workout"/>
   <meta property="og:description" content="12 moves. 30 seconds each. Voice coach + heartbeat. Free, in your browser."/>
   <meta property="og:type" content="website"/>
   <meta property="og:url" content="https://akashictimes.com/workout/"/>
@@ -108,7 +108,7 @@
   <script src="/sitenav.js"></script>  <!-- one site menu bar: writes the links into the nav above -->
 
   <main>
-    <h1>Akashic 7 · 7-Minute Workout</h1>
+    <h1>7-Minute Workout</h1>
 
     <div class="phase" id="phase">Ready when you are</div>
     <div class="exname" id="exname">Jumping Jacks</div>
@@ -227,9 +227,10 @@ const TOTAL = SEGS[SEGS.length - 1].start + WORK;   // 480 s
 
 /* ── Voice cues: absolute times → what to say (+ chimes) ──
    prep:  0 "Get ready. First up, X."  7/8/9 "3, 2, 1"
-   work:  0 chime   15 "Halfway home."  27/28/29 "3, 2, 1"
+   work:  0 chime + "X" (name repeated as it starts, Jed 2026-12-20)
+          15 "Halfway home."  27/28/29 "3, 2, 1"
    rest:  0 "Next up, X."  7/8/9 "3, 2, 1"
-   end:   chime + "Workout complete." */
+   end:   chime + "Workout complete. Good job!" */
 const CUES = [];
 SEGS.forEach(s => {
   const name = MOVES[s.move].name;
@@ -237,12 +238,12 @@ SEGS.forEach(s => {
   if (s.kind === 'prep') CUES.push({ t: s.start, say: `Get ready. First up: ${name}.` });
   if (s.kind === 'rest') CUES.push({ t: s.start, say: `Next up: ${name}.`, chime: 'low' });
   if (s.kind === 'work') {
-    CUES.push({ t: s.start, chime: 'high' });
+    CUES.push({ t: s.start, say: `${name}.`, chime: 'high' });   // '3 2 1... Jumping Jacks'
     CUES.push({ t: s.start + WORK / 2, say: 'Halfway home.' });
   }
   ['3', '2', '1'].forEach((n, k) => CUES.push({ t: s.start + cd + k, say: n, urgent: true }));
 });
-CUES.push({ t: TOTAL, say: 'Workout complete. Nice work.', chime: 'high' });
+CUES.push({ t: TOTAL, say: 'Workout complete. Good job!', chime: 'high' });
 CUES.sort((a, b) => a.t - b.t);
 
 /* ══════════════ AUDIO ══════════════ */
@@ -385,7 +386,7 @@ function render() {
 
   if (finished) {
     $('phase').textContent = 'Done'; $('phase').className = 'phase work';
-    $('exname').textContent = 'Workout complete'; $('count').textContent = '12 of 12 · nice work';
+    $('exname').textContent = 'Workout complete'; $('count').textContent = '12 of 12 · good job!';
     $('clock').textContent = '0:00';
   } else {
     $('phase').textContent = { prep: 'Get ready', work: 'Work', rest: 'Rest · next up' }[s.kind];
