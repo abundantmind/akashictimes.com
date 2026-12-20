@@ -1733,6 +1733,7 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
 <script src="./mastery.js"></script>    <!-- 75/75 Akashic Flow mastery splash + Erase Stars -->
 <script src="./element-intro.js"></script>  <!-- first-meeting cards for new board elements -->
 <script src="./preview.js"></script>    <!-- paid-bundle preview: level pictures + 10-move test -->
+<script src="./puzzle/pick.js"></script> <!-- which puzzle a day plays: its own file, else the rotation -->
 <script>
 // ── i18n — English + 한국어 ────────────────────────────────────────────────────
 // Player-facing strings only; the editor tooling (palette, toolbar, status bar)
@@ -13302,7 +13303,8 @@ function playPuzzle(date){
   if(!date)date=today;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(date>today&&!tryHostOK())){ location.href='/puzzle/'; return; }   // malformed, or not out yet
   puzzleDate=date;
-  tryLevelFile('puzzle/'+date+'.json');
+  // the day's own file, else the rotation (puzzle/pick.js); nothing at all → back to the puzzle page
+  window.puzzleFor(date).then(startTryLevel,()=>{ location.href='/puzzle/'; });
 }
 async function tryLevelFile(path){
   let json;
@@ -13311,8 +13313,11 @@ async function tryLevelFile(path){
     if(!resp.ok) throw new Error('http '+resp.status);
     json=await resp.json();
   }catch(e){
-    if(puzzleDate){ location.href='/puzzle/'; return; }   // no puzzle file for that day: back to the puzzle page
     alert('Could not load '+path+' ('+e.message+')'); return; }
+  startTryLevel(json);
+}
+// Play a loaded level JSON as a player run (#try / #daily / #puzzle): nothing saved except the puzzle's score.
+function startTryLevel(json){
   tryMode=true;
   // No renderBundles() here: auth.js repaints the level grid whenever #pgrid-title is in
   // the page, and that repaint would cover the board a moment after it opens.

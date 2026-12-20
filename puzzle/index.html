@@ -66,6 +66,7 @@
     <a href="/">Home</a>
   </nav>
   <script src="/sitenav.js"></script>  <!-- one site menu bar: writes the links into the nav above -->
+  <script src="/editor/puzzle/pick.js"></script>  <!-- which puzzle a day plays (its own file, else the rotation) -->
 
   <main>
     <h1>🧩 Daily Puzzle</h1>
@@ -93,8 +94,7 @@
       document.getElementById('date').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
       var card=document.getElementById('today');
 
-      fetch('/editor/puzzle/'+today+'.json',{cache:'no-cache'})
-        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+      puzzleFor(today)   // the day's own file, else the rotation (editor/puzzle/pick.js)
         .then(function(j){
           // the level's own name, if it has one (e.g. "Leo's Masterpiece")
           var name=(j&&(j.name||j.title))||"Today's puzzle";
