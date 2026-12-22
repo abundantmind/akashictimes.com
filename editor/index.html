@@ -8538,14 +8538,14 @@ function creepTurn(kind){
   return born.length;
 }
 
-function boardQuiet(){
+// force = the fallback below: act on the board as it is, leftovers and all.
+let _restT=null;
+function boardQuiet(force){
   if(_inQuiet||!playing)return;                      // re-entrancy: the sweep claims immediately
   if(choosingRainbow||choosingGrasshopper)return;    // waiting on the PLAYER is not "done"
   _inQuiet=true;
   try{
     if(!_sweptThisEpisode){
-      const left=findPatterns(0,0,0,0);
-      const gap=fillableGap();
       if(left.length||gap){
         _sweptThisEpisode=true;                      // one sweep per episode — no sweep→sweep loop
         const sweep=Motion.newChain('sweep');
@@ -8557,6 +8557,18 @@ function boardQuiet(){
         // there, on a board at rest. Matching BEFORE the fill let the sweep clear a run
         // whose gem was about to fall out of it — the L25 phantom clear (and phantom
         // clover on those cells): a run a settled board would have dissolved. Engine 1
+    clearTimeout(_restT); _restT=null;
+    const left=force?[]:findPatterns(0,0,0,0), gap=force?false:fillableGap();
+    // NOT AT REST YET (12 Days Day 2, 2026-12-22): a fall releases its claim — raising this
+    // event — a beat BEFORE its own chain scans for the matches the fall made. With this
+    // episode's sweep already spent, the end checks ran on that board: the level was won, and
+    // the finale zoomed out, while matches were still about to pop. So the win, the stage
+    // turn and the creep wait: that chain resolves them now and raises this event again when
+    // it ends. If nothing picks them up, carry on after a beat, so a level can never hang here.
+    if(_sweptThisEpisode&&(left.length||gap)){
+      _restT=setTimeout(()=>{ if(!Motion.busy())boardQuiet(true); },400);
+      return;
+    }
         // never hit this because it always ran gravity to a fixpoint before it rescanned;
         // only a gap-free board is at rest, and only then may a stranded match be swept.
         if(gap)              settleAndCascade(new Set(),0,0,sweep);   // fill first — never match an unsettled board
@@ -12342,6 +12354,7 @@ let lastKeyExit=null;   // [r,c] of the last Ankh collected — see collectExite
 // portal → the camera closes in on it, partridge and halo centred → (then) the banner.
 const ASC_RISE_MS=2600, ASC_ZOOM_MS=1400, ASC_HOLD_MS=1300, ASC_ZOOM_K=1.6;
 const ASC_TOTAL_MS=ASC_RISE_MS+200+ASC_ZOOM_MS+ASC_HOLD_MS;
+  clearFlowHints(); clearTimeout(flowPreviewT); flowPreviewT=null; clearTimeout(flowIdleT); flowIdleT=null;   // no flow arrows over the picture
 function runAscension(){
   removeAscension();
   const bd=document.getElementById('board'), wrap=document.getElementById('board-wrap');
@@ -12613,6 +12626,7 @@ function runFlowSweep(){
       layer.appendChild(s);
     });
   });
+  if(_flyRevealing)return;                       // the level is won: the reveal owns the board
   startFlowWatch();   // the sweep is on screen — watch for a busy board or a resize
   // …then clear, breathe, and sweep again. Loops until the player acts.
   flowPreviewT=setTimeout(()=>{
