@@ -12696,7 +12696,7 @@ function flyScrollCheck(){
       //    above it count.
       let otherHolds=false;                       // a non-Ankh resident (egg, crate, …), or an Ankh above the bottom row
       for(let r=top;r<=viewBottom&&r<R;r++)for(let c=0;c<C;c++)
-        if(holdsStage(r,c)){ holdsInView=true; if(board[r][c].item!=='key'||r<viewBottom)otherHolds=true; }
+        if(holdsStage(r,c)){ holdsInView=true; if(board[r][c].item!=='key'||!keyArrived(r,c,viewBottom))otherHolds=true; }
       followed=!otherHolds && below>flyKeyBase(target,top,viewBottom);
       if(followed||!holdsInView)target++;else break;
     }
@@ -12767,6 +12767,15 @@ function fitPlayBoard(){
     const hud=document.getElementById('phud'), bp=document.getElementById('bpanel');
     const used=(hud?hud.offsetHeight:0)+(bp?bp.offsetHeight:0);
     if(used>0) availH=vh-used-16;   // 16 = breathing room above/below the board
+// Has this Ankh reached the bottom of a tall view? Yes on the bottom row itself, and yes when
+// it is STACKED on Ankhs that reach down to that row (12 Days Day 2, 2026-12-22): the lower one
+// blocks the way, so waiting for the upper one to arrive held a finished stage forever. It
+// follows by itself: gravity is not gated by the camera, so it drops as the lower one does.
+function keyArrived(r,c,viewBottom){
+  for(let q=r+1;q<=viewBottom;q++) if(!board[q]||!board[q][c].active||board[q][c].item!=='key')return false;
+  return true;
+}
+
   }
   const byH=Math.floor((availH-(fitR-1)*CELL_GAP)/fitR);
   const byW=Math.floor(((vw-(narrow?0:PLAY_PANEL_W*2))*0.94-(fitC-1)*CELL_GAP)/fitC);
