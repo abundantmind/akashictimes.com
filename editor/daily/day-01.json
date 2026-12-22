@@ -11,7 +11,7 @@
     "yellow",
     "white"
   ],
-  "seeding": "random",
+  "seeding": "pattern",
   "layers": {
     "board": [
       "....#....",
@@ -31,11 +31,11 @@
       ".#######.",
       "..#####..",
       "...###...",
-      "..bb#bb..",
-      "..bb#bb..",
-      "..b#bbb..",
-      "..b#bbb..",
-      "..b#bbb..",
+      "...###...",
+      "...b#b...",
+      "...b#b...",
+      "...b#b...",
+      "...b#b...",
       "..#####..",
       ".#######.",
       "#########"
@@ -58,11 +58,11 @@
       ".vvvvvvv.",
       "..vvvvv..",
       "...vvv...",
+      "...vvv...",
       "....v....",
       "....v....",
-      "...v.....",
-      "...v.....",
-      "...v.....",
+      "....v....",
+      "....v....",
       "..vvvvv..",
       ".vvvvvvv.",
       "vvvvvvvvv"
@@ -123,14 +123,14 @@
     ],
     "contents": [
       "....g....",
-      "...ggg...",
-      "..gagag..",
-      ".ggggggg.",
-      "ggggkgggg",
-      "ggagggagg",
-      "ggggggggg",
-      "gagggggag",
-      "ggggggggg",
+      "...fgg...",
+      "..fagag..",
+      ".ffggggg.",
+      "ffggkgggg",
+      "ffagggagg",
+      "ffggggggg",
+      "fagggggag",
+      "fgggggggg",
       "ggagggagg",
       "ggggggggg",
       "aggggggga",
@@ -139,11 +139,11 @@
       ".ggggggg.",
       "..ggggg..",
       "...ggg...",
+      "...ggg...",
       "....g....",
       "....g....",
-      "...g.....",
-      "...g.....",
-      "...g.....",
+      "....g....",
+      "....g....",
       "..ggggg..",
       ".xgggggx.",
       "xxgggggxx"
@@ -177,7 +177,362 @@
     ]
   },
   "props": {
-    "contents": {},
+    "contents": {
+      "R0C4": {
+        "pat": 4
+      },
+      "R1C4": {
+        "pat": 1
+      },
+      "R1C5": {
+        "pat": 2
+      },
+      "R2C4": {
+        "pat": 2
+      },
+      "R2C6": {
+        "pat": 1
+      },
+      "R3C3": {
+        "pat": 3
+      },
+      "R3C4": {
+        "pat": 1
+      },
+      "R3C5": {
+        "pat": 1
+      },
+      "R3C6": {
+        "pat": 4
+      },
+      "R3C7": {
+        "pat": 3
+      },
+      "R4C2": {
+        "pat": 3
+      },
+      "R4C3": {
+        "pat": 1
+      },
+      "R4C5": {
+        "pat": 4
+      },
+      "R4C6": {
+        "pat": 2
+      },
+      "R4C7": {
+        "pat": 1
+      },
+      "R4C8": {
+        "pat": 1
+      },
+      "R5C3": {
+        "pat": 4
+      },
+      "R5C4": {
+        "pat": 2
+      },
+      "R5C5": {
+        "pat": 2
+      },
+      "R5C7": {
+        "pat": 2
+      },
+      "R5C8": {
+        "pat": 4
+      },
+      "R6C2": {
+        "pat": 2
+      },
+      "R6C3": {
+        "pat": 1
+      },
+      "R6C4": {
+        "pat": 2
+      },
+      "R6C5": {
+        "pat": 1
+      },
+      "R6C6": {
+        "pat": 2
+      },
+      "R6C7": {
+        "pat": 3
+      },
+      "R6C8": {
+        "pat": 2
+      },
+      "R7C2": {
+        "pat": 2
+      },
+      "R7C3": {
+        "pat": 3
+      },
+      "R7C4": {
+        "pat": 1
+      },
+      "R7C5": {
+        "pat": 4
+      },
+      "R7C6": {
+        "pat": 1
+      },
+      "R7C8": {
+        "pat": 2
+      },
+      "R8C1": {
+        "pat": 1
+      },
+      "R8C2": {
+        "pat": 3
+      },
+      "R8C3": {
+        "pat": 1
+      },
+      "R8C4": {
+        "pat": 4
+      },
+      "R8C5": {
+        "pat": 1
+      },
+      "R8C6": {
+        "pat": 4
+      },
+      "R8C7": {
+        "pat": 1
+      },
+      "R8C8": {
+        "pat": 4
+      },
+      "R9C0": {
+        "pat": 4
+      },
+      "R9C1": {
+        "pat": 3
+      },
+      "R9C3": {
+        "pat": 3
+      },
+      "R9C4": {
+        "pat": 3
+      },
+      "R9C5": {
+        "pat": 2
+      },
+      "R9C7": {
+        "pat": 1
+      },
+      "R9C8": {
+        "pat": 2
+      },
+      "R10C0": {
+        "pat": 3
+      },
+      "R10C1": {
+        "pat": 1
+      },
+      "R10C2": {
+        "pat": 2
+      },
+      "R10C3": {
+        "pat": 4
+      },
+      "R10C4": {
+        "pat": 2
+      },
+      "R10C5": {
+        "pat": 4
+      },
+      "R10C6": {
+        "pat": 1
+      },
+      "R10C7": {
+        "pat": 4
+      },
+      "R10C8": {
+        "pat": 2
+      },
+      "R11C1": {
+        "pat": 4
+      },
+      "R11C2": {
+        "pat": 2
+      },
+      "R11C3": {
+        "pat": 4
+      },
+      "R11C4": {
+        "pat": 2
+      },
+      "R11C5": {
+        "pat": 2
+      },
+      "R11C6": {
+        "pat": 1
+      },
+      "R11C7": {
+        "pat": 2
+      },
+      "R12C0": {
+        "pat": 3
+      },
+      "R12C1": {
+        "pat": 2
+      },
+      "R12C2": {
+        "pat": 1
+      },
+      "R12C3": {
+        "pat": 2
+      },
+      "R12C4": {
+        "pat": 3
+      },
+      "R12C5": {
+        "pat": 1
+      },
+      "R12C6": {
+        "pat": 3
+      },
+      "R12C7": {
+        "pat": 3
+      },
+      "R12C8": {
+        "pat": 4
+      },
+      "R13C0": {
+        "pat": 2
+      },
+      "R13C1": {
+        "pat": 1
+      },
+      "R13C2": {
+        "pat": 2
+      },
+      "R13C4": {
+        "pat": 4
+      },
+      "R13C6": {
+        "pat": 2
+      },
+      "R13C7": {
+        "pat": 2
+      },
+      "R13C8": {
+        "pat": 1
+      },
+      "R14C1": {
+        "pat": 1
+      },
+      "R14C2": {
+        "pat": 4
+      },
+      "R14C3": {
+        "pat": 1
+      },
+      "R14C4": {
+        "pat": 4
+      },
+      "R14C5": {
+        "pat": 4
+      },
+      "R14C6": {
+        "pat": 1
+      },
+      "R14C7": {
+        "pat": 3
+      },
+      "R15C2": {
+        "pat": 4
+      },
+      "R15C3": {
+        "pat": 1
+      },
+      "R15C4": {
+        "pat": 3
+      },
+      "R15C5": {
+        "pat": 3
+      },
+      "R15C6": {
+        "pat": 1
+      },
+      "R16C3": {
+        "pat": 3
+      },
+      "R16C4": {
+        "pat": 2
+      },
+      "R16C5": {
+        "pat": 4
+      },
+      "R17C3": {
+        "pat": 4
+      },
+      "R17C4": {
+        "pat": 2
+      },
+      "R17C5": {
+        "pat": 3
+      },
+      "R18C4": {
+        "pat": 1
+      },
+      "R19C4": {
+        "pat": 2
+      },
+      "R20C4": {
+        "pat": 1
+      },
+      "R21C4": {
+        "pat": 4
+      },
+      "R22C2": {
+        "pat": 4
+      },
+      "R22C3": {
+        "pat": 1
+      },
+      "R22C4": {
+        "pat": 3
+      },
+      "R22C5": {
+        "pat": 3
+      },
+      "R22C6": {
+        "pat": 4
+      },
+      "R23C2": {
+        "pat": 3
+      },
+      "R23C3": {
+        "pat": 3
+      },
+      "R23C4": {
+        "pat": 1
+      },
+      "R23C5": {
+        "pat": 4
+      },
+      "R23C6": {
+        "pat": 2
+      },
+      "R24C2": {
+        "pat": 2
+      },
+      "R24C3": {
+        "pat": 4
+      },
+      "R24C4": {
+        "pat": 1
+      },
+      "R24C5": {
+        "pat": 3
+      },
+      "R24C6": {
+        "pat": 2
+      }
+    },
     "overlay": {}
   },
   "borders": [],
@@ -200,13 +555,13 @@
     {
       "type": "plant",
       "obstacle": "clover",
-      "count": 132
+      "count": 134
     }
   ],
   "flyover": {
     "axis": "y",
     "viewRows": 9,
-    "viewCols": 9,
+    "viewCols": 11,
     "stops": [
       0,
       8,
@@ -222,5 +577,11 @@
       -1,
       4
     ]
+  },
+  "tip": {
+    "title": "Clear the snow first!",
+    "text": "Match right beside the snow to lift it. After any move that lifts none, it creeps into one more cell, and nothing can grow under it. Clear it all before you work on the rest of the tree.",
+    "element": "fog",
+    "word": "snow"
   }
 }

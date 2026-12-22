@@ -1716,6 +1716,62 @@ window.runInvariants = async function(){
       } finally { window.flyGo=_fg; playerMode=_pm; playerGoals=_pg; flyStop=0; endShowNow(); flyLock=false; } // endShowNow: cancel the pan's pending settle
     }
 
+    // 12 DAYS, DAY 2 (2026-12-22): two Ankhs. Stage 1 = rows 0-8, all planted, crates gone.
+    {
+      const j=await (await fetch('/editor/tests/fixtures/twelve-days-02.json',{cache:'no-cache'})).json();
+      loadLevelData(j,2);
+      const out=serializeLevel();
+      ok('day2 · a re-save keeps the pair of perches and the rose paint', JSON.stringify(out.finale)===JSON.stringify(j.finale)&&out.paint==='rose', {f:out.finale,p:out.paint});
+      ok('day2 · rose is only a colour: the ground is still clover', board[1][1].sub==='clover'&&out.layers.substrate[1][1]==='c'&&paintHex()==='#c2314f', out.layers.substrate[1]);
+      ok('finale · one perch (Day 1) still loads; malformed ones are dropped', JSON.stringify(parseFinale({ascend:[-1,4]}))==='{"ascend":[-1,4]}'&&parseFinale({ascend:[[1,2],[3]]})===null&&parseFinale({ascend:[]})===null&&parseFinale(null)===null);
+      const _pm=playerMode, _pg=playerGoals, _fg=window.flyGo; let went=[];
+      // put the two Ankhs at these cells, everything else in stage 1 finished; did the camera go?
+      const turns=(...at)=>{
+        for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; if(cd.item==='key')cd.item=null; if(r<=8&&cd.active){cd.obs=null;cd.sub='clover';} }
+        flyover._keyBase={stop:0,n:0};                       // the camera arrived with no Ankh down there
+        at.forEach(([r,c])=>{board[r][c].item='key';board[r][c].gem=null;});
+        went=[]; flyLock=false; flyScrollCheck(); return went.length>0; };
+      playerMode=true; playerGoals=[{kind:'key',need:2,have:0},{kind:'plant',need:999,have:0}]; flyStop=0; window.flyGo=t=>{went.push(t);}; // an Ankh holds a stage only while its goal is open
+      try{
+        ok('flyover · two Ankhs: one down, one still up another column — the camera WAITS', !turns([8,3],[7,5]), went);
+        ok('flyover · two Ankhs with a gem between them in one column — it WAITS', !turns([8,4],[6,4]), went);
+        ok('flyover · two Ankhs side by side on the bottom row — it goes', turns([8,3],[8,5]), went);
+        ok('flyover · an Ankh STACKED on one that has arrived counts as arrived — it goes', turns([8,4],[7,4]), went);
+      } finally { window.flyGo=_fg; playerMode=_pm; playerGoals=_pg; flyStop=0; endShowNow(); flyLock=false; }
+      // ONLY WHAT'S ON SCREEN (Jed 2026-12-22): stage 1 in view, a whole-column blast on C4.
+      { loadLevelData(j,2); const _f=flyStop; playerMode=true; flyStop=0;
+        const col=[]; for(let r=0;r<R;r++){ if(board[r][4].active){ board[r][4].sub=null; board[r][4].item=null; board[r][4].obs=null; } col.push([r,4]); }
+        plantClover(col,true);
+        const got=r=>board[r][4].sub==='clover';
+        ok('flyover · a column blast plants the stage in view, nothing below it', got(7)&&got(8)&&![9,10,11,12,13,14,15,16].some(got), board.map(r=>r[4].sub));
+        board[8][4].sub=null; board[9][4].sub='clover'; plantClover([[8,4],[9,4]]);
+        ok('flyover · clover below the view does not spread up into it', board[8][4].sub!=='clover', board[8][4].sub);
+        board[5][4].wallS='breakable'; board[11][4].wallS='breakable'; breakBarriers(col);
+        ok('flyover · a column blast breaks barriers in view only', !board[5][4].wallS&&board[11][4].wallS==='breakable', [board[5][4].wallS,board[11][4].wallS]);
+        playerMode=_pm; flyStop=_f; }
+      // DAY 1's TIP: last card on every play, kept by a re-save, never marked seen, gone on the next level.
+      { const d1=await (await fetch('/editor/daily/day-01.json',{cache:'no-cache'})).json(); loadLevelData(d1,1);
+        const f=ElementIntro.fresh(), last=f[f.length-1];
+        ok('tip · Day 1 ends its cards with the snow tip', !!last&&last.tip===true&&/snow/i.test(last.title)&&/lifts no snow/.test(last.art())&&!/no fog/.test(last.art()), last&&last.title);
+        ok('tip · a re-save keeps it', JSON.stringify(serializeLevel().tip)===JSON.stringify(d1.tip));
+        loadLevelData(j,2); ok('tip · a level without one shows none', levelTip===null&&!ElementIntro.fresh().some(e=>e.tip)); }
+      // THE WIN WAITS FOR EVERY MATCH: goals met, this episode's sweep spent, a match still on the board.
+      { loadLevelData(j,2); const _cp=window.checkPlayerEnd; let ends=0; window.checkPlayerEnd=()=>{ends++;};
+        const _pl=playing; Motion.reset&&Motion.reset(); playing=true; playerMode=true; playerGoals=[{kind:'key',need:1,have:1}]; flyStop=0; flyLock=false;
+        for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; if(cd.active){cd.item=null;cd.obs=null;cd.gem=(r+2*c)%4;} }   // no matches anywhere
+        try{
+          _sweptThisEpisode=true; boardQuiet();
+          ok('win · a board at rest ends the level at once', ends===1, ends);
+          ends=0; [0,1,2].forEach(c=>{board[8][c].gem=5;});
+          _sweptThisEpisode=true; boardQuiet();
+          ok('win · a match still waiting to clear holds the win back', ends===0, ends);
+          await wait(520);
+          ok('win · ...and if nothing resolves it, the level still ends (never hangs)', ends===1, ends);
+        } finally { window.checkPlayerEnd=_cp; playing=_pl; playerMode=_pm; playerGoals=_pg; endShowNow(); } }
+      loadLevelData(await (await fetch('levels/level-020.json',{cache:'no-cache'})).json(),20);
+      ok('day2 · the next level is green again', levelPaint===''&&paintHex()==='#3a9a4a'&&levelFinale===null, levelPaint);
+    }
+
     // ACORNS ARE EASTER EGGS (Jed 2026-11-01). Board eggs wear one of four dyed looks
     // fixed by position; the goal icon is always the golden egg; a file that still says
     // "acorn" (saved before the rename) loads as eggs; and nothing we ship says acorn.
