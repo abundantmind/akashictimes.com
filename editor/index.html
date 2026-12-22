@@ -12364,18 +12364,24 @@ function flyOverview(dur,ease,padTopCells){
 // lands, THEN run the normal victory (then). Ordinary levels call then() at once.
 let _flyRevealing=false;
 function flyRevealThen(then){
-  if(!flyover||!playerMode||flyover.stops.length<2){ then(); return; }
+  // A ONE-SCREEN level with a finale (12 Days Day 4) has no picture to zoom out to, but its
+  // Ankhs still rise: same sequence, minus the zoom-out.
+  const multi=!!flyover&&flyover.stops.length>1;
+  if(!playerMode||(!multi&&!levelFinale)){ then(); return; }
   if(_flyRevealing)return;            // boardQuiet can re-check the win during the reveal
   _flyRevealing=true; flyLock=true;
   clearFlowHints(); clearTimeout(flowPreviewT); flowPreviewT=null; clearTimeout(flowIdleT); flowIdleT=null;   // no flow arrows over the picture
   const myShow=showGen;
-  flyOverview(1800,'ease-in-out',levelFinale?1.5:0);   // a finale gets 1.5 cells of sky for the perch + halo
-  if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },1800);   // rises once the whole tree is in view
+  if(!multi)document.getElementById('board').style.transformOrigin='0 0';   // the close-up's maths starts from the top-left corner
+  const zoomMs=multi?1800:300;        // one screen: just a beat before they rise
+  if(multi)flyOverview(1800,'ease-in-out',levelFinale?1.5:0);   // a finale gets 1.5 cells of sky for the perch + halo
+  if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },zoomMs);   // rises once the whole tree is in view
   setTimeout(()=>{
     _flyRevealing=false;
-    if(showIsOver(myShow))return;       // the player left / restarted mid-reveal
+    if(showIsOver(myShow))return;       // the player left / restarted mid-reveal (a fresh start sets its own lock)
+    if(!multi)flyLock=false;            // nothing else unlocks a level that never had a camera
     then();
-  },levelFinale?1800+ASC_TOTAL_MS:1800+1600);   // zoom + a beat to take the picture in (+ the finale's ascent and close-up)
+  },levelFinale?zoomMs+ASC_TOTAL_MS:1800+1600);   // zoom + a beat to take the picture in (+ the finale's ascent and close-up)
 }
 
 let keyExits=[];   // [r,c] of each Ankh collected, in order — see collectExitedKeys

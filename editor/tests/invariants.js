@@ -1757,6 +1757,25 @@ window.runInvariants = async function(){
         board[5][4].wallS='breakable'; board[11][4].wallS='breakable'; breakBarriers(col);
         ok('flyover · a column blast breaks barriers in view only', !board[5][4].wallS&&board[11][4].wallS==='breakable', [board[5][4].wallS,board[11][4].wallS]);
         playerMode=_pm; flyStop=_f; }
+      // DAY 4 (2026-12-22): one screen, four cages joined by windows, a finale with no camera.
+      { const d4=await (await fetch('/editor/tests/fixtures/twelve-days-04.json',{cache:'no-cache'})).json(); loadLevelData(d4,4);
+        const o4=serializeLevel();
+        ok('day4 · a re-save keeps the windows, crates and four perches', JSON.stringify([o4.layers,o4.props,o4.finale])===JSON.stringify([d4.layers,d4.props,d4.finale]), o4.props);
+        ok('day4 · twelve windows, every one paired', [...windowPairs().values()].filter(p=>p.exit&&p.entry).length===12, windowPairs().size);
+        // the first settle must not let a bird slip round its fence (bot, 2026-12-22: one left on move 1)
+        gravityWithMap(); const got=collectExitedKeys();
+        ok('day4 · no bird escapes before a crate breaks', got===0&&board.flat().filter(c=>c.item==='key').length===4, got);
+        // the finale: a one-screen level waits for its Ankhs to rise; without a finale it ends at once
+        const _p=playerMode,_ra=window.runAscension; let rose=0,ended=0; playerMode=true; window.runAscension=()=>{rose++;};
+        try{
+          flyRevealThen(()=>{ended++;}); const held=ended===0&&flyLock;
+          await new Promise(r=>setTimeout(r,500));
+          ok('finale · one screen: the board locks and the Ankhs rise before the win', held&&rose===1&&ended===0, {held,rose,ended});
+          await new Promise(r=>setTimeout(r,ASC_TOTAL_MS+100));
+          ok('finale · one screen: then the win runs once and the board unlocks', ended===1&&!flyLock&&!_flyRevealing, {ended,flyLock});
+          levelFinale=null; flyRevealThen(()=>{ended++;});
+          ok('finale · one screen with no finale: the win runs at once', ended===2&&!flyLock, ended);
+        } finally { window.runAscension=_ra; playerMode=_p; endShowNow(); loadLevelData(j,2); } }
       // DAY 1's TIP: last card on every play, kept by a re-save, never marked seen, gone on the next level.
       { const d1=await (await fetch('/editor/daily/day-01.json',{cache:'no-cache'})).json(); loadLevelData(d1,1);
         const f=ElementIntro.fresh(), last=f[f.length-1];
