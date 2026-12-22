@@ -7449,6 +7449,7 @@ function breakBarriers(cells){
 // Paired Layer-3 mouths, always 1:1: a gem that reaches a BLUE Exit leaves through it
 // and comes out of the ORANGE Re-entry with the same pair number. Jed's placement
 // rule: an Exit's downstream cell (along its flow) is ALWAYS a hole or off the grid,
+  cells=cells.filter(([r,c])=>inPlayWindow(r,c));   // only what's on screen, same rule as plantClover (Jed 2026-12-22)
 // and a Re-entry's upstream cell likewise — so the oval sits on that edge, horizontal
 // for up/down flow, vertical for left/right. cd.source = 'winExit' | 'winEntry',
 // cd.win = the pair number. The window is a mouth, not a fixture: the cell itself
@@ -7987,6 +7988,11 @@ function plantClover(cells,force){
     }
   }
   // A CHAINED GEM PLANTS NOTHING (Jed 2026-12-07, Akashic Fog review): while its chain is on, the
+  // ONLY WHAT'S ON SCREEN (Jed 2026-12-22, 12 Days Day 1): on a multi-stage level a vertical
+  // Dragonfly hands over its whole column, and clover grew in stages the player hadn't reached.
+  // Every planter (Dragonfly, Akasha Ball, Scarab, Grasshopper, matches) comes through here, so
+  // this one line holds the hard rule: nothing outside the camera window is touched.
+  cells=cells.filter(([r,c])=>inPlayWindow(r,c));
   // gem is held, not cleared — clover under it does not spread into the clear, and the clear does
   // not plant under it. Callers plant BEFORE they clear, so the hit that breaks the last link
   // plants nothing either; the next clear of the freed gem follows the normal rules.
