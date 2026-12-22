@@ -43,9 +43,10 @@
      // Before ↓ after, stacked: a row of three RED gems (red reads on green; a green
      // gem vanished on clover) with clover under only the first — then all three
      // cells clover. Rows stack because two 3-tile rows side by side overflow the card.
-     art:()=>{ const CL='#3a9a4a', r=()=>gem(0);
-       return stack(line([tile(r(),CL),tile(r()),tile(r())],'match on clover'),
-                    line([tile('',CL),tile('',CL),tile('',CL)],'clover spreads')); }},
+     // On a rose level the ground is red, so the gems are blue instead.
+     art:()=>{ const CL=paintHex(), r=()=>gem(levelPaint==='rose'?1:0);
+       return stack(line([tile(r(),CL),tile(r()),tile(r())],paintWords('match on clover')),
+                    line([tile('',CL),tile('',CL),tile('',CL)],paintWords('clover spreads'))); }},
     {id:'chain', title:'Chains',
      text:'A chained gem can’t move. Match it, or hit it with a power-up, to break a link. Heavier chains take more hits.',
      has:cd=>/^bind/.test(cd.obs||''),
@@ -215,22 +216,31 @@
     });
   }
   // The elements on this level the player has NOT met yet.
-  function fresh(){ const s=seen(); return present().filter(el=>!s.has(el.id)); }
+  // The level's own tip, if it has one, always comes last: the card nearest the first move.
+  function fresh(){ const s=seen(); return present().filter(el=>!s.has(el.id)).concat(tipCard()); }
+  // The level's "tip" as a card. Never marked seen: it shows on every play of that level.
+  function tipCard(){
+    if(typeof levelTip==='undefined'||!levelTip)return [];
+    const pic=CATALOG.find(el=>el.id===levelTip.element);
+    return [{id:null,tip:true,title:levelTip.title,text:levelTip.text,art:()=>!pic?'':!levelTip.word?pic.art()
+      // the tip may rename the element ("word":"snow" for Desert Fog): captions under the picture follow
+      :pic.art().replace(/(ei-colcap">)([^<]*)/g,(m,tag,cap)=>tag+cap.replace(new RegExp('\\b'+levelTip.element+'\\b','g'),()=>levelTip.word))}];
+  }
 
   // ── the card sequence ───────────────────────────────────────────────────────
   let queue=[],idx=0,onDone=null,replaying=false; // replaying = opened from the HUD button, not a first meeting
   function paint(){
     const el=queue[idx];
-    document.getElementById('eintro-cap').textContent=(replaying?'On this board':'New element')+(queue.length>1?' · '+(idx+1)+' of '+queue.length:'');
-    document.getElementById('eintro-title').textContent=el.title;
+    document.getElementById('eintro-cap').textContent=(el.tip?'Tip':replaying?'On this board':'New element')+(queue.length>1?' · '+(idx+1)+' of '+queue.length:'');
+    document.getElementById('eintro-title').textContent=paintWords(el.title);   // a rose level calls its clover roses
     document.getElementById('eintro-art').innerHTML=el.art();
-    document.getElementById('eintro-text').textContent=el.text;
+    document.getElementById('eintro-text').textContent=paintWords(el.text);
     document.getElementById('eintro-btn').textContent=idx<queue.length-1?'Next':'Got it';
   }
   // Advance: the card just closed is now SEEN (so quitting mid-sequence re-shows the rest).
   function next(){
     if(!queue.length)return;
-    markSeen(queue[idx].id);
+    if(!queue[idx].tip)markSeen(queue[idx].id);
     if(++idx<queue.length){ paint(); return; }
     document.getElementById('eintro').classList.remove('open');
     queue=[]; const cb=onDone; onDone=null; if(cb)cb();
@@ -241,7 +251,7 @@
     paint(); document.getElementById('eintro').classList.add('open');
   }
   // Replay: every card for the current board, seen or not (no "New" bookkeeping changes).
-  function replay(){ show(present(),null,true); }
+  function replay(){ show(tipCard().concat(present()),null,true); }   // the tip leads when asked for
 
   window.ElementIntro={fresh,show,next,replay,present,CATALOG,
     reset(){ localStorage.removeItem(SEEN_KEY); }};   // test/dev helper — not wired to any button

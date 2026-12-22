@@ -3281,6 +3281,16 @@ let levelBanner=null;
 // board and rises — haloed — to that cell (the tree's top: its portal) and perches there
 // while the banner plays. Pure show: no gameplay reads it. Level-level field, like banner.
 let levelFinale=null;
+// PAINT (Day 2's heart): "paint":"rose" draws this level's clover as rose petals instead of
+// green. LOOK ONLY — it is still clover to every rule, goal and save. '' = ordinary green.
+let levelPaint='';
+// TIP (Jed 2026-12-22, Day 1's snow): "tip": { "title", "text", "element" } is one card shown at
+// the start of EVERY play, last before the first move, for a level a newcomer could lose track
+// of. "element" (optional) borrows that element's picture; "word" is what to call it here. null = no tip. See element-intro.js.
+let levelTip=null;
+// The words follow the look: on a rose level the goal help and intro card say "roses".
+const paintWords=t=>levelPaint!=='rose'?t:t.replace(/clover spreads/g,'roses spread').replace(/Clover/g,'Roses').replace(/clover/g,'roses');
+const paintHex=()=>levelPaint==='rose'?'#c2314f':'#3a9a4a';   // the ground colour clover is drawn in
 let _flyEditorPreview=false; // true while the editor's ▶ Play is running the flyover camera (so ⏹ Stop tears it down)
 // Which gem indices spawn. Full set by default; levels narrow it via their
 // gemTypes list (Township L1–5 use 5 colors, no Amethyst), entrance uses 0–4.
@@ -3489,7 +3499,7 @@ function openEditor(){
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5524,9 +5534,10 @@ function buildCellEl(r,c,dropping){
     // Layer stack: substrate (under) → gem/pu/item (middle) → overlay obstacle (over)
     if(cd.sub){const o=OBS_TYPES.find(x=>x.id===cd.sub);if(o){
       el.style.position='relative';
-      el.style.background=o.color;
+      const ground=cd.sub==='clover'?paintHex():o.color;   // rose paint: look only
+      el.style.background=ground;
       el.style.borderRadius='0';
-      el.style.boxShadow='0 0 0 1.5px '+o.color;
+      el.style.boxShadow='0 0 0 1.5px '+ground;
     }}
     // Middle layer: generator, item, power-up, or gem (mutually exclusive)
     if(cd.gen){inner.innerHTML=genHTML(cd.gen,flow[r]&&flow[r][c],gemSize());
@@ -6028,6 +6039,8 @@ function serializeLevel(){
   if(levelName)out.name=levelName;            // the Architect's name for the level (Daily Puzzle title)
   if(levelBanner)out.banner=levelBanner;      // the level's own win banner survives a re-save
   if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
+  if(levelPaint)out.paint=levelPaint;         // ...and its clover colour
+  if(levelTip)out.tip=levelTip;               // ...and its opening tip
   return out;
 }
 
@@ -7436,6 +7449,7 @@ function wallBetween(r1,c1,r2,c2){
 // crosses the seams along its line (never the parallel ones beside it), a 3×3 crosses
 // its inner seams. Every YELLOW barrier so crossed breaks. Plain matches never call this.
 function breakBarriers(cells){
+  cells=cells.filter(([r,c])=>inPlayWindow(r,c));   // only what's on screen, same rule as plantClover (Jed 2026-12-22)
   const inSet=new Set(cells.map(([r,c])=>r+','+c)); let broke=0;
   cells.forEach(([r,c])=>{
     if(r<0||r>=R||c<0||c>=C)return; const cd=board[r][c];
@@ -7449,7 +7463,6 @@ function breakBarriers(cells){
 // Paired Layer-3 mouths, always 1:1: a gem that reaches a BLUE Exit leaves through it
 // and comes out of the ORANGE Re-entry with the same pair number. Jed's placement
 // rule: an Exit's downstream cell (along its flow) is ALWAYS a hole or off the grid,
-  cells=cells.filter(([r,c])=>inPlayWindow(r,c));   // only what's on screen, same rule as plantClover (Jed 2026-12-22)
 // and a Re-entry's upstream cell likewise — so the oval sits on that edge, horizontal
 // for up/down flow, vertical for left/right. cd.source = 'winExit' | 'winEntry',
 // cd.win = the pair number. The window is a mouth, not a fixture: the cell itself
@@ -7975,6 +7988,11 @@ function mostPrevalentGem(){
 // Clover is permanent; planting an already-clover cell is a no-op.
 function plantClover(cells,force){
   const inG=(r,c)=>r>=0&&r<R&&c>=0&&c<C;
+  // ONLY WHAT'S ON SCREEN (Jed 2026-12-22, 12 Days Day 1): on a multi-stage level a vertical
+  // Dragonfly hands over its whole column, and clover grew in stages the player hadn't reached.
+  // Every planter (Dragonfly, Akasha Ball, Scarab, Grasshopper, matches) comes through here, so
+  // this one line holds the hard rule: nothing outside the camera window is touched.
+  cells=cells.filter(([r,c])=>inPlayWindow(r,c));
   // Clover exists only on clover levels: force-plants (hopper landings) apply
   // only when a plant goal is live, or — editor sandbox — clover is already
   // painted somewhere. Otherwise a Grasshopper landing on L1 poops clover on
@@ -7988,11 +8006,6 @@ function plantClover(cells,force){
     }
   }
   // A CHAINED GEM PLANTS NOTHING (Jed 2026-12-07, Akashic Fog review): while its chain is on, the
-  // ONLY WHAT'S ON SCREEN (Jed 2026-12-22, 12 Days Day 1): on a multi-stage level a vertical
-  // Dragonfly hands over its whole column, and clover grew in stages the player hadn't reached.
-  // Every planter (Dragonfly, Akasha Ball, Scarab, Grasshopper, matches) comes through here, so
-  // this one line holds the hard rule: nothing outside the camera window is touched.
-  cells=cells.filter(([r,c])=>inPlayWindow(r,c));
   // gem is held, not cleared — clover under it does not spread into the clear, and the clear does
   // not plant under it. Callers plant BEFORE they clear, so the hit that breaks the last link
   // plants nothing either; the next clear of the freed gem follows the normal rules.
@@ -8069,12 +8082,13 @@ function keyIconSVG(s){
 
 // HUD icon for the plant goal — green clover patch
 function cloverIconSVG(s){
+  const rose=levelPaint==='rose';   // the level's clover colour (look only)
   let dots='';
   [[.25,.3],[.55,.2],[.75,.55],[.35,.62],[.6,.8],[.22,.8]].forEach(([x,y])=>{
-    dots+='<circle cx="'+(s*x)+'" cy="'+(s*y)+'" r="'+(s*.07)+'" fill="#6fce7f"/>';
+    dots+='<circle cx="'+(s*x)+'" cy="'+(s*y)+'" r="'+(s*.07)+'" fill="'+(rose?'#ff9db4':'#6fce7f')+'"/>';
   });
   return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 '+s+' '+s+'" xmlns="http://www.w3.org/2000/svg">'
-    +'<rect x="1" y="1" width="'+(s-2)+'" height="'+(s-2)+'" rx="'+(s*.18)+'" fill="#3a9a4a" stroke="#2d7a3a" stroke-width="1.5"/>'+dots+'</svg>';
+    +'<rect x="1" y="1" width="'+(s-2)+'" height="'+(s-2)+'" rx="'+(s*.18)+'" fill="'+(rose?'#c2314f':'#3a9a4a')+'" stroke="'+(rose?'#8f1f38':'#2d7a3a')+'" stroke-width="1.5"/>'+dots+'</svg>';
 }
 
 // HUD icon for the tire goal — the plain 1-HP tire ON a sand tile, exactly as it sits on the
@@ -8545,18 +8559,6 @@ function boardQuiet(force){
   if(choosingRainbow||choosingGrasshopper)return;    // waiting on the PLAYER is not "done"
   _inQuiet=true;
   try{
-    if(!_sweptThisEpisode){
-      if(left.length||gap){
-        _sweptThisEpisode=true;                      // one sweep per episode — no sweep→sweep loop
-        const sweep=Motion.newChain('sweep');
-        Motion.claim(sweep+'/resolve');
-        // I6 — A MATCH READS REST ONLY. Quiet-by-CLAIMS is not quiet-by-REST: claims==0
-        // means no chain is animating, NOT that every gem has finished falling. So if the
-        // board still owes a fall (a fillable gap), SETTLE FIRST — gravity to a fixpoint,
-        // then settleAndCascade's own post-fall rescan resolves whatever is genuinely
-        // there, on a board at rest. Matching BEFORE the fill let the sweep clear a run
-        // whose gem was about to fall out of it — the L25 phantom clear (and phantom
-        // clover on those cells): a run a settled board would have dissolved. Engine 1
     clearTimeout(_restT); _restT=null;
     const left=force?[]:findPatterns(0,0,0,0), gap=force?false:fillableGap();
     // NOT AT REST YET (12 Days Day 2, 2026-12-22): a fall releases its claim — raising this
@@ -8569,6 +8571,18 @@ function boardQuiet(force){
       _restT=setTimeout(()=>{ if(!Motion.busy())boardQuiet(true); },400);
       return;
     }
+    if(!_sweptThisEpisode){
+      if(left.length||gap){
+        _sweptThisEpisode=true;                      // one sweep per episode — no sweep→sweep loop
+        const sweep=Motion.newChain('sweep');
+        Motion.claim(sweep+'/resolve');
+        // I6 — A MATCH READS REST ONLY. Quiet-by-CLAIMS is not quiet-by-REST: claims==0
+        // means no chain is animating, NOT that every gem has finished falling. So if the
+        // board still owes a fall (a fillable gap), SETTLE FIRST — gravity to a fixpoint,
+        // then settleAndCascade's own post-fall rescan resolves whatever is genuinely
+        // there, on a board at rest. Matching BEFORE the fill let the sweep clear a run
+        // whose gem was about to fall out of it — the L25 phantom clear (and phantom
+        // clover on those cells): a run a settled board would have dissolved. Engine 1
         // never hit this because it always ran gravity to a fixpoint before it rescanned;
         // only a gap-free board is at rest, and only then may a stranded match be swept.
         if(gap)              settleAndCascade(new Set(),0,0,sweep);   // fill first — never match an unsettled board
@@ -8771,7 +8785,7 @@ function collectExitedKeys(){
     const downstreamActive=nr>=0&&nr<R&&nc>=0&&nc<C&&(board[nr][nc].active||board[nr][nc].bark);
     if(!downstreamActive){ // at the exit edge
       cd.item=null; got++;
-      lastKeyExit=[r,c];   // the ascension finale resurrects it here
+      keyExits.push([r,c]);   // the ascension finale resurrects it here
       if(window.spawnFragments)spawnFragments(r,c,3,'#e8c34a'); // gold collect burst
       playerGoals.forEach(g=>{if(g.kind==='key')g.have=Math.min(g.need,g.have+1);});
     }
@@ -11285,7 +11299,9 @@ function celebrateStar(n,banner){
 }
 // The x the celebration centres on: the perched Ankh (a finale), else the board's window.
 function celeCenterX(){
-  const el=document.querySelector('.asc-ankh')||document.getElementById('board-wrap');
+  const birds=[...document.querySelectorAll('.asc-ankh')];
+  if(birds.length>1)return birds.reduce((t,e)=>{const q=e.getBoundingClientRect();return t+q.left+q.width/2;},0)/birds.length;   // a pair: centre between them
+  const el=birds[0]||document.getElementById('board-wrap');
   if(!el)return window.innerWidth/2;
   const b=el.getBoundingClientRect();
   return b.width?b.left+b.width/2:window.innerWidth/2;
@@ -12102,7 +12118,9 @@ function loadLevelData(json,num){
   editorFlyover=(json.flyover&&Array.isArray(json.flyover.stops)&&json.flyover.stops.length)?json.flyover:null;
   levelName=typeof json.name==='string'?json.name.replace(/\s+/g,' ').trim().slice(0,LEVEL_NAME_MAX):''; syncLevelNameField();   // the level's name, if it has one
   levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
-  levelFinale=(json.finale&&Array.isArray(json.finale.ascend)&&json.finale.ascend.length===2)?{ascend:json.finale.ascend.map(Number)}:null;
+  levelFinale=parseFinale(json.finale);
+  levelPaint=json.paint==='rose'?'rose':'';   // unknown looks fall back to green
+  levelTip=(json.tip&&json.tip.title&&json.tip.text)?{title:String(json.tip.title),text:String(json.tip.text),...(json.tip.element?{element:String(json.tip.element)}:{}),...(json.tip.word?{word:String(json.tip.word)}:{})}:null;
   removeAscension();   // a new board never inherits the last one's perched Ankh
   // Populate the Multi-Stage list from the loaded spec, so re-opening a flyover level
   // (new OR shipped L18/L20) shows its stops and edits with the same tools. The JSON
@@ -12336,6 +12354,7 @@ function flyRevealThen(then){
   if(!flyover||!playerMode||flyover.stops.length<2){ then(); return; }
   if(_flyRevealing)return;            // boardQuiet can re-check the win during the reveal
   _flyRevealing=true; flyLock=true;
+  clearFlowHints(); clearTimeout(flowPreviewT); flowPreviewT=null; clearTimeout(flowIdleT); flowIdleT=null;   // no flow arrows over the picture
   const myShow=showGen;
   flyOverview(1800,'ease-in-out',levelFinale?1.5:0);   // a finale gets 1.5 cells of sky for the perch + halo
   if(levelFinale) setTimeout(()=>{ if(!showIsOver(myShow)) runAscension(); },1800);   // rises once the whole tree is in view
@@ -12346,7 +12365,17 @@ function flyRevealThen(then){
   },levelFinale?1800+ASC_TOTAL_MS:1800+1600);   // zoom + a beat to take the picture in (+ the finale's ascent and close-up)
 }
 
-let lastKeyExit=null;   // [r,c] of the last Ankh collected — see collectExitedKeys
+let keyExits=[];   // [r,c] of each Ankh collected, in order — see collectExitedKeys
+// "finale":{"ascend":[row,col]} = one Ankh rises (Day 1). A list of them,
+// {"ascend":[[r,c],[r,c]]}, sends one Ankh to each perch (Day 2's pair of doves).
+// Kept in the file's own shape so a re-save is unchanged. Anything malformed = no finale.
+function parseFinale(f){
+  const a=f&&f.ascend; if(!Array.isArray(a)||!a.length)return null;
+  const pair=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(Number(v)));
+  if(pair(a))return {ascend:a.map(Number)};
+  return a.every(pair)?{ascend:a.map(p=>p.map(Number))}:null;
+}
+const finalePerches=()=>Array.isArray(levelFinale.ascend[0])?levelFinale.ascend:[levelFinale.ascend];
 // The haloed Ankh. It lives in #board-wrap, NOT #board (render() rebuilds #board's
 // children), and is moved in step with the board's camera transform: every position is
 // computed as board-origin + translate + cell*scale, for whichever transform is current.
@@ -12354,7 +12383,6 @@ let lastKeyExit=null;   // [r,c] of the last Ankh collected — see collectExite
 // portal → the camera closes in on it, partridge and halo centred → (then) the banner.
 const ASC_RISE_MS=2600, ASC_ZOOM_MS=1400, ASC_HOLD_MS=1300, ASC_ZOOM_K=1.6;
 const ASC_TOTAL_MS=ASC_RISE_MS+200+ASC_ZOOM_MS+ASC_HOLD_MS;
-  clearFlowHints(); clearTimeout(flowPreviewT); flowPreviewT=null; clearTimeout(flowIdleT); flowIdleT=null;   // no flow arrows over the picture
 function runAscension(){
   removeAscension();
   const bd=document.getElementById('board'), wrap=document.getElementById('board-wrap');
@@ -12367,41 +12395,51 @@ function runAscension(){
   const at=(r,c,T)=>({x:ox+T.x+(c*STEP+CELL_SIZE/2)*T.k, y:oy+T.y+(r*STEP+CELL_SIZE/2)*T.k});
   const place=(el,p,sz)=>{ el.style.left=p.x+'px'; el.style.top=p.y+'px'; el.style.width=el.style.height=sz+'px'; };
   const T0={x:m.e,y:m.f,k:m.a||1};                                // the reveal's zoomed-out view
-  const [tr,tc]=levelFinale.ascend;
-  const [sr,sc]=lastKeyExit||[R-1,tc];                             // no exit recorded: rise from the bottom
-  // the portal: a gold ring that opens at the top cell to receive it
-  const portal=document.createElement('div'); portal.className='asc-portal';
-  // the Ankh with its halo (a small gold ellipse floating above it)
-  const a=document.createElement('div'); a.className='asc-ankh';
+  // One Ankh per perch. Each rises from where an Ankh really left the board: the last N
+  // exits, matched left to right so two never cross. Exits that share a cell start side by side.
+  const perches=finalePerches().slice().sort((p,q)=>p[1]-q[1]), N=perches.length;
+  const exits=keyExits.slice(-N).sort((p,q)=>p[1]-q[1]);
   const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
-  a.innerHTML='<div class="asc-halo"></div>'+keyIconSVG(icon);
-  place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
-  place(a,at(sr+0.6,sc,T0),CELL_SIZE*1.25*T0.k);
-  wrap.appendChild(portal); wrap.appendChild(a);
+  const birds=perches.map(([tr,tc],i)=>{
+    const [sr,sc]=exits[i]||[R-1,tc];                              // no exit recorded: rise from the bottom
+    const shared=exits.some((e,j)=>j!==i&&e[0]===sr&&e[1]===sc), off=shared?(i-(N-1)/2)*1.2:0;
+    // the portal: a gold ring that opens at the perch to receive it
+    const portal=document.createElement('div'); portal.className='asc-portal';
+    // the Ankh with its halo (a small gold ellipse floating above it)
+    const a=document.createElement('div'); a.className='asc-ankh';
+    a.innerHTML='<div class="asc-halo"></div>'+keyIconSVG(icon);
+    place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
+    place(a,at(sr+0.6,sc+off,T0),CELL_SIZE*1.25*T0.k);
+    wrap.appendChild(portal); wrap.appendChild(a);
+    return {tr,tc,portal,a};
+  });
   const myShow=showGen;
   // 1) rise: fade in where it fell, sway gently as it climbs, settle into the portal
-  requestAnimationFrame(()=>{
+  requestAnimationFrame(()=>birds.forEach(({tr,tc,portal,a})=>{
     portal.classList.add('open'); a.classList.add('alive');
     a.style.transition='left '+ASC_RISE_MS+'ms cubic-bezier(.45,0,.25,1), top '+ASC_RISE_MS+'ms cubic-bezier(.45,0,.25,1), opacity .5s';
     place(a,at(tr,tc,T0),CELL_SIZE*1.25*T0.k);
-  });
-  // 2) close-up: the camera zooms in until the perched Ankh + its halo sit in the
-  //    middle of the window; the Ankh and portal ride the same transition, so they stay put
+  }));
+  // 2) close-up: the camera zooms in until the perched Ankhs + halos sit in the middle
+  //    of the window; Ankhs and portals ride the same transition, so they stay put
   setTimeout(()=>{
-    if(showIsOver(myShow)||!a.isConnected)return;
-    a.classList.add('perched');
+    if(showIsOver(myShow)||!birds[0].a.isConnected)return;
     const bw=bd.offsetWidth,bh=bd.offsetHeight,ww=wrap.clientWidth,wh=wrap.clientHeight;
     const tall=!flyover||flyover.axis!=='x';
     const cx=tall?bw/2:ww/2, cy=tall?wh/2:bh/2;                    // window centre, in the frame flyOverview uses
     const k=ASC_ZOOM_K;
+    const mr=birds.reduce((t,b)=>t+b.tr,0)/N, mc=birds.reduce((t,b)=>t+b.tc,0)/N;   // the group's middle
     // aim a little ABOVE the cell centre, so the halo is inside the centred group too
-    const T1={k, x:cx-(tc*STEP+CELL_SIZE/2)*k, y:cy-(tr*STEP+CELL_SIZE/2-CELL_SIZE*0.18)*k};
+    const T1={k, x:cx-(mc*STEP+CELL_SIZE/2)*k, y:cy-(mr*STEP+CELL_SIZE/2-CELL_SIZE*0.18)*k};
     const ease=ASC_ZOOM_MS+'ms ease-in-out';
     bd.style.transition='transform '+ease;
     bd.style.transform='translate('+T1.x+'px,'+T1.y+'px) scale('+k+')';
-    [a,portal].forEach(el=>el.style.transition='left '+ease+', top '+ease+', width '+ease+', height '+ease);
-    place(portal,at(tr,tc,T1),STEP*1.5*k);
-    place(a,at(tr,tc,T1),CELL_SIZE*1.25*k);
+    birds.forEach(({tr,tc,portal,a})=>{
+      a.classList.add('perched');
+      [a,portal].forEach(el=>el.style.transition='left '+ease+', top '+ease+', width '+ease+', height '+ease);
+      place(portal,at(tr,tc,T1),STEP*1.5*k);
+      place(a,at(tr,tc,T1),CELL_SIZE*1.25*k);
+    });
   },ASC_RISE_MS+200);
 }
 // The quiet exit after a banner level's celebration: one small button, shown once the
@@ -12588,6 +12626,7 @@ function playFlowPreview(){ runFlowSweep(); }   // kept: the level-start entry p
 function runFlowSweep(){
   clearFlowHints();
   if(flowPreviewT){clearTimeout(flowPreviewT);flowPreviewT=null;}
+  if(_flyRevealing)return;                       // the level is won: the reveal owns the board
   // Only sweep when the board is genuinely at rest. Mid-cascade or with a booster
   // armed, wait and look again rather than drawing over a busy board.
   if(!playerMode||!playing||Motion.busy()||armedBooster||choosingRainbow||choosingGrasshopper){
@@ -12626,7 +12665,6 @@ function runFlowSweep(){
       layer.appendChild(s);
     });
   });
-  if(_flyRevealing)return;                       // the level is won: the reveal owns the board
   startFlowWatch();   // the sweep is on screen — watch for a busy board or a resize
   // …then clear, breathe, and sweep again. Loops until the player acts.
   flowPreviewT=setTimeout(()=>{
@@ -12729,6 +12767,15 @@ function flyScrollCheck(){
   return true;
 }
 
+// Has this Ankh reached the bottom of a tall view? Yes on the bottom row itself, and yes when
+// it is STACKED on Ankhs that reach down to that row (12 Days Day 2, 2026-12-22): the lower one
+// blocks the way, so waiting for the upper one to arrive held a finished stage forever. It
+// follows by itself: gravity is not gated by the camera, so it drops as the lower one does.
+function keyArrived(r,c,viewBottom){
+  for(let q=r+1;q<=viewBottom;q++) if(!board[q]||!board[q][c].active||board[q][c].item!=='key')return false;
+  return true;
+}
+
 // Every active cell reachable from the active cells in rows top..bottom — orthogonal
 // steps over active cells, plus each window's Exit → Re-entry jump. Used by the tall
 // camera to tell "a key fell out of this view" from "a key that lives in a later stage".
@@ -12781,15 +12828,6 @@ function fitPlayBoard(){
     const hud=document.getElementById('phud'), bp=document.getElementById('bpanel');
     const used=(hud?hud.offsetHeight:0)+(bp?bp.offsetHeight:0);
     if(used>0) availH=vh-used-16;   // 16 = breathing room above/below the board
-// Has this Ankh reached the bottom of a tall view? Yes on the bottom row itself, and yes when
-// it is STACKED on Ankhs that reach down to that row (12 Days Day 2, 2026-12-22): the lower one
-// blocks the way, so waiting for the upper one to arrive held a finished stage forever. It
-// follows by itself: gravity is not gated by the camera, so it drops as the lower one does.
-function keyArrived(r,c,viewBottom){
-  for(let q=r+1;q<=viewBottom;q++) if(!board[q]||!board[q][c].active||board[q][c].item!=='key')return false;
-  return true;
-}
-
   }
   const byH=Math.floor((availH-(fitR-1)*CELL_GAP)/fitR);
   const byW=Math.floor(((vw-(narrow?0:PLAY_PANEL_W*2))*0.94-(fitC-1)*CELL_GAP)/fitC);
@@ -13111,7 +13149,7 @@ function showGoalHelp(i){
   // pick localized copy + the matching language-neutral diagram
   let h=null,diagram=null;
   if(g.kind==='collect'){h=TXT('collectHelp')(g);diagram=HELP_DIAGRAMS.collect;}
-  else if(g.kind==='plant'){h=TXT('plantHelp')(g.need);}
+  else if(g.kind==='plant'){h=TXT('plantHelp')(g.need); h={...h,title:paintWords(h.title),text:paintWords(h.text)};}
   else if(g.kind==='egg'){h=TXT('eggHelp')(g.need);}
   else if(g.kind==='key'){h=TXT('keyHelp')(g.need);}
   else if(g.kind==='crate'){h=TXT('crateHelp')(g.need);}
