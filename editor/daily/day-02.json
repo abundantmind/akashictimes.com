@@ -1,0 +1,184 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 17,
+    "cols": 9
+  },
+  "gemTypes": [
+    "green",
+    "yellow",
+    "white",
+    "blue"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      ".###.###.",
+      "####.####",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      ".#######.",
+      ".#######.",
+      "..#####..",
+      "..#####..",
+      "..#####..",
+      "...###...",
+      "...###..."
+    ],
+    "flow": [
+      ".vvv.vvv.",
+      "vvvv.vvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      "vvvvvvvvv",
+      ".vvvvvvv.",
+      ".vvvvvvv.",
+      "..vvvvv..",
+      "..vvvvv..",
+      "..vvvvv..",
+      "...vvv...",
+      "...vvv..."
+    ],
+    "source": [
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "........."
+    ],
+    "substrate": [
+      ".........",
+      ".c.....c.",
+      ".........",
+      ".........",
+      "..c...c..",
+      ".........",
+      ".........",
+      ".c..c..c.",
+      ".........",
+      ".........",
+      ".........",
+      "....c....",
+      ".........",
+      ".........",
+      "....c....",
+      ".........",
+      "........."
+    ],
+    "contents": [
+      ".ggg.ggg.",
+      "gggg.gggg",
+      "gggkxkggg",
+      "ggggxgggg",
+      "ggggxgggg",
+      "ggggxgggg",
+      "ggggxgggg",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      ".ggggggg.",
+      ".gagggag.",
+      "..ggggg..",
+      "..ggggg..",
+      "..ggggg..",
+      "...ggg...",
+      "...ggg..."
+    ],
+    "overlay": [
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "..L...L..",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "........."
+    ]
+  },
+  "props": {
+    "contents": {},
+    "overlay": {}
+  },
+  "borders": [],
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "key",
+      "count": 2
+    },
+    {
+      "type": "collect",
+      "item": "egg",
+      "count": 2
+    },
+    {
+      "type": "clear",
+      "obstacle": "crate",
+      "count": 5
+    },
+    {
+      "type": "plant",
+      "obstacle": "clover",
+      "count": 112
+    }
+  ],
+  "flyover": {
+    "axis": "y",
+    "viewRows": 9,
+    "viewCols": 9,
+    "stops": [
+      0,
+      8
+    ]
+  },
+  "banner": {
+    "arch": "Two Turtle Doves",
+    "sub": "The Second Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        -1,
+        2.5
+      ],
+      [
+        -1,
+        5.5
+      ]
+    ]
+  },
+  "paint": "rose"
+}

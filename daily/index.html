@@ -96,7 +96,7 @@
                  'Five Gold Rings', 'Six Geese a-Laying', 'Seven Swans a-Swimming', 'Eight Maids a-Milking',
                  'Nine Ladies Dancing', 'Ten Lords a-Leaping', 'Eleven Pipers Piping', 'Twelve Drummers Drumming'];
     // Days whose puzzle exists in editor/daily/ — the rest show their date but no Play yet.
-    var BUILT = 1;
+    var BUILT = 2;
     var unlock = function (n) { return new Date(YEAR, 11, 24 + n); };   // Date rolls Dec 32+ into January
     var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     var pad = function (x) { return (x < 10 ? '0' : '') + x; };
