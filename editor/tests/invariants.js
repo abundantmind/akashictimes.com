@@ -1738,6 +1738,14 @@ window.runInvariants = async function(){
         ok('flyover · two Ankhs side by side on the bottom row — it goes', turns([8,3],[8,5]), went);
         ok('flyover · an Ankh STACKED on one that has arrived counts as arrived — it goes', turns([8,4],[7,4]), went);
       } finally { window.flyGo=_fg; playerMode=_pm; playerGoals=_pg; flyStop=0; endShowNow(); flyLock=false; }
+      // DAY 3's FLAG: clover in blue / white / red thirds. Look only, kept by a re-save, gone on the next level.
+      { const d3=await (await fetch('/editor/tests/fixtures/twelve-days-03.json',{cache:'no-cache'})).json(); loadLevelData(d3,3);
+        const hex=[...Array(C).keys()].map(paintHex);
+        ok('day3 · the flag is three equal stripes', C===9&&[0,3,6].every(i=>new Set(hex.slice(i,i+3)).size===1)&&new Set(hex).size===3, hex);
+        ok('day3 · a re-save keeps the flag, three hens and three perches', (o=>o.paint==='tricolore'&&o.finale.ascend.length===3&&o.layers.contents.join('').split('k').length===4)(serializeLevel()));
+        ok('day3 · the cards say bunting', paintWords('Clover spreads, clover grows')==='Bunting spreads, bunting grows', paintWords('Clover'));
+        loadLevelData({...d3,paint:'plaid'},3); ok('day3 · an unknown paint is plain green', levelPaint===''&&paintHex(0)==='#3a9a4a');
+        loadLevelData(d3,3); loadLevelData(j,2); ok('day3 · the next level drops the flag', paintHex(0)===paintHex(8)&&levelPaint!=='tricolore', levelPaint); }
       // ONLY WHAT'S ON SCREEN (Jed 2026-12-22): stage 1 in view, a whole-column blast on C4.
       { loadLevelData(j,2); const _f=flyStop; playerMode=true; flyStop=0;
         const col=[]; for(let r=0;r<R;r++){ if(board[r][4].active){ board[r][4].sub=null; board[r][4].item=null; board[r][4].obs=null; } col.push([r,4]); }

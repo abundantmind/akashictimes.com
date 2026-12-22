@@ -3283,14 +3283,21 @@ let levelBanner=null;
 let levelFinale=null;
 // PAINT (Day 2's heart): "paint":"rose" draws this level's clover as rose petals instead of
 // green. LOOK ONLY — it is still clover to every rule, goal and save. '' = ordinary green.
+// "tricolore" (Day 3's Eiffel Tower) paints it as the French flag: blue, white and red thirds.
 let levelPaint='';
+const LEVEL_PAINTS=['rose','tricolore'];   // anything else in a file = ordinary green
 // TIP (Jed 2026-12-22, Day 1's snow): "tip": { "title", "text", "element" } is one card shown at
 // the start of EVERY play, last before the first move, for a level a newcomer could lose track
 // of. "element" (optional) borrows that element's picture; "word" is what to call it here. null = no tip. See element-intro.js.
 let levelTip=null;
 // The words follow the look: on a rose level the goal help and intro card say "roses".
-const paintWords=t=>levelPaint!=='rose'?t:t.replace(/clover spreads/g,'roses spread').replace(/Clover/g,'Roses').replace(/clover/g,'roses');
-const paintHex=()=>levelPaint==='rose'?'#c2314f':'#3a9a4a';   // the ground colour clover is drawn in
+const paintWords=t=>levelPaint==='rose'?t.replace(/clover spreads/g,'roses spread').replace(/Clover/g,'Roses').replace(/clover/g,'roses')
+  :levelPaint==='tricolore'?t.replace(/Clover/g,'Bunting').replace(/clover/g,'bunting'):t;
+// The ground colour clover is drawn in. c = the column: only the flag needs it (left third
+// blue, middle white, right red); left out, it answers with the middle of the board.
+const TRICOLORE=['#2f62c4','#f4f1ea','#e65a62'];   // the red is light so red hearts stand out on it
+const paintHex=c=>levelPaint==='rose'?'#c2314f'
+  :levelPaint==='tricolore'?TRICOLORE[c==null?1:Math.min(2,Math.floor(c*3/C))]:'#3a9a4a';
 let _flyEditorPreview=false; // true while the editor's ▶ Play is running the flyover camera (so ⏹ Stop tears it down)
 // Which gem indices spawn. Full set by default; levels narrow it via their
 // gemTypes list (Township L1–5 use 5 colors, no Amethyst), entrance uses 0–4.
@@ -5534,7 +5541,7 @@ function buildCellEl(r,c,dropping){
     // Layer stack: substrate (under) → gem/pu/item (middle) → overlay obstacle (over)
     if(cd.sub){const o=OBS_TYPES.find(x=>x.id===cd.sub);if(o){
       el.style.position='relative';
-      const ground=cd.sub==='clover'?paintHex():o.color;   // rose paint: look only
+      const ground=cd.sub==='clover'?paintHex(c):o.color;   // the level's paint: look only
       el.style.background=ground;
       el.style.borderRadius='0';
       el.style.boxShadow='0 0 0 1.5px '+ground;
@@ -8082,6 +8089,12 @@ function keyIconSVG(s){
 
 // HUD icon for the plant goal — green clover patch
 function cloverIconSVG(s){
+  if(levelPaint==='tricolore')   // the French flag, clipped to the same rounded tile
+    return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">'
+      +'<rect x="1" y="1" width="46" height="46" rx="8.6" fill="'+TRICOLORE[1]+'"/>'
+      +'<path d="M16.3 1H9.6A8.6 8.6 0 0 0 1 9.6V38.4A8.6 8.6 0 0 0 9.6 47H16.3Z" fill="'+TRICOLORE[0]+'"/>'
+      +'<path d="M31.7 1H38.4A8.6 8.6 0 0 1 47 9.6V38.4A8.6 8.6 0 0 1 38.4 47H31.7Z" fill="'+TRICOLORE[2]+'"/>'
+      +'<rect x="1" y="1" width="46" height="46" rx="8.6" fill="none" stroke="#1d3f82" stroke-width="1.5"/></svg>';
   const rose=levelPaint==='rose';   // the level's clover colour (look only)
   let dots='';
   [[.25,.3],[.55,.2],[.75,.55],[.35,.62],[.6,.8],[.22,.8]].forEach(([x,y])=>{
@@ -12119,7 +12132,7 @@ function loadLevelData(json,num){
   levelName=typeof json.name==='string'?json.name.replace(/\s+/g,' ').trim().slice(0,LEVEL_NAME_MAX):''; syncLevelNameField();   // the level's name, if it has one
   levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
   levelFinale=parseFinale(json.finale);
-  levelPaint=json.paint==='rose'?'rose':'';   // unknown looks fall back to green
+  levelPaint=LEVEL_PAINTS.includes(json.paint)?json.paint:'';   // unknown looks fall back to green
   levelTip=(json.tip&&json.tip.title&&json.tip.text)?{title:String(json.tip.title),text:String(json.tip.text),...(json.tip.element?{element:String(json.tip.element)}:{}),...(json.tip.word?{word:String(json.tip.word)}:{})}:null;
   removeAscension();   // a new board never inherits the last one's perched Ankh
   // Populate the Multi-Stage list from the loaded spec, so re-opening a flyover level

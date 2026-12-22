@@ -44,9 +44,10 @@
      // gem vanished on clover) with clover under only the first — then all three
      // cells clover. Rows stack because two 3-tile rows side by side overflow the card.
      // On a rose level the ground is red, so the gems are blue instead.
-     art:()=>{ const CL=paintHex(), r=()=>gem(levelPaint==='rose'?1:0);
-       return stack(line([tile(r(),CL),tile(r()),tile(r())],paintWords('match on clover')),
-                    line([tile('',CL),tile('',CL),tile('',CL)],paintWords('clover spreads'))); }},
+     // On the French-flag level each tile takes its own stripe, under green gems.
+     art:()=>{ const CL=i=>paintHex(Math.floor((i+.5)*C/3)), r=()=>gem(levelPaint==='rose'?1:levelPaint==='tricolore'?2:0);
+       return stack(line([tile(r(),CL(0)),tile(r()),tile(r())],paintWords('match on clover')),
+                    line([tile('',CL(0)),tile('',CL(1)),tile('',CL(2))],paintWords('clover spreads'))); }},
     {id:'chain', title:'Chains',
      text:'A chained gem can’t move. Match it, or hit it with a power-up, to break a link. Heavier chains take more hits.',
      has:cd=>/^bind/.test(cd.obs||''),
