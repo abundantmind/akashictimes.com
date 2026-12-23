@@ -1793,8 +1793,33 @@ window.runInvariants = async function(){
         runAscension(); const up=[...document.querySelectorAll('.asc-ankh')];
         ok('day5 · five rings rise: no Ankh, no halo', up.length===5&&up.every(e=>!/☥/.test(e.innerHTML)&&!e.querySelector('.asc-halo')), up.length);
         removeAscension();
-        ok('finale · an unknown star falls back to the Ankh', JSON.stringify(parseFinale({ascend:[1,2],star:'goose'}))==='{"ascend":[1,2]}');
+        ok('finale · an unknown star falls back to the Ankh', JSON.stringify(parseFinale({ascend:[1,2],star:'unicorn'}))==='{"ascend":[1,2]}');
         loadLevelData(j,2); ok('day5 · the next level gets rubber tires back', levelTires===''&&tireSVG(1,40)===rubber); }
+      // DAY 6 (2026-12-23): geese = generators that lay ONE egg each (a tire in an egg look).
+      { const d6=await (await fetch('/editor/tests/fixtures/twelve-days-06.json',{cache:'no-cache'})).json();
+        const rubber=tireSVG(1,40); loadLevelData(d6,6); const o6=serializeLevel();
+        ok('day6 · a re-save keeps the geese, their limit, the eggs and the finale', JSON.stringify([o6.layers,o6.props,o6.finale,o6.tires])===JSON.stringify([d6.layers,d6.props,d6.finale,'eggs']), [o6.props,o6.finale]);
+        ok('day6 · eggs have a different picture for each hit left', new Set([rubber,tireSVG(1,40),tireSVG(2,40),tireSVG(3,40)]).size===4);
+        ok('day6 · the goal counts the eggs still to be laid', boardCounts().tire===6, boardCounts().tire);
+        const cards=ElementIntro.fresh().map(e=>e.id);
+        ok('day6 · no card says tire or generator', !cards.includes('tire')&&!cards.includes('generator'), cards);
+        ok('day6 · the goal help says eggs', /Goose Eggs/.test(tireHelpText(6).title)&&!/tire/i.test(tireHelpText(6).text));
+        // the yard is dark: with the fence shut, nothing gets below it however often gravity runs
+        for(let i=0;i<20;i++)gravityWithMap();
+        ok('day6 · with the fence shut, no gem reaches the yard', board.slice(6).every(row=>row.every(cd=>cd.gem===null&&!cd.pu&&!cd.item)));
+        // open one lane under a goose and empty it 60 times: exactly one egg, always within the first N drops
+        const drops=[]; board[5][2].obs=null;
+        const lane=()=>[5,6,7,8,9,10].forEach(r=>{const cd=board[r][2]; cd.gem=null;cd.pu=null;cd.item=null;});
+        for(let i=0;i<60;i++){ lane(); gravityWithMap().filter(m=>m.fr===4&&m.fc===2).forEach(m=>drops.push(m.item||(m.pu?'pu':'gem'))); }
+        const N=d6.props.contents.R4C2.gen.every, at=drops.indexOf('tire3')+1;
+        ok('day6 · a goose lays exactly one egg, then only gems', drops.length>60&&drops.filter(x=>x==='tire3').length===1&&!drops.includes('pu'), drops.length);
+        ok('day6 · her egg is never the first drop and never later than N', at>=2&&at<=N, [at,N]);
+        ok('day6 · she looks different once she has laid', genHTML(board[4][2].gen,'down',40)!==genHTML(board[4][5].gen,'down',40));
+        ok('day6 · a save forgets that she has laid', !JSON.stringify(serializeLevel().props).includes('laid'));
+        runAscension(); const up=[...document.querySelectorAll('.asc-ankh')];
+        ok('day6 · six geese rise: no Ankh, no halo', up.length===6&&up.every(e=>e.querySelector('svg')&&!e.querySelector('.asc-halo')), up.length);
+        removeAscension(); loadLevelData(j,2);
+        ok('day6 · the next level gets rubber tires back', levelTires===''&&tireSVG(1,40)===rubber); }
       // CHRISTMAS GEMS (2026-12-23): "gems":"christmas" is a look and nothing else.
       { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
         const six=()=>[0,1,2,3,4,5].map(i=>gemSVG(i,40).replace(/_\d+(?=["\)])/g,'')), plain=six();   // drop the per-copy ids

@@ -112,9 +112,15 @@
      art:()=>{ const ri=n=>tile(ringSVG(n,Math.round(T*0.8)));
        return stack(line([ri(3),ri(2),ri(1)],'match beside or blast'),
                     line([ri(2),ri(1),tile(gem(1))],'one polish each')); }},
+    {id:'goose', title:'Geese a-Laying',                             // Day 6: generators that lay eggs
+     text:'Clear the space in front of a goose and she drops in a new gem. Keep clearing and she lays one golden egg. Match beside the egg, or blast it, until it cracks, then once more to collect it. A goose with her eyes shut has laid.',
+     has:cd=>levelTires==='eggs'&&!!cd.gen&&/^tire/.test(cd.gen.emit), goals:[],
+     art:()=>{ const z=Math.round(T*0.8), e=n=>tile(tireSVG(n,z)), G=laid=>tile(genHTML({emit:'tire2',every:9,limit:1,laid},'down',z));
+       return stack(line([G(0),tile(gem(1)),tile(gem(4))],'keep clearing'),
+                    line([G(1),e(3),e(2),e(1)],'one egg each')); }},
     {id:'tire', title:'Tires',
      text:'Tires roll with the gems but never match. Match next to one, or hit it with a power-up, to knock off a layer. A Dragonfly stops at the first tire it meets.',
-     has:cd=>levelTires!=='rings'&&/^tire/.test(cd.item||''), goals:['tire'],
+     has:cd=>!levelTires&&/^tire/.test(cd.item||''), goals:['tire'],
      // Before ↓ after, like Crates: 3, 2 and 1-layer tires each take one hit — the
      // 1-layer tire is knocked away (a gem flows in), the 3 drops to 2, the 2 drops to 1.
      art:()=>{ const ti=n=>tile(tireSVG(n,Math.round(T*0.8)));
@@ -154,7 +160,7 @@
                     line(['<span class="ei-row">'+tile(gem(4))+barrier(true,2,0)+'</span>'],'barrier stays')); }},
     {id:'generator', title:'Generators',
      text:'A generator drops a fresh gem whenever the cell its arrow points at is empty. Every few drops it will give you whatever it is set to generate — could be a power-up or an obstacle. It never goes away.',
-     has:cd=>!!cd.gen,
+     has:cd=>!!cd.gen&&!(levelTires==='eggs'&&/^tire/.test(cd.gen.emit)),   // a goose has her own card
      // Three generators side by side, each set to a DIFFERENT power-up (Jed: every one but the
      // Grasshopper), each with its own power-up just dropped into the cell below it. Its ≤N
      // badge is what the board shows.

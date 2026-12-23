@@ -51,7 +51,9 @@ function levelPictureSVG(json){
       const ot=cd.obs&&OBS_TYPES.find(o=>o.id===cd.obs);
       if(cd.gen){                                                 // generator: dark tile + the special it drops
         out+='<rect x="'+(x+go)+'" y="'+(y+go)+'" width="'+gs+'" height="'+gs+'" rx="'+(gs*.22)+'" fill="#1d1430" stroke="#7a5cc0" stroke-width="2"/>';
-        put(puSVG(cd.gen.emit,Math.round(gs*.6)),x+S/2-gs*.3,y+S/2-gs*.3);
+        const goose=levelTires==='eggs'&&isTireId(cd.gen.emit);     // Day 6: a goose on her nest
+        if(goose) put(gooseSVG(false,Math.round(gs*.92)),x+S/2-gs*.46,y+S/2-gs*.46);
+        else put(genIcon(cd.gen.emit,Math.round(gs*.6)),x+S/2-gs*.3,y+S/2-gs*.3);
       }
       else if(cd.item){ const o=OBS_TYPES.find(o=>o.id===cd.item); if(o) put(obsSVG(o,gs,eggLook(r,c)),x+go,y+go); }
       else if(cd.pu) put(puSVG(cd.pu,gs),x+go,y+go);

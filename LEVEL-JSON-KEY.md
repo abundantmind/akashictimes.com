@@ -69,7 +69,8 @@ and exact-dup detection work.
 - `props.contents` — generator settings (always written for a `G` cell), e.g.
   `{"R2C4":{"gen":{"emit":"bomb","every":5}}}`. `emit` is the special (a PU id:
   `helicopter` Grasshopper · `bomb` Scarab · `rainbow` Akasha Ball · `rocket_h` /
-  `rocket_v` Dragonfly ↔/↕); `every` = N, 2–30, a CEILING. The generator drops into the
+  `rocket_v` Dragonfly ↔/↕ · `tire1` / `tire2` / `tire3` a tire with that many hits); optional `limit` =
+  at most that many specials, then only gems (left out = no limit); `every` = N, 2–30, a CEILING. The generator drops into the
   cell its own `flow` arrow points at whenever that cell is empty: gems, plus one `emit`
   per cycle on a random drop from the 2nd to the Nth (always by the Nth). Permanent — never damaged, never counted as a crate. The drop counter is
   runtime-only (every play starts at 0). Added 2026-09-29 for Township 26–50.

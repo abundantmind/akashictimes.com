@@ -3120,6 +3120,8 @@ const SFX = {
   // RING HIT (Day 5's gold rings) — metal, not rubber: the chain's clink for a polish, the goal
   // bell when one is collected. Both files were already here.
   ringHit(gone){ this.scatter(gone ? './sfx/goal-bell.mp3' : './sfx/chain-hit.mp3', 0.6, 3); },
+  // EGG HIT (Day 6's goose eggs) — the shell cracks, then the goal bell when it is collected.
+  eggHit(gone) { this.scatter(gone ? './sfx/goal-bell.mp3' : './sfx/natron-crack.mp3', 0.6, 3); },
   // WINDOW WARP — a gem leaving through a blue Exit for its orange Re-entry (Jed 2026-12-05).
   // Pixabay "teleport" #14639 (uploader freesound_community; Pixabay Content License): the
   // whole 0.52s clip (Jed's pick), 50ms fade, -6dB. At most 2 at once: a refill can stream
@@ -3301,7 +3303,12 @@ let levelTires='';
 // match, goal and save. No date check: it sleeps until a level asks for it. '' = ordinary gems.
 let levelGems='';
 const LEVEL_GEMS=['christmas'];
-const LEVEL_TIRES=['rings'];
+// "eggs" (Day 6's Six Geese a-Laying) draws tires as golden goose eggs, and any generator that lays
+// them (gen.emit = a tire) as a goose on her nest. Look and words only, like the rings.
+const LEVEL_TIRES=['rings','eggs'];
+const GOOSE_HELP=n=>({title:'Collect '+n+' Goose Eggs',
+  text:'The geese have to lay them first. Clear the space in front of a goose and she drops a gem in; keep clearing and one of those drops is her golden egg. Each goose lays just one. Match right next to an egg, or hit it with a power-up: each hit wears down the shell, and a hit on a cracked egg collects it.'});
+const tireHelpText=n=>(levelTires==='rings'?RING_HELP:levelTires==='eggs'?GOOSE_HELP:TXT('tireHelp'))(n);
 const RING_HELP=n=>({title:'Collect '+n+' Gold Rings',
   text:'Gold rings fall with the gems but never match. Swap one aside, match right next to it, or hit it with a power-up: each hit polishes off some tarnish, and a hit on a shining ring collects it. A Dragonfly stops at the first ring it hits.'});
 // TIP (Jed 2026-12-22, Day 1's snow): "tip": { "title", "text", "element" } is one card shown at
@@ -5370,17 +5377,19 @@ function gemSVG(idx,size){
 // glance. A DARK fixture (the animation-contrast rule: dark bodies against the sand
 // cells) showing WHAT it makes (its special's icon), HOW OFTEN (N, top-right: every Nth
 // drop) and WHERE it drops (a chevron on the edge its flow arrow points at).
-const GEN_NAMES={helicopter:'Grasshopper',bomb:'Scarab',rainbow:'Akasha Ball',rocket_h:'Dragonfly ↔',rocket_v:'Dragonfly ↕'};
+const GEN_NAMES={helicopter:'Grasshopper',bomb:'Scarab',rainbow:'Akasha Ball',rocket_h:'Dragonfly ↔',rocket_v:'Dragonfly ↕',
+  tire1:'Tire',tire2:'Tire (2 hits)',tire3:'Tire (3 hits)'};   // a tire special (Day 6): 'emit' is the item id, so it carries its hits
 function ordinal(n){const t=n%100,o=n%10;return n+((t>=11&&t<=13)?'th':o===1?'st':o===2?'nd':o===3?'rd':'th');}
+const genIcon=(emit,s)=>isTireId(emit)?tireSVG(+emit[4],s):puSVG(emit,s);   // what a generator's special looks like
 function genHTML(g,dir,size){
-  const d=dir||'down';
+  const d=dir||'down', lays=isTireId(g.emit), done=!!(g.limit&&(g.laid||0)>=g.limit);   // done = her last special is out: only gems from now on
   const edge={down:'bottom:-3px;left:50%;transform:translateX(-50%)',up:'top:-3px;left:50%;transform:translateX(-50%)',
               left:'left:-3px;top:50%;transform:translateY(-50%)',right:'right:-3px;top:50%;transform:translateY(-50%)'}[d];
   return '<div style="position:relative;width:'+size+'px;height:'+size+'px;border-radius:22%;'
     +'background:radial-gradient(circle at 50% 38%,#2c2048,#110b1e);box-shadow:inset 0 0 0 2px #7a5cc0,0 1px 3px rgba(0,0,0,.6);'
     +'display:flex;align-items:center;justify-content:center;">'
-    +puSVG(g.emit,Math.round(size*0.56))
-    +'<span style="position:absolute;top:2px;right:4px;font:700 '+Math.max(9,Math.round(size*0.27))+'px/1 sans-serif;color:#ffcb6b;text-shadow:0 0 3px #000">≤'+g.every+'</span>'
+    +(lays&&levelTires==='eggs'?gooseSVG(done,Math.round(size*0.92)):genIcon(g.emit,Math.round(size*0.56)))
+    +(done||(lays&&levelTires==='eggs')?'':'<span style="position:absolute;top:2px;right:4px;font:700 '+Math.max(9,Math.round(size*0.27))+'px/1 sans-serif;color:#ffcb6b;text-shadow:0 0 3px #000">≤'+g.every+'</span>')
     +'<span style="position:absolute;'+edge+';line-height:0">'+chevronSVG(d,Math.round(size*0.34),'#c792ea')+'</span>'
     +'</div>';
 }
@@ -5907,6 +5916,7 @@ function boardCounts(){
     if(cd.item==='egg')egg++;
     if(isCrate(r,c))crate++;                       // any-HP crate cell = one to clear
     if(isTire(r,c))tire++;                         // any-HP tire = one to clear
+    if(cd.gen&&isTireId(cd.gen.emit)&&cd.gen.limit)tire+=cd.gen.limit;   // ...and each one a limited generator has yet to lay
     if(cd.zeer)shedeh+=cd.zeer.jars;              // every jar in every Zeer (anchor cell holds the count)
     if(isFog(r,c))fog++;                           // every fog cell painted at the start
     if(isHoney(r,c))honey++;                       // every honey cell painted at the start
@@ -5959,7 +5969,7 @@ function renderObjectives(){
       row.appendChild(sel);
     }else{
       const lb=document.createElement('span');lb.className='olabel';
-      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':'Clear tires'):k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
+      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':'Clear tires'):k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
       row.appendChild(lb);
     }
     // count (manual override — always editable)
@@ -6051,7 +6061,7 @@ function serializeLevel(){
     substrate: grid(cd=>!cd.active?'.':cd.sub==='clover'?'c':cd.sub==='oil'?'o':'.'),
     contents:  grid((cd,r,c)=>{
       if(!cd.active)return '.';
-      if(cd.gen){cprops['R'+r+'C'+c]={gen:{emit:cd.gen.emit,every:cd.gen.every}};return 'G';} // generator: settings ride in props (the drop counter is runtime, not saved)
+      if(cd.gen){cprops['R'+r+'C'+c]={gen:{emit:cd.gen.emit,every:cd.gen.every,...(cd.gen.limit?{limit:cd.gen.limit}:{})}};return 'G';} // generator: settings ride in props (the drop counter is runtime, not saved)
       if(isCrate(r,c)){const hp=+cd.obs.replace('crate','')||1;if(hp>1)cprops['R'+r+'C'+c]={hp};return 'x';}
       if(isZeer(r,c)){                                         // Shedeh Zeer: 'Z' top-left (jars in props when not 8), 'z' its other three cells
         if(cd.zeer){ if(cd.zeer.jars!==ZEER_JARS)cprops['R'+r+'C'+c]={jars:cd.zeer.jars}; return 'Z'; }
@@ -6460,7 +6470,38 @@ function ringSVG(hp,s){
     +`<path d="M ${h-g*.6} ${y} L ${h+g*.6} ${y} L ${h+g} ${y+g*.65} L ${h} ${y+g*1.75} L ${h-g} ${y+g*.65} Z" fill="${hp>1?'#8d99a3':'#dff6ff'}" stroke="#2a1a06" stroke-width="${s*.035}" stroke-linejoin="round"/>`
     +`<path d="M ${h-g} ${y+g*.65} L ${h+g} ${y+g*.65} M ${h-g*.35} ${y+g*.65} L ${h} ${y+g*1.75} L ${h+g*.35} ${y+g*.65}" fill="none" stroke="${hp>1?'#5d6972':'#5fb4d8'}" stroke-width="${s*.02}"/></svg>`;
 }
+// GOOSE EGG (Day 6's look for a tire): golden, whole while it has hits to spare, cracked on its last.
+function gooseEggSVG(hp,s){
+  const crack=hp>1?'':'<path d="M16 54 L30 44 L40 58 L52 42 L63 57 L73 45 L85 55" fill="none" stroke="#3a2404" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>';
+  const thick=hp>=3?'<g fill="#a8730d"><circle cx="38" cy="38" r="5"/><circle cx="62" cy="50" r="5"/><circle cx="42" cy="68" r="5"/><circle cx="64" cy="76" r="4"/></g>':'';   // speckles = a third hit
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+    +'<path d="'+EGG_PATH+'" fill="#f3b713" stroke="#2a1a06" stroke-width="7"/>'
+    +'<path d="M22 70 C30 88 70 88 78 70 C76 86 64 91 50 91 C36 91 24 86 22 70 Z" fill="#c98a10"/>'
+    +'<ellipse cx="37" cy="33" rx="7" ry="13" fill="#fff3b8" transform="rotate(20 37 33)"/>'+thick+crack+'</svg>';
+}
+// A goose on her nest (a generator that lays eggs). Before she lays: awake, the egg showing under
+// her. After (laid): eyes shut, nest empty, so a player can see who still owes an egg.
+function gooseSVG(laid,s){
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+    +'<path d="M12 70 Q50 60 88 70 L78 90 Q50 98 22 90 Z" fill="#8a5a22" stroke="#d9a35a" stroke-width="3"/>'          // nest
+    +(laid?'':'<ellipse cx="58" cy="70" rx="13" ry="15" fill="#f3b713" stroke="#2a1a06" stroke-width="3"/>')               // her egg
+    +'<path d="M20 78 L34 72 M46 84 L62 78 M66 86 L82 76" stroke="#d9a35a" stroke-width="3" stroke-linecap="round"/>'
+    +'<path d="M30 62 C26 44 24 34 26 24 C28 12 46 12 46 25 C46 33 40 36 42 42 C54 36 74 38 90 28 C90 50 78 66 58 66 C46 67 34 68 30 62 Z" fill="#fbfbf6" stroke="#59606b" stroke-width="2.5" stroke-linejoin="round"/>'  // neck + body
+    +'<path d="M50 50 C60 44 72 46 80 42 C78 54 66 60 54 57 Z" fill="#cdd6df"/>'                                           // wing
+    +'<path d="M27 21 L9 27 L27 31 Z" fill="#f58a1f" stroke="#8a4306" stroke-width="2" stroke-linejoin="round"/>'          // beak
+    +(laid?'<path d="M31 23 Q34 27 38 23" fill="none" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>':'<circle cx="35" cy="22" r="3.4" fill="#1a1a1a"/>')
+    +'</svg>';
+}
+// The same goose in flight: what rises at Day 6's win.
+function flyingGooseSVG(s){
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g stroke="#3c4450" stroke-width="3" stroke-linejoin="round">'
+    +'<path d="M50 48 C40 22 24 12 4 12 C10 32 24 52 44 60 Z" fill="#fbfbf6"/><path d="M50 48 C60 22 76 12 96 12 C90 32 76 52 56 60 Z" fill="#fbfbf6"/>'  // wings
+    +'<path d="M4 12 C8 22 13 30 20 38 L26 26 Z M96 12 C92 22 87 30 80 38 L74 26 Z" fill="#4a5563"/>'                     // dark wing tips
+    +'<path d="M50 20 C58 20 60 30 58 42 C64 58 60 80 50 90 C40 80 36 58 42 42 C40 30 42 20 50 20 Z" fill="#fbfbf6"/>'    // neck + body
+    +'<path d="M44 21 L50 5 L56 21 Z" fill="#f58a1f"/></g><circle cx="46" cy="26" r="2" fill="#111"/><circle cx="54" cy="26" r="2" fill="#111"/></svg>';
+}
 function tireSVG(hp,s){
+  if(levelTires==='eggs')return gooseEggSVG(hp,s);
   if(levelTires==='rings')return ringSVG(hp,s);           // the level's look (never its rules)
   const h=s/2, R=s*.43, blk='#1b1b1f', wht='#f2f2f2';
   const top=hp>=3?wht:blk, bot=hp>=2?wht:blk;
@@ -7495,12 +7536,13 @@ function isTire(r,c){return isTireId(board[r][c].item);}
 // Detonations (clearCell) and adjacent MATCHES (the resolver's splash) both land here.
 function damageTire(r,c){
   if(levelTires==='rings')SFX.ringHit(board[r][c].item==='tire1');
+  else if(levelTires==='eggs')SFX.eggHit(board[r][c].item==='tire1');
   else SFX.tireHit({tire3:1,tire2:2,tire1:3}[board[r][c].item]||3);   // each hit its own boing (Jed 2026-12-05)
   const left=TIRE_DOWN[board[r][c].item];
   board[r][c].item=left;
   if(left)return;
   ringExits.push([r,c]);                                            // a finale whose star is a ring rises from here
-  if(window.spawnFragments)spawnFragments(r,c,0,levelTires==='rings'?'#f3b713':'#1b1b1f');   // rubber (or gold) bits fly off
+  if(window.spawnFragments)spawnFragments(r,c,0,levelTires?'#f3b713':'#1b1b1f');   // rubber (or gold) bits fly off
   if(playerMode){                                                   // gone = one off the 'clear tires' goal
     playerGoals.forEach(g=>{if(g.kind==='tire')g.have=Math.min(g.need,g.have+1);});
     updatePlayerHUD();
@@ -8186,7 +8228,9 @@ function cloverIconSVG(s){
 // HUD icon for the tire goal — the plain 1-HP tire ON a sand tile, exactly as it sits on the
 // board. Bare, a black tire vanished into the dark HUD (only its blue hub showed).
 function tireIconSVG(s){
-  const inner=tireSVG(1,s).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
+  // the goose egg is drawn on its own 100-unit grid, so it is nested whole; the others are drawn at size s
+  const inner=levelTires==='eggs'?'<g transform="translate('+s*.1+' '+s*.08+')">'+gooseEggSVG(2,s*.8)+'</g>'
+    :tireSVG(1,s).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
   return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 '+s+' '+s+'" xmlns="http://www.w3.org/2000/svg">'
     +'<rect x="1" y="1" width="'+(s-2)+'" height="'+(s-2)+'" rx="'+(s*.14)+'" fill="#d4b483" stroke="#a88a5a" stroke-width="1.5"/>'+inner+'</svg>';
 }
@@ -10674,11 +10718,13 @@ function gravityWithMap(){
       if(!emptyActive(tr,tc))continue;                 // its target is full, off-board, a hole or a fixture
       if(!g.k)g.k=2+Math.floor(Math.random()*(Math.max(2,g.every)-1)); // this cycle's special drop: 2..N
       g.n=(g.n||0)+1;                                  // drops so far this cycle
-      const special=g.n>=g.k;
-      if(special){g.n=0;g.k=0;}                        // cycle done — the next one rolls again
-      const pu=special?g.emit:null;                    // the architect picks the exact PU (Dragonfly ↔ or ↕, never a coin flip)
-      board[tr][tc].gem=special?null:randGem(); board[tr][tc].pu=pu;
-      const m={gem:board[tr][tc].gem,pu,fr:r,fc:c,tr,tc,isNew:true,path:[{r,c},{r:tr,c:tc}]};
+      const spent=!!g.limit&&(g.laid||0)>=g.limit;      // "limit" (Day 6): it has given all its specials, so only gems now
+      const special=!spent&&g.n>=g.k;
+      if(special){g.n=0;g.k=0;g.laid=(g.laid||0)+1;}                        // cycle done — the next one rolls again
+      const item=special&&isTireId(g.emit)?g.emit:null;  // a tire special is an ITEM (it falls and takes hits), not a power-up
+      const pu=special&&!item?g.emit:null;                    // the architect picks the exact PU (Dragonfly ↔ or ↕, never a coin flip)
+      board[tr][tc].gem=special?null:randGem(); board[tr][tc].pu=pu; board[tr][tc].item=item;
+      const m={gem:board[tr][tc].gem,pu,item,fr:r,fc:c,tr,tc,isNew:true,path:[{r,c},{r:tr,c:tc}]};
       moves.push(m);carrier[tr][tc]=m;progress=true;
     }
     if(!progress)break;
@@ -12133,6 +12179,7 @@ function loadCanonicalLayers(json){
         else if(ct==='G'){                                     // generator — permanent fixture
           const g=(cprops['R'+r+'C'+c]||{}).gen||{};
           cell.gen={emit:GEN_NAMES[g.emit]?g.emit:'helicopter',every:Math.min(30,Math.max(2,Math.round(+g.every)||5)),n:0,k:0};
+          if(+g.limit>=1)cell.gen.limit=Math.min(99,Math.round(+g.limit));   // at most this many specials, then only gems
         }
         else if(PU_FROM[ct])cell.pu=PU_FROM[ct];
         else if(ct==='k')cell.item='key';
@@ -12467,7 +12514,8 @@ function flyRevealThen(then){
 
 let keyExits=[];   // [r,c] of each Ankh collected, in order — see collectExitedKeys
 let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see damageTire
-// "star" picks WHAT rises: left out = the haloed Ankh; "ring" = a shining gold ring (Day 5),
+// "star" picks WHAT rises: left out = the haloed Ankh; "goose" = a flying goose (Day 6), hatched
+// where an egg was collected; "ring" = a shining gold ring (Day 5),
 // which starts where a ring was collected and needs no halo or portal of its own.
 // "finale":{"ascend":[row,col]} = one Ankh rises (Day 1). A list of them,
 // {"ascend":[[r,c],[r,c]]}, sends one Ankh to each perch (Day 2's pair of doves).
@@ -12475,7 +12523,7 @@ let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see dam
 function parseFinale(f){
   const a=f&&f.ascend; if(!Array.isArray(a)||!a.length)return null;
   const pair=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(Number(v)));
-  const star=f.star==='ring'?{star:'ring'}:{};                     // an unknown star = the Ankh
+  const star=['ring','goose'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
   if(pair(a))return {ascend:a.map(Number),...star};
   return a.every(pair)?{ascend:a.map(p=>p.map(Number)),...star}:null;
 }
@@ -12502,7 +12550,7 @@ function runAscension(){
   // One Ankh per perch. Each rises from where an Ankh really left the board: the last N
   // exits, matched left to right so two never cross. Exits that share a cell start side by side.
   const perches=finalePerches().slice().sort((p,q)=>p[1]-q[1]), N=perches.length;
-  const ring=levelFinale.star==='ring';
+  const ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
   const exits=(ring?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
   const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
   const birds=perches.map(([tr,tc],i)=>{
@@ -12512,7 +12560,7 @@ function runAscension(){
     const portal=document.createElement('div'); portal.className='asc-portal'; if(ring)portal.style.display='none';
     // the Ankh with its halo (a small gold ellipse floating above it)
     const a=document.createElement('div'); a.className='asc-ankh';
-    a.innerHTML=ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
+    a.innerHTML=levelFinale.star==='goose'?flyingGooseSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
     place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
     place(a,at(sr+0.6,sc+off,T0),CELL_SIZE*1.25*T0.k);
     wrap.appendChild(portal); wrap.appendChild(a);
@@ -13142,14 +13190,14 @@ function updatePlayerHUD(){
     const remaining=Math.max(0,g.need-g.have);
     const isPu=g.kind==='detonate'||g.kind==='create';
     const icon=g.kind==='plant'?cloverIconSVG(48):g.kind==='egg'?eggIconSVG(48):g.kind==='key'?keyIconSVG(48):g.kind==='tire'?tireIconSVG(48):g.kind==='shedeh'?shedehJarSVG(48):g.kind==='fog'?fogIconSVG(48):g.kind==='honey'?honeyIconSVG(48):g.kind==='crate'?crateIconSVG(48):isPu?puSVG(goalPuIcon(g.pu),48):gemSVG(g.gemIdx,48);
-    goalEl.innerHTML='<div class="phud-cap">'+(g.kind==='collect'||g.kind==='key'||g.kind==='shedeh'||(g.kind==='tire'&&levelTires==='rings')?TXT('cap_collect'):g.kind==='egg'?TXT('cap_free'):(g.kind==='crate'||g.kind==='tire'||g.kind==='fog'||g.kind==='honey')?TXT('cap_clear'):g.kind==='detonate'?TXT('verb_fire'):g.kind==='create'?TXT('verb_make'):TXT('cap_plant'))+'</div>'+
+    goalEl.innerHTML='<div class="phud-cap">'+(g.kind==='collect'||g.kind==='key'||g.kind==='shedeh'||(g.kind==='tire'&&levelTires)?TXT('cap_collect'):g.kind==='egg'?TXT('cap_free'):(g.kind==='crate'||g.kind==='tire'||g.kind==='fog'||g.kind==='honey')?TXT('cap_clear'):g.kind==='detonate'?TXT('verb_fire'):g.kind==='create'?TXT('verb_make'):TXT('cap_plant'))+'</div>'+
       '<div class="phud-icon">'+icon+'</div>'+
       '<div class="phud-gcount">'+remaining+'</div>';
     return;
   }
   // Multi-goal (entrance) — one row per goal: verb, icon, remaining/✓, and a "?" help button.
   // Two-stage 'pu' goals show "Make" until the power-up exists, then flip to "Fire".
-  const VERBS={collect:TXT('verb_get'),create:TXT('verb_make'),detonate:TXT('verb_fire'),plant:TXT('verb_plant'),egg:TXT('verb_free'),key:TXT('verb_get'),crate:TXT('verb_clear'),tire:TXT(levelTires==='rings'?'verb_get':'verb_clear'),shedeh:TXT('verb_get'),fog:TXT('verb_clear'),honey:TXT('verb_clear')};
+  const VERBS={collect:TXT('verb_get'),create:TXT('verb_make'),detonate:TXT('verb_fire'),plant:TXT('verb_plant'),egg:TXT('verb_free'),key:TXT('verb_get'),crate:TXT('verb_clear'),tire:TXT(levelTires?'verb_get':'verb_clear'),shedeh:TXT('verb_get'),fog:TXT('verb_clear'),honey:TXT('verb_clear')};
   let html='<div class="phud-cap">'+TXT('goals_cap')+'</div>';
   playerGoals.forEach((g,i)=>{
     const done=goalDone(g);
@@ -13261,7 +13309,7 @@ function showGoalHelp(i){
   else if(g.kind==='egg'){h=TXT('eggHelp')(g.need);}
   else if(g.kind==='key'){h=TXT('keyHelp')(g.need);}
   else if(g.kind==='crate'){h=TXT('crateHelp')(g.need);}
-  else if(g.kind==='tire'){h=(levelTires==='rings'?RING_HELP:TXT('tireHelp'))(g.need);}
+  else if(g.kind==='tire'){h=tireHelpText(g.need);}
   else if(g.kind==='shedeh'){h=TXT('shedehHelp')(g.need);}
   else if(g.kind==='fog'){h=TXT('fogHelp')(g.need);}
   else if(g.kind==='honey'){h=TXT('honeyHelp')(g.need);}

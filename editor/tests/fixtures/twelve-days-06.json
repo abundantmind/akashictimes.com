@@ -1,0 +1,203 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 11,
+    "cols": 8
+  },
+  "gemTypes": [
+    "red",
+    "blue",
+    "green",
+    "purple"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      "########",
+      "########",
+      "########",
+      "########",
+      "########",
+      "########",
+      "########",
+      "########",
+      "########",
+      "########",
+      "########"
+    ],
+    "flow": [
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv",
+      "vvvvvvvv"
+    ],
+    "source": [
+      "IIIIIIII",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........"
+    ],
+    "substrate": [
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........"
+    ],
+    "contents": [
+      "gggggggg",
+      "gggggggg",
+      "GggggggG",
+      "gGggggGg",
+      "ggGggGgg",
+      "xxxxxxxx",
+      "eeeeeeee",
+      "eeeeeeee",
+      "eeeeeeee",
+      "eeeeeeee",
+      "eeeeeeee"
+    ],
+    "overlay": [
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........"
+    ]
+  },
+  "props": {
+    "contents": {
+      "R2C0": {
+        "gen": {
+          "emit": "tire3",
+          "every": 20,
+          "limit": 1
+        }
+      },
+      "R2C7": {
+        "gen": {
+          "emit": "tire3",
+          "every": 20,
+          "limit": 1
+        }
+      },
+      "R3C1": {
+        "gen": {
+          "emit": "tire3",
+          "every": 20,
+          "limit": 1
+        }
+      },
+      "R3C6": {
+        "gen": {
+          "emit": "tire3",
+          "every": 20,
+          "limit": 1
+        }
+      },
+      "R4C2": {
+        "gen": {
+          "emit": "tire3",
+          "every": 20,
+          "limit": 1
+        }
+      },
+      "R4C5": {
+        "gen": {
+          "emit": "tire3",
+          "every": 20,
+          "limit": 1
+        }
+      },
+      "R5C0": {
+        "hp": 3
+      },
+      "R5C1": {
+        "hp": 3
+      },
+      "R5C2": {
+        "hp": 2
+      },
+      "R5C5": {
+        "hp": 2
+      },
+      "R5C6": {
+        "hp": 3
+      },
+      "R5C7": {
+        "hp": 3
+      }
+    },
+    "overlay": {}
+  },
+  "borders": [],
+  "objectives": [
+    {
+      "type": "clear",
+      "obstacle": "tire",
+      "count": 6
+    }
+  ],
+  "banner": {
+    "arch": "Six Geese a-Laying",
+    "sub": "The Sixth Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        2.6,
+        3.7
+      ],
+      [
+        3.4,
+        2.8
+      ],
+      [
+        3.4,
+        4.6
+      ],
+      [
+        4.2,
+        1.9
+      ],
+      [
+        4.2,
+        5.5
+      ],
+      [
+        5.0,
+        1.0
+      ]
+    ],
+    "star": "goose"
+  },
+  "tires": "eggs",
+  "gems": "christmas"
+}
