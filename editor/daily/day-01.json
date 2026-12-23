@@ -583,5 +583,6 @@
     "text": "Match right beside the snow to lift it. After any move that lifts none, it creeps into one more cell, and nothing can grow under it. Clear it all before you work on the rest of the tree.",
     "element": "fog",
     "word": "snow"
-  }
+  },
+  "gems": "christmas"
 }

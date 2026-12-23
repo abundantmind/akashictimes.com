@@ -1,0 +1,170 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 10,
+    "cols": 10
+  },
+  "gemTypes": [
+    "red",
+    "blue",
+    "green",
+    "purple"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      "..######..",
+      ".########.",
+      "####..####",
+      "###....###",
+      "###....###",
+      "###....###",
+      "###....###",
+      "####..####",
+      ".########.",
+      "..######.."
+    ],
+    "flow": [
+      "..vvvvvv..",
+      ".vvvvvvvv.",
+      "vvvv..vvvv",
+      "vvv....vvv",
+      "vvv....vvv",
+      "vvv....vvv",
+      "vvv....vvv",
+      "vvvv..vvvv",
+      ".vvvvvvvv.",
+      "..vvvvvv.."
+    ],
+    "source": [
+      "..IIIIII..",
+      ".I......I.",
+      "I........I",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      ".........."
+    ],
+    "substrate": [
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      ".........."
+    ],
+    "contents": [
+      "..gggggg..",
+      ".gggtgggg.",
+      "gggg..ggVg",
+      "ggg....ggg",
+      "gtg....gtg",
+      "xxx....eee",
+      "eee....eee",
+      "eeee..eeee",
+      ".eteeeete.",
+      "..eeeeee.."
+    ],
+    "overlay": [
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      "..........",
+      ".........."
+    ]
+  },
+  "props": {
+    "contents": {
+      "R1C4": {
+        "hp": 3
+      },
+      "R4C1": {
+        "hp": 3
+      },
+      "R4C8": {
+        "hp": 3
+      },
+      "R5C0": {
+        "hp": 3
+      },
+      "R5C1": {
+        "hp": 3
+      },
+      "R5C2": {
+        "hp": 3
+      },
+      "R8C2": {
+        "hp": 3
+      },
+      "R8C7": {
+        "hp": 3
+      }
+    },
+    "overlay": {}
+  },
+  "borders": [
+    {
+      "seam": "h:R4C7",
+      "type": "breakable"
+    },
+    {
+      "seam": "h:R4C8",
+      "type": "breakable"
+    },
+    {
+      "seam": "h:R4C9",
+      "type": "breakable"
+    }
+  ],
+  "objectives": [
+    {
+      "type": "clear",
+      "obstacle": "tire",
+      "count": 5
+    }
+  ],
+  "banner": {
+    "arch": "Five Gold Rings",
+    "sub": "The Fifth Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        3.15,
+        4.5
+      ],
+      [
+        4.08,
+        5.78
+      ],
+      [
+        5.59,
+        5.29
+      ],
+      [
+        5.59,
+        3.71
+      ],
+      [
+        4.08,
+        3.22
+      ]
+    ],
+    "star": "ring"
+  },
+  "tires": "rings",
+  "gems": "christmas"
+}
