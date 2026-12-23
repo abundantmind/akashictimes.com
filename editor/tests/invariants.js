@@ -3262,6 +3262,22 @@ window.runInvariants = async function(){
       PlayerProgress.bundle=_savedBundle; curBundle=_savedCurBundle;
     }
 
+    // 12 DAYS ADMIN PREVIEW (Jed 2026-12-23): a locked day opens early for a signed-in admin only.
+    { const _host=window.tryHostOK,_now=Date.now,_A=window.AkashicAuth;
+      try{
+        window.tryHostOK=()=>false;                                   // pretend to be the live site
+        Date.now=()=>new Date(2026,11,23,12).getTime();
+        ok('daily · every day is locked on Dec 23 on the live site', [1,5,12].every(dailyLocked));
+        Date.now=()=>new Date(2026,11,25,0,0,1).getTime();
+        ok('daily · Day 1 opens at midnight on Dec 25, Day 2 stays shut', !dailyLocked(1)&&dailyLocked(2));
+        Date.now=_now;
+        const as=(user,admin)=>{ window.AkashicAuth={ready:true,user,isAdmin:async()=>admin}; return dailyAdminOK(); };
+        ok('daily preview · an admin gets in', await as({id:'x'},true)===true);
+        ok('daily preview · a signed-in player who is not an admin does not', await as({id:'x'},false)===false);
+        ok('daily preview · a signed-out visitor does not', await as(null,true)===false);
+      }finally{ window.tryHostOK=_host; Date.now=_now; window.AkashicAuth=_A; }
+    }
+
   } catch(e){ ok('SUITE THREW', false, e.message); }
   finally { window.requestAnimationFrame=_raf; window.removeEventListener('error',onerr); if(window.SFX)SFX.muted=_wasMuted; }
   ok('no uncaught console errors during run', errs.length===0, errs.slice(0,4));

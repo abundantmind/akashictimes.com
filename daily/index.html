@@ -99,6 +99,12 @@
     var BUILT = 5;
     var unlock = function (n) { return new Date(YEAR, 11, 24 + n); };   // Date rolls Dec 32+ into January
     var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    // ADMIN PREVIEW (?preview, from the editor's Profile menu): built days that are still locked get a
+    // Preview link. This only draws links: the editor checks for a signed-in admin before it opens one.
+    var Q = new URLSearchParams(location.search).get('preview');   // null = a normal visit
+    var PREVIEW = Q !== null && Q !== 'no';
+    if (Q === 'no') document.querySelector('.sub').textContent =
+      'Previews are for the site admin. Sign in to Akashic Swaps, then open 12 Days Preview from the Profile menu.';
     var pad = function (x) { return (x < 10 ? '0' : '') + x; };
 
     // "3d 04:12:09" until a moment
@@ -116,10 +122,10 @@
         var u = unlock(n), open = now >= u.getTime(), built = n <= BUILT;
         if (!open && !next) next = n;                                  // the next day to open
         var date = MON[u.getMonth()] + ' ' + u.getDate();
-        if (open && built) {
-          html += '<a class="day open" href="/editor/index.html#daily=' + n + '">' +
+        if ((open || PREVIEW) && built) {
+          html += '<a class="day open" href="/editor/index.html#daily=' + n + (PREVIEW ? '&preview' : '') + '">' +
                   '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +
-                  '<span class="s">▶ Play</span></a>';
+                  '<span class="s">▶ ' + (open ? 'Play' : 'Preview') + '</span></a>';
         } else {
           html += '<div class="day ' + (open ? 'soon' : 'locked') + '">' +
                   '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +

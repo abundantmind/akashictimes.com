@@ -1105,6 +1105,7 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
           <!-- Admin: replay the Qualifying Level on demand (Jed 2026-12-01 — localhost and a qualified
                browser never show it otherwise, which made recording the "how to qualify" video a fight). -->
           <button class="profile-item admin-entry" style="display:none" onclick="adminPlayQualifying()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Qualifying Level</span></button>
+          <button class="profile-item admin-entry" style="display:none" onclick="location.href='/daily/?preview'"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>12 Days Preview</span></button>
           <button class="profile-item profile-auth" onclick="profileAuth()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="profile-auth-label"></span></button>
           <!-- Game Effects volume (Jed 2026-12-06) — snaps to 0/25/50/75/100% -->
           <div class="profile-langlabel">Game Effects</div>
@@ -1529,6 +1530,7 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
           <!-- Admin: replay the Qualifying Level on demand (Jed 2026-12-01 — localhost and a qualified
                browser never show it otherwise, which made recording the "how to qualify" video a fight). -->
           <button class="profile-item admin-entry" style="display:none" onclick="adminPlayQualifying()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Qualifying Level</span></button>
+          <button class="profile-item admin-entry" style="display:none" onclick="location.href='/daily/?preview'"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>12 Days Preview</span></button>
           <button class="profile-item profile-auth" onclick="profileAuth()"><svg class="pi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="profile-auth-label"></span></button>
           <!-- Game Effects volume (Jed 2026-12-06) — snaps to 0/25/50/75/100% -->
           <div class="profile-langlabel">Game Effects</div>
@@ -13457,10 +13459,23 @@ function tryHostOK(){
 let dailyNum=0;                                   // the day being played (0 = not a daily)
 const DAILY_YEAR=2026;                            // the season: Dec 25 2026 → Jan 5 2027
 const dailyUnlock=n=>new Date(DAILY_YEAR,11,24+n); // local midnight; Date rolls Dec 32+ into January
-function playDaily(n){
+// ADMIN PREVIEW (Jed 2026-12-23: "I would love to have a way to play them as a visitor"):
+// #daily=N&preview, reached from /daily/?preview (Profile menu → 12 Days Preview), opens a
+// locked day on the LIVE site for a signed-in admin. Anyone else goes back to the countdown.
+// The level then runs exactly as a visitor's does; only the lock is skipped.
+let dailyPreview=false;                           // true = playing a day through the admin preview
+const dailyLocked=n=>!tryHostOK()&&Date.now()<dailyUnlock(n).getTime();
+async function dailyAdminOK(){
+  for(let i=0;i<40&&!(window.AkashicAuth&&AkashicAuth.ready);i++) await new Promise(r=>setTimeout(r,250));   // the sign-in loads after this script
+  return !!(window.AkashicAuth&&AkashicAuth.user&&await AkashicAuth.isAdmin());
+}
+async function playDaily(n,preview){
   if(!(n>=1&&n<=12)){ location.href='/daily/'; return; }
-  if(!tryHostOK()&&Date.now()<dailyUnlock(n).getTime()){ location.href='/daily/'; return; }   // still locked
-  dailyNum=n;
+  if(dailyLocked(n)){
+    if(!preview){ location.href='/daily/'; return; }                       // still locked
+    if(!await dailyAdminOK()){ location.href='/daily/?preview=no'; return; }  // not an admin, or signed out
+  }
+  dailyNum=n; dailyPreview=!!preview;
   tryLevelFile('daily/day-'+String(n).padStart(2,'0')+'.json');
 }
 // ── DAILY PUZZLE — a new puzzle every day (Jed 2026-12-18) ──────────────────
@@ -13500,7 +13515,7 @@ function startTryLevel(json){
 // End of a #try run: the normal win/lose card, and its button simply plays it again.
 function tryFinish(win){
   playing=false; Motion.claim('overlay');
-  if(win&&levelBanner){ celebrateStar(3); dailyNum?showBannerContinue(()=>{location.href='/daily/';}):puzzleDate?showBannerContinue(()=>{location.href='/puzzle/';}):showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
+  if(win&&levelBanner){ celebrateStar(3); dailyNum?showBannerContinue(()=>{location.href=dailyPreview?'/daily/?preview':'/daily/';}):puzzleDate?showBannerContinue(()=>{location.href='/puzzle/';}):showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
   document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves'+((dailyNum||puzzleDate)?'':' (test run, nothing saved)')):TXT('try_again');
@@ -13683,7 +13698,7 @@ function exitToGrid(){
 if(location.hash==='#puzzle'||location.hash.startsWith('#puzzle=')){
   playPuzzle(location.hash.slice(8));               // the Daily Puzzle (see playPuzzle)
 }else if(location.hash.startsWith('#daily=')){
-  playDaily(parseInt(location.hash.slice(7),10));   // public daily puzzle (see playDaily)
+  playDaily(parseInt(location.hash.slice(7),10),/&preview$/.test(location.hash));   // public daily puzzle (see playDaily)
 }else if(location.hash.startsWith('#try=') && tryHostOK()){
   tryLevelFile(decodeURIComponent(location.hash.slice(5)));   // test a level file (see tryLevelFile)
 }else if(location.hash==='#dev' || isLocalDev()){
