@@ -10680,6 +10680,16 @@ function gravityWithMap(){
       // to a starved-pocket source and spawned gems from below — L25's
       // canal filled its bottom sections from the bottom edge up (Jed, 2026-07-25).
       if(!entry[r][c]||occ(r,c)||isSolid(r,c)||board[r][c].startEmpty)continue; // never spawn into a solid crate or an authored-empty cell
+      // A SPRING GIVES WAY TO THE RIVER (Day 7, 2026-12-23): when a neighbour that flows INTO a painted
+      // Inlet is holding a piece that can move, that piece goes first and the spring waits its turn.
+      // Without this the spring always won the empty cell, and the swans queued behind it never got in.
+      // A barrier on the seam shuts the neighbour off, so a dammed spring runs as usual.
+      if(board[r][c].source==='inlet'&&[[r-1,c],[r+1,c],[r,c-1],[r,c+1]].some(([nr,nc])=>{
+        if(!inGrid(nr,nc)||!board[nr][nc].active||!occ(nr,nc)||isChained(nr,nc))return false;
+        if(board[nr][nc].item&&!isFaller(nr,nc))return false;          // an egg never moves
+        const [ndr,ndc]=vecAt(nr,nc);
+        return nr+ndr===r&&nc+ndc===c&&!wallBetween(nr,nc,r,c);
+      }))continue;
       const [dr,dc]=vecAt(r,c);
       const n=++spawnN[r][c];
       // KEY RESPAWN (Jed 2026-10-07, from Township L28/L41 footage): the next spawn is a
