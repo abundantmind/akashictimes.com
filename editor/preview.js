@@ -24,9 +24,10 @@ let previewEnded=null;    // {id, won} — the store sheet reopens with "that wa
 // Returns {svg, w, h} or null (not a canonical level).
 function levelPictureSVG(json){
   if(!json||!json.layers||!json.board||!(json.board.rows>0)||!(json.board.cols>0)) return null;
-  const keep={board,flow,R,C,gems:levelGems,tires:levelTires};
+  const keep={board,flow,R,C,gems:levelGems,tires:levelTires,keys:levelKeys};
   try{
     R=json.board.rows; C=json.board.cols;
+    levelKeys=LEVEL_KEYS.includes(json.keys)?json.keys:'';
     levelGems=LEVEL_GEMS.includes(json.gems)?json.gems:'';         // THIS level's looks, not the open level's
     levelTires=LEVEL_TIRES.includes(json.tires)?json.tires:'';
     loadCanonicalLayers(json);                                    // board[] + flow[] exactly as play would build them
@@ -46,7 +47,7 @@ function levelPictureSVG(json){
       const cd=board[r][c]; if(!cd.active) continue;
       const x=pad+c*step, y=pad+r*step;
       const sub=cd.sub&&OBS_TYPES.find(o=>o.id===cd.sub);
-      out+='<rect x="'+x+'" y="'+y+'" width="'+S+'" height="'+S+'" rx="'+(sub?0:7)+'" fill="'+(sub?sub.color:'#d4b483')+'" stroke="'+(sub?sub.color:'#b8935a')+'" stroke-width="1.5"/>';
+      out+='<rect x="'+x+'" y="'+y+'" width="'+S+'" height="'+S+'" rx="'+(sub?0:7)+'" fill="'+(sub?sub.color:json.ground==='water'?WATER:'#d4b483')+'" stroke="'+(sub?sub.color:json.ground==='water'?WATER_EDGE:'#b8935a')+'" stroke-width="1.5"/>';
       if(cd.obs==='zeer') continue;                               // drawn whole, below
       const ot=cd.obs&&OBS_TYPES.find(o=>o.id===cd.obs);
       if(cd.gen){                                                 // generator: dark tile + the special it drops
@@ -76,7 +77,7 @@ function levelPictureSVG(json){
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'
       +defs+'<rect width="'+W+'" height="'+H+'" rx="12" fill="#1a1426"/>'+out+'</svg>';
     return {svg,w:W,h:H};
-  } finally { board=keep.board; flow=keep.flow; R=keep.R; C=keep.C; levelGems=keep.gems; levelTires=keep.tires; }
+  } finally { board=keep.board; flow=keep.flow; R=keep.R; C=keep.C; levelGems=keep.gems; levelTires=keep.tires; levelKeys=keep.keys; }
 }
 
 // The board art is written for HTML, where named entities like &infin; are fine; a

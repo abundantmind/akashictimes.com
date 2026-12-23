@@ -87,9 +87,16 @@
        const got=tile(E(EGG_BOARD_LOOKS[0])).replace('class="ei-tile"','class="ei-tile ei-got"');
        return stack(line([eg(EGG_BOARD_LOOKS[0],1),eg(EGG_BOARD_LOOKS[1],2)],'tear the cover'),
                     line([got,eg(EGG_BOARD_LOOKS[1],1)],'egg collected!')); }},
+    {id:'swan', title:'Swans a-Swimming',                             // Day 7: Ankhs drawn as swans
+     text:'The current carries every swan toward the pool in the middle. Clear the gems ahead of her and she swims forward. Clearing gems behind her does nothing. You can also swap her with the gem beside her, even into another lane.',
+     has:cd=>levelKeys==='swans'&&cd.item==='key', goals:[],
+     // Along the current, before ↓ after: three gems ahead of her clear, and she has swum past them.
+     art:()=>{ const t=46, g=i=>tile(gemSVG(i,Math.round(t*0.8))), S=tile(swanSVG(Math.round(t*0.86)));
+       return '<span class="ei-small">'+stack(line([S,g(2),g(2),g(2)],'clear the gems ahead'),
+                    line([g(4),g(0),g(3),S],'she swims forward'))+'</span>'; }},
     {id:'ankh', title:'Ankhs',
      text:'Ankhs fall with the gems but never match. Clear the gems beneath one, and when it reaches the bottom of the board it’s collected.',
-     has:cd=>cd.item==='key', goals:['key'],
+     has:cd=>levelKeys!=='swans'&&cd.item==='key', goals:['key'],
      // One board column, before → after: the Ankh up top with gems beneath it, then those gems
      // cleared and the Ankh at the bottom edge, glowing gold = collected. (The black board Ankh —
      // the gold goal icon vanishes on sand.)

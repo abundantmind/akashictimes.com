@@ -1,0 +1,134 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 8,
+    "cols": 8
+  },
+  "gemTypes": [
+    "red",
+    "green",
+    "yellow",
+    "purple"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      "########",
+      "########",
+      "########",
+      "###..###",
+      "###..###",
+      "########",
+      "########",
+      "########"
+    ],
+    "flow": [
+      ">>>>>>>v",
+      ">>>>>>vv",
+      "^>>>>vvv",
+      "^^>..vvv",
+      "^^^..vvv",
+      "^^^<<<vv",
+      "^^<<<<<v",
+      "^<<<<<<<"
+    ],
+    "source": [
+      "I.......",
+      ".I......",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........"
+    ],
+    "substrate": [
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........"
+    ],
+    "contents": [
+      "gggkgggk",
+      "kggggggg",
+      "gggggggg",
+      "ggg..ggg",
+      "ggg..ggk",
+      "kggggggg",
+      "gggggggg",
+      "ggkgggkg"
+    ],
+    "overlay": [
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........",
+      "........"
+    ]
+  },
+  "props": {
+    "contents": {},
+    "overlay": {}
+  },
+  "borders": [
+    {
+      "seam": "v:R1C0",
+      "type": "breakable"
+    }
+  ],
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "key",
+      "count": 7
+    }
+  ],
+  "banner": {
+    "arch": "Seven Swans a-Swimming",
+    "sub": "The Seventh Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        1.6,
+        3.5
+      ],
+      [
+        2.32,
+        4.99
+      ],
+      [
+        3.92,
+        5.35
+      ],
+      [
+        5.21,
+        4.32
+      ],
+      [
+        5.21,
+        2.68
+      ],
+      [
+        3.92,
+        1.65
+      ],
+      [
+        2.32,
+        2.01
+      ]
+    ],
+    "star": "swan"
+  },
+  "keys": "swans",
+  "ground": "water",
+  "gems": "christmas"
+}

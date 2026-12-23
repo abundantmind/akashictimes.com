@@ -480,7 +480,7 @@ body.font-lg{--base-font:20px;}
    cells) < substrate (clover) < gem/PU < overlay (chains, future). */
 #board-wrap{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto;position:relative;}
 #board{display:grid;gap:3px;background:transparent;position:relative;}
-.cell{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;background:#d4b483;box-shadow:0 0 0 1.5px #b8935a;transition:box-shadow .15s;touch-action:none;/* input, not layout: without this, touch drags scroll the page and the browser cancels the pointer stream */}
+.cell{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;background:var(--ground,#d4b483);box-shadow:0 0 0 1.5px var(--ground-edge,#b8935a);transition:box-shadow .15s;touch-action:none;/* input, not layout: without this, touch drags scroll the page and the browser cancels the pointer stream */}
 .cell:hover{box-shadow:0 0 0 1.5px #e8c99a;}
 /* Border layer (Jed 2026-10-08): you aim at SEAMS, not cells — no cell hover ring; the
    seam under the pointer is previewed by #seam-hover instead (see seamAt / showSeamHover). */
@@ -512,7 +512,7 @@ body.player-playing .cell.inactive:hover{box-shadow:none;}
    blinking scrollbars in and out (Jed, 2026-07-12). Editor keeps overflow:auto
    for tall boards (L20 is 18 rows). */
 body.player-playing #board-wrap{overflow:hidden;}
-.cell.empty-hint{background:#d4b483;border:0.5px dashed #b8935a;}
+.cell.empty-hint{background:var(--ground,#d4b483);border:0.5px dashed var(--ground-edge,#b8935a);}
 .cell.throb{animation:throb 500ms ease-in-out infinite;}
 .cell.rainbow-pick .gem-inner,.cell.hopper-pick .gem-inner{animation:rainbow-pulse 600ms ease-in-out infinite;}
 /* Targeting reticle — appears over the hovered cell while choosing a destination.
@@ -3294,6 +3294,25 @@ let levelTires='';
 // match, goal and save. No date check: it sleeps until a level asks for it. '' = ordinary gems.
 let levelGems='';
 const LEVEL_GEMS=['christmas'];
+// SWANS + WATER (Day 7's Seven Swans a-Swimming): "keys":"swans" draws this level's Ankhs as swans, and
+// "ground":"water" its cells as rippling water. LOOK AND WORDS ONLY: a swan falls, swaps and leaves
+// the board exactly like an Ankh, and the file still says 'k'. '' = ordinary Ankhs, ordinary sand.
+let levelKeys='';
+const LEVEL_KEYS=['swans'];
+let levelGround='';
+const LEVEL_GROUNDS=['water'];
+const WATER='#9fd3e6', WATER_EDGE='#5a9db8';
+function setLevelGround(v){                       // every cell's background reads these two (see .cell)
+  levelGround=LEVEL_GROUNDS.includes(v)?v:'';
+  const st=document.body.style;
+  if(!levelGround){ st.removeProperty('--ground'); st.removeProperty('--ground-edge'); return; }
+  const ripple="<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><path d='M5 12q4-4 8 0t8 0M23 35q4-4 8 0t8 0' fill='none' stroke='#fff' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round'/></svg>";
+  st.setProperty('--ground','url("data:image/svg+xml,'+encodeURIComponent(ripple)+'") center/100% 100% '+WATER);
+  st.setProperty('--ground-edge',WATER_EDGE);
+}
+const SWAN_HELP=n=>({title:'Bring '+n+' Swans Home',
+  text:'The river winds inward to the pool in the middle, but a yellow dam shuts off the outside lane. Blast the dam with a power-up, or swap a swan sideways into the next lane. A swan swims forward when the gems ahead of her are cleared.'});
+const keyHelpText=n=>(levelKeys==='swans'?SWAN_HELP:TXT('keyHelp'))(n);
 // "eggs" (Day 6's Six Geese a-Laying) draws tires as golden goose eggs, and any generator that lays
 // them (gen.emit = a tire) as a goose on her nest. Look and words only, like the rings.
 const LEVEL_TIRES=['rings','eggs'];
@@ -3521,9 +3540,9 @@ function openEditor(){
   fitEditorBoard(); // scale the grid to fill the viewport (device-independent)
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
-  levelGems='';levelTires='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
+  levelGems='';levelTires='';levelKeys='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5960,7 +5979,7 @@ function renderObjectives(){
       row.appendChild(sel);
     }else{
       const lb=document.createElement('span');lb.className='olabel';
-      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':'Clear tires'):k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
+      lb.textContent = k==='clover'?'Plant clover':k==='key'?(levelKeys==='swans'?'Bring swans home':'Collect Ankhs'):k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':'Clear tires'):k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
       row.appendChild(lb);
     }
     // count (manual override — always editable)
@@ -6109,6 +6128,8 @@ function serializeLevel(){
   if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
   if(levelPaint)out.paint=levelPaint;         // ...and its clover colour
   if(levelTires)out.tires=levelTires;         // ...and its tires' look
+  if(levelKeys)out.keys=levelKeys;            // ...its Ankhs' look, and its ground's
+  if(levelGround)out.ground=levelGround;
   if(levelGems)out.gems=levelGems;            // ...and its gems' look
   if(levelTip)out.tip=levelTip;               // ...and its opening tip
   return out;
@@ -6515,6 +6536,7 @@ function obsSVG(obs,size,look){
   if(obs.tire)return tireSVG(obs.hp,s);
   if(obs.id==='egg')return eggSVG(look||'A',s);   // a board cell passes its own look (eggLook); palette shows A
   // Ankh: black ankh symbol on transparent background
+  if(obs.id==='key'&&levelKeys==='swans')return swanSVG(s);   // the level's look (never its rules)
   if(obs.id==='key'){
     return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">`
       +`<text x="${h}" y="${s*.55}" text-anchor="middle" dominant-baseline="middle" font-size="${s*.7}" fill="#111">☥</text></svg>`;
@@ -8194,7 +8216,17 @@ function eggLook(r,c){ return EGG_BOARD_LOOKS[(r*5+c*3)%4]; }
 function eggIconSVG(s){ return eggSVG('D',s); }
 
 // HUD icon for the key goal — gold ankh (matches the in-board key symbol)
+// SWAN (Day 7's look for an Ankh): white with a heavy dark edge, so she reads on pale water.
+function swanSVG(s){
+  return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+    +'<path d="M8 84 Q20 78 32 84 T56 84 T80 84 T96 82" fill="none" stroke="#2f7f9e" stroke-width="5" stroke-linecap="round"/>'                 // the water she sits on
+    +'<path d="M22 66 C24 50 40 46 38 34 C37 26 28 26 24 33 L16 31 C18 12 48 8 50 32 C51 42 46 48 50 50 C64 38 82 40 95 32 C96 58 84 80 56 80 C36 80 22 78 22 66 Z" fill="#ffffff" stroke="#1d2b3a" stroke-width="5" stroke-linejoin="round"/>'  // body, neck and head
+    +'<path d="M48 60 C60 48 76 52 86 44 C84 62 70 70 54 69 Z" fill="#dbe6ef" stroke="#8fa3b5" stroke-width="2.5" stroke-linejoin="round"/>'        // wing
+    +'<path d="M23 25 L5 35 L23 36 Z" fill="#f58a1f" stroke="#1d2b3a" stroke-width="3.5" stroke-linejoin="round"/>'                                 // beak
+    +'<circle cx="30" cy="23" r="3.6" fill="#1d2b3a"/></svg>';
+}
 function keyIconSVG(s){
+  if(levelKeys==='swans')return swanSVG(s);
   return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 '+s+' '+s+'" xmlns="http://www.w3.org/2000/svg">'
     +'<text x="'+(s*.5)+'" y="'+(s*.56)+'" text-anchor="middle" dominant-baseline="middle" font-size="'+(s*.82)+'" fill="#e8c34a">☥</text></svg>';
 }
@@ -12261,6 +12293,8 @@ function loadLevelData(json,num){
   levelFinale=parseFinale(json.finale);
   levelPaint=LEVEL_PAINTS.includes(json.paint)?json.paint:'';   // unknown looks fall back to green
   levelTires=LEVEL_TIRES.includes(json.tires)?json.tires:'';    // ...and to ordinary tires
+  levelKeys=LEVEL_KEYS.includes(json.keys)?json.keys:'';        // ...to ordinary Ankhs on ordinary sand
+  setLevelGround(json.ground);
   levelGems=LEVEL_GEMS.includes(json.gems)?json.gems:'';        // ...and to ordinary gems
   levelTip=(json.tip&&json.tip.title&&json.tip.text)?{title:String(json.tip.title),text:String(json.tip.text),...(json.tip.element?{element:String(json.tip.element)}:{}),...(json.tip.word?{word:String(json.tip.word)}:{})}:null;
   removeAscension();   // a new board never inherits the last one's perched Ankh
@@ -12516,7 +12550,7 @@ function flyRevealThen(then){
 let keyExits=[];   // [r,c] of each Ankh collected, in order — see collectExitedKeys
 let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see damageTire
 // "star" picks WHAT rises: left out = the haloed Ankh; "goose" = a flying goose (Day 6), hatched
-// where an egg was collected; "ring" = a shining gold ring (Day 5),
+// where an egg was collected; "swan" = a swan (Day 7), from where she left the river; "ring" = a shining gold ring (Day 5),
 // which starts where a ring was collected and needs no halo or portal of its own.
 // "finale":{"ascend":[row,col]} = one Ankh rises (Day 1). A list of them,
 // {"ascend":[[r,c],[r,c]]}, sends one Ankh to each perch (Day 2's pair of doves).
@@ -12524,7 +12558,7 @@ let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see dam
 function parseFinale(f){
   const a=f&&f.ascend; if(!Array.isArray(a)||!a.length)return null;
   const pair=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(Number(v)));
-  const star=['ring','goose'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
+  const star=['ring','goose','swan'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
   if(pair(a))return {ascend:a.map(Number),...star};
   return a.every(pair)?{ascend:a.map(p=>p.map(Number)),...star}:null;
 }
@@ -12551,8 +12585,8 @@ function runAscension(){
   // One Ankh per perch. Each rises from where an Ankh really left the board: the last N
   // exits, matched left to right so two never cross. Exits that share a cell start side by side.
   const perches=finalePerches().slice().sort((p,q)=>p[1]-q[1]), N=perches.length;
-  const ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
-  const exits=(ring?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
+  const swan=levelFinale.star==='swan', ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
+  const exits=(ring&&!swan?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
   const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
   const birds=perches.map(([tr,tc],i)=>{
     const [sr,sc]=exits[i]||[R-1,tc];                              // no exit recorded: rise from the bottom
@@ -12561,7 +12595,7 @@ function runAscension(){
     const portal=document.createElement('div'); portal.className='asc-portal'; if(ring)portal.style.display='none';
     // the Ankh with its halo (a small gold ellipse floating above it)
     const a=document.createElement('div'); a.className='asc-ankh';
-    a.innerHTML=levelFinale.star==='goose'?flyingGooseSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
+    a.innerHTML=levelFinale.star==='goose'?flyingGooseSVG(icon):swan?swanSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
     place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
     place(a,at(sr+0.6,sc+off,T0),CELL_SIZE*1.25*T0.k);
     wrap.appendChild(portal); wrap.appendChild(a);
@@ -13308,7 +13342,7 @@ function showGoalHelp(i){
   if(g.kind==='collect'){h=TXT('collectHelp')(g);diagram=HELP_DIAGRAMS.collect;}
   else if(g.kind==='plant'){h=TXT('plantHelp')(g.need); h={...h,title:paintWords(h.title),text:paintWords(h.text)};}
   else if(g.kind==='egg'){h=TXT('eggHelp')(g.need);}
-  else if(g.kind==='key'){h=TXT('keyHelp')(g.need);}
+  else if(g.kind==='key'){h=keyHelpText(g.need);}
   else if(g.kind==='crate'){h=TXT('crateHelp')(g.need);}
   else if(g.kind==='tire'){h=tireHelpText(g.need);}
   else if(g.kind==='shedeh'){h=TXT('shedehHelp')(g.need);}

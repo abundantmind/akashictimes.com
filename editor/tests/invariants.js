@@ -1820,6 +1820,30 @@ window.runInvariants = async function(){
         ok('day6 · six geese rise: no Ankh, no halo', up.length===6&&up.every(e=>e.querySelector('svg')&&!e.querySelector('.asc-halo')), up.length);
         removeAscension(); loadLevelData(j,2);
         ok('day6 · the next level gets rubber tires back', levelTires===''&&tireSVG(1,40)===rubber); }
+      // DAY 7 (2026-12-23): swans = Ankhs in a swan look, on water; one river with a yellow dam across it.
+      { const d7=await (await fetch('/editor/tests/fixtures/twelve-days-07.json',{cache:'no-cache'})).json();
+        const ankh=obsSVG(OBS_TYPES.find(o=>o.id==='key'),40), icon=keyIconSVG(40); loadLevelData(d7,7); const o7=serializeLevel();
+        ok('day7 · a re-save keeps the river, the dam, the swans, the water and the finale', JSON.stringify([o7.layers,o7.borders,o7.keys,o7.ground,o7.finale])===JSON.stringify([d7.layers,d7.borders,'swans','water',d7.finale]), [o7.borders,o7.keys,o7.ground]);
+        ok('day7 · the board and the goal both show a swan', /<path/.test(obsSVG(OBS_TYPES.find(o=>o.id==='key'),40))&&!/☥/.test(obsSVG(OBS_TYPES.find(o=>o.id==='key'),40)+keyIconSVG(40)));
+        const cards=ElementIntro.fresh().map(e=>e.id);
+        ok('day7 · no card says Ankh', !cards.includes('ankh'), cards);
+        ok('day7 · the goal help says swans', /Swans/.test(keyHelpText(7).title)&&!/ankh/i.test(keyHelpText(7).text));
+        ok('day7 · the cells are water', /ripple|svg/.test(document.body.style.getPropertyValue('--ground'))&&document.body.style.getPropertyValue('--ground-edge')===WATER_EDGE);
+        // the dam: jam every swan behind it, then empty the cell just past it again and again
+        const jam=()=>board.forEach((row,r)=>row.forEach((x,c)=>{ if(!x.active)return; x.pu=null; x.item=c===0&&r>0?'key':null; x.gem=x.item?null:(r*2+c)%4; }));
+        const drain=n=>{ for(let i=0;i<n;i++){ const x=board[1][1]; if(x.item==='key')through++; x.gem=null;x.pu=null;x.item=null; gravityWithMap(); } };
+        let through=0; jam(); drain(10);
+        ok('day7 · while the dam stands no swan passes it, and the inner spring runs', through===0&&board[1][0].item==='key'&&board[1][1].gem!==null, through);
+        board[1][0].wallE=null; through=0; drain(8);
+        ok('day7 · once it breaks the queue goes first: seven swans in the next seven places', through===7, through);
+        jam(); [1,2,3,4,5,6,7].forEach(r=>{board[r][0].item=null;board[r][0].gem=1;}); for(let i=0;i<3;i++){board[1][1].gem=null;gravityWithMap();}
+        ok('day7 · no hole is left where the two waters meet', board.every(row=>row.every(x=>!x.active||x.gem!==null||x.pu||x.item)));
+        runAscension(); const up=[...document.querySelectorAll('.asc-ankh')];
+        ok('day7 · seven swans rise: no Ankh, no halo', up.length===7&&up.every(e=>e.querySelector('svg')&&!/☥/.test(e.innerHTML)&&!e.querySelector('.asc-halo')), up.length);
+        removeAscension();
+        const pic=levelPictureSVG(d7).svg; loadLevelData(j,2);
+        ok('day7 · a preview is on water with swans, whatever is open', pic.includes(WATER)&&levelPictureSVG(d7).svg.includes(WATER)&&!/☥/.test(pic)&&levelKeys==='');
+        ok('day7 · the next level gets Ankhs and sand back', obsSVG(OBS_TYPES.find(o=>o.id==='key'),40)===ankh&&keyIconSVG(40)===icon&&!document.body.style.getPropertyValue('--ground')&&!('ground' in serializeLevel())); }
       // CHRISTMAS GEMS (2026-12-23): "gems":"christmas" is a look and nothing else.
       { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
         const six=()=>[0,1,2,3,4,5].map(i=>gemSVG(i,40).replace(/_\d+(?=["\)])/g,'')), plain=six();   // drop the per-copy ids
