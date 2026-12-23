@@ -12927,6 +12927,9 @@ function enterNativePlay(){
 // Shared board-scaling + mode-switch used by both normal levels and the entrance level.
 function beginPlaySession(){
   removeAscension();   // a fresh player run starts clean
+  // A win show still running (← Levels mid-reveal, then another level) belongs to the LAST run:
+  // cancel it, or its timer would end this one (found by the Day 5 bot, 2026-12-23).
+  if(_flyRevealing){ showGen++; _flyRevealing=false; flyLock=false; }
   enterNativePlay(); // must run inside the tap's user-gesture window
   fitPlayBoard();
 
