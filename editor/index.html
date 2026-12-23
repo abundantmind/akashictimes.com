@@ -3114,6 +3114,9 @@ const SFX = {
   // Pixabay "cartoon boing" #92413 (uploader freesound_community; Pixabay Content License):
   // the clip holds three boings (0.24s, 3.08s, 6.76s), each cut to 0.42s, 80ms fade, +13dB.
   tireHit(n)   { this.scatter('./sfx/tire-boing-' + n + '.mp3', 0.8, 3); },
+  // RING HIT (Day 5's gold rings) — metal, not rubber: the chain's clink for a polish, the goal
+  // bell when one is collected. Both files were already here.
+  ringHit(gone){ this.scatter(gone ? './sfx/goal-bell.mp3' : './sfx/chain-hit.mp3', 0.6, 3); },
   // WINDOW WARP — a gem leaving through a blue Exit for its orange Re-entry (Jed 2026-12-05).
   // Pixabay "teleport" #14639 (uploader freesound_community; Pixabay Content License): the
   // whole 0.52s clip (Jed's pick), 50ms fade, -6dB. At most 2 at once: a refill can stream
@@ -3286,6 +3289,13 @@ let levelFinale=null;
 // "tricolore" (Day 3's Eiffel Tower) paints it as the French flag: blue, white and red thirds.
 let levelPaint='';
 const LEVEL_PAINTS=['rose','tricolore'];   // anything else in a file = ordinary green
+// GOLD RINGS (Day 5): "tires":"rings" draws this level's tires as gold rings, black with tarnish
+// until each hit polishes them. LOOK AND WORDS ONLY: they fall, swap, take hits and stop a
+// Dragonfly exactly like tires, and the file still says 't'. '' = ordinary tires.
+let levelTires='';
+const LEVEL_TIRES=['rings'];
+const RING_HELP=n=>({title:'Collect '+n+' Gold Rings',
+  text:'Gold rings fall with the gems but never match. Swap one aside, match right next to it, or hit it with a power-up: each hit polishes off some tarnish, and a hit on a shining ring collects it. A Dragonfly stops at the first ring it hits.'});
 // TIP (Jed 2026-12-22, Day 1's snow): "tip": { "title", "text", "element" } is one card shown at
 // the start of EVERY play, last before the first move, for a level a newcomer could lose track
 // of. "element" (optional) borrows that element's picture; "word" is what to call it here. null = no tip. See element-intro.js.
@@ -3506,7 +3516,7 @@ function openEditor(){
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5899,7 +5909,7 @@ function renderObjectives(){
       row.appendChild(sel);
     }else{
       const lb=document.createElement('span');lb.className='olabel';
-      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?'Clear tires':k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
+      lb.textContent = k==='clover'?'Plant clover':k==='key'?'Collect Ankhs':k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':'Clear tires'):k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
       row.appendChild(lb);
     }
     // count (manual override — always editable)
@@ -6047,6 +6057,7 @@ function serializeLevel(){
   if(levelBanner)out.banner=levelBanner;      // the level's own win banner survives a re-save
   if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
   if(levelPaint)out.paint=levelPaint;         // ...and its clover colour
+  if(levelTires)out.tires=levelTires;         // ...and its tires' look
   if(levelTip)out.tip=levelTip;               // ...and its opening tip
   return out;
 }
@@ -6384,7 +6395,22 @@ function overlaySVG(obsId,size){
 // TIRE ART (Jed 2026-10-10): HP reads as how much of the tire is WHITE — 1 HP all black,
 // 2 HP white bottom half, 3 HP all white; every tire has a BLUE hub. A heavy dark outline
 // keeps the white ones readable on the sand cells (animation-contrast rule).
+// GOLD RING (Day 5's look for a tire): 3 HP all tarnish, 2 HP polished bottom half, 1 HP all gold.
+// The dark edge is drawn first, wider than the band, so gold still reads on the sand cells.
+function ringSVG(hp,s){
+  const h=s/2, cy=s*.57, R=s*.29, w=s*.135, tarn='#4a3b2c', gold='#f3b713';
+  const top=hp>=3?tarn:hp>=2?tarn:gold, bot=hp>=3?tarn:gold;
+  const arc=(sweep,c)=>`<path d="M ${h-R} ${cy} A ${R} ${R} 0 0 ${sweep} ${h+R} ${cy}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+  const shine=hp>=3?'':`<path d="M ${h-R*.72} ${cy+R*.70} A ${R} ${R} 0 0 0 ${h+R*.30} ${cy+R*.95}" fill="none" stroke="#fff3b8" stroke-width="${s*.035}" stroke-linecap="round"/>`;
+  const y=s*.05, g=s*.15;                                 // the stone: a cut diamond sitting on the band
+  return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">`
+    +`<circle cx="${h}" cy="${cy}" r="${R}" fill="none" stroke="#2a1a06" stroke-width="${w+s*.07}"/>`
+    +arc(1,top)+arc(0,bot)+shine
+    +`<path d="M ${h-g*.6} ${y} L ${h+g*.6} ${y} L ${h+g} ${y+g*.65} L ${h} ${y+g*1.75} L ${h-g} ${y+g*.65} Z" fill="${hp>1?'#8d99a3':'#dff6ff'}" stroke="#2a1a06" stroke-width="${s*.035}" stroke-linejoin="round"/>`
+    +`<path d="M ${h-g} ${y+g*.65} L ${h+g} ${y+g*.65} M ${h-g*.35} ${y+g*.65} L ${h} ${y+g*1.75} L ${h+g*.35} ${y+g*.65}" fill="none" stroke="${hp>1?'#5d6972':'#5fb4d8'}" stroke-width="${s*.02}"/></svg>`;
+}
 function tireSVG(hp,s){
+  if(levelTires==='rings')return ringSVG(hp,s);           // the level's look (never its rules)
   const h=s/2, R=s*.43, blk='#1b1b1f', wht='#f2f2f2';
   const top=hp>=3?wht:blk, bot=hp>=2?wht:blk;
   let tread='';                                           // 12 tread notches round the rim
@@ -7417,11 +7443,13 @@ function isTire(r,c){return isTireId(board[r][c].item);}
 // One hit off a tire: 3 → 2 → 1 → gone (the cell is then empty and gravity refills it).
 // Detonations (clearCell) and adjacent MATCHES (the resolver's splash) both land here.
 function damageTire(r,c){
-  SFX.tireHit({tire3:1,tire2:2,tire1:3}[board[r][c].item]||3);   // each hit its own boing (Jed 2026-12-05)
+  if(levelTires==='rings')SFX.ringHit(board[r][c].item==='tire1');
+  else SFX.tireHit({tire3:1,tire2:2,tire1:3}[board[r][c].item]||3);   // each hit its own boing (Jed 2026-12-05)
   const left=TIRE_DOWN[board[r][c].item];
   board[r][c].item=left;
   if(left)return;
-  if(window.spawnFragments)spawnFragments(r,c,0,'#1b1b1f');       // rubber bits fly off
+  ringExits.push([r,c]);                                            // a finale whose star is a ring rises from here
+  if(window.spawnFragments)spawnFragments(r,c,0,levelTires==='rings'?'#f3b713':'#1b1b1f');   // rubber (or gold) bits fly off
   if(playerMode){                                                   // gone = one off the 'clear tires' goal
     playerGoals.forEach(g=>{if(g.kind==='tire')g.have=Math.min(g.need,g.have+1);});
     updatePlayerHUD();
@@ -12133,6 +12161,7 @@ function loadLevelData(json,num){
   levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
   levelFinale=parseFinale(json.finale);
   levelPaint=LEVEL_PAINTS.includes(json.paint)?json.paint:'';   // unknown looks fall back to green
+  levelTires=LEVEL_TIRES.includes(json.tires)?json.tires:'';    // ...and to ordinary tires
   levelTip=(json.tip&&json.tip.title&&json.tip.text)?{title:String(json.tip.title),text:String(json.tip.text),...(json.tip.element?{element:String(json.tip.element)}:{}),...(json.tip.word?{word:String(json.tip.word)}:{})}:null;
   removeAscension();   // a new board never inherits the last one's perched Ankh
   // Populate the Multi-Stage list from the loaded spec, so re-opening a flyover level
@@ -12385,14 +12414,18 @@ function flyRevealThen(then){
 }
 
 let keyExits=[];   // [r,c] of each Ankh collected, in order — see collectExitedKeys
+let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see damageTire
+// "star" picks WHAT rises: left out = the haloed Ankh; "ring" = a shining gold ring (Day 5),
+// which starts where a ring was collected and needs no halo or portal of its own.
 // "finale":{"ascend":[row,col]} = one Ankh rises (Day 1). A list of them,
 // {"ascend":[[r,c],[r,c]]}, sends one Ankh to each perch (Day 2's pair of doves).
 // Kept in the file's own shape so a re-save is unchanged. Anything malformed = no finale.
 function parseFinale(f){
   const a=f&&f.ascend; if(!Array.isArray(a)||!a.length)return null;
   const pair=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(Number(v)));
-  if(pair(a))return {ascend:a.map(Number)};
-  return a.every(pair)?{ascend:a.map(p=>p.map(Number))}:null;
+  const star=f.star==='ring'?{star:'ring'}:{};                     // an unknown star = the Ankh
+  if(pair(a))return {ascend:a.map(Number),...star};
+  return a.every(pair)?{ascend:a.map(p=>p.map(Number)),...star}:null;
 }
 const finalePerches=()=>Array.isArray(levelFinale.ascend[0])?levelFinale.ascend:[levelFinale.ascend];
 // The haloed Ankh. It lives in #board-wrap, NOT #board (render() rebuilds #board's
@@ -12417,16 +12450,17 @@ function runAscension(){
   // One Ankh per perch. Each rises from where an Ankh really left the board: the last N
   // exits, matched left to right so two never cross. Exits that share a cell start side by side.
   const perches=finalePerches().slice().sort((p,q)=>p[1]-q[1]), N=perches.length;
-  const exits=keyExits.slice(-N).sort((p,q)=>p[1]-q[1]);
+  const ring=levelFinale.star==='ring';
+  const exits=(ring?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
   const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
   const birds=perches.map(([tr,tc],i)=>{
     const [sr,sc]=exits[i]||[R-1,tc];                              // no exit recorded: rise from the bottom
     const shared=exits.some((e,j)=>j!==i&&e[0]===sr&&e[1]===sc), off=shared?(i-(N-1)/2)*1.2:0;
     // the portal: a gold ring that opens at the perch to receive it
-    const portal=document.createElement('div'); portal.className='asc-portal';
+    const portal=document.createElement('div'); portal.className='asc-portal'; if(ring)portal.style.display='none';
     // the Ankh with its halo (a small gold ellipse floating above it)
     const a=document.createElement('div'); a.className='asc-ankh';
-    a.innerHTML='<div class="asc-halo"></div>'+keyIconSVG(icon);
+    a.innerHTML=ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
     place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
     place(a,at(sr+0.6,sc+off,T0),CELL_SIZE*1.25*T0.k);
     wrap.appendChild(portal); wrap.appendChild(a);
@@ -13056,14 +13090,14 @@ function updatePlayerHUD(){
     const remaining=Math.max(0,g.need-g.have);
     const isPu=g.kind==='detonate'||g.kind==='create';
     const icon=g.kind==='plant'?cloverIconSVG(48):g.kind==='egg'?eggIconSVG(48):g.kind==='key'?keyIconSVG(48):g.kind==='tire'?tireIconSVG(48):g.kind==='shedeh'?shedehJarSVG(48):g.kind==='fog'?fogIconSVG(48):g.kind==='honey'?honeyIconSVG(48):g.kind==='crate'?crateIconSVG(48):isPu?puSVG(goalPuIcon(g.pu),48):gemSVG(g.gemIdx,48);
-    goalEl.innerHTML='<div class="phud-cap">'+(g.kind==='collect'||g.kind==='key'||g.kind==='shedeh'?TXT('cap_collect'):g.kind==='egg'?TXT('cap_free'):(g.kind==='crate'||g.kind==='tire'||g.kind==='fog'||g.kind==='honey')?TXT('cap_clear'):g.kind==='detonate'?TXT('verb_fire'):g.kind==='create'?TXT('verb_make'):TXT('cap_plant'))+'</div>'+
+    goalEl.innerHTML='<div class="phud-cap">'+(g.kind==='collect'||g.kind==='key'||g.kind==='shedeh'||(g.kind==='tire'&&levelTires==='rings')?TXT('cap_collect'):g.kind==='egg'?TXT('cap_free'):(g.kind==='crate'||g.kind==='tire'||g.kind==='fog'||g.kind==='honey')?TXT('cap_clear'):g.kind==='detonate'?TXT('verb_fire'):g.kind==='create'?TXT('verb_make'):TXT('cap_plant'))+'</div>'+
       '<div class="phud-icon">'+icon+'</div>'+
       '<div class="phud-gcount">'+remaining+'</div>';
     return;
   }
   // Multi-goal (entrance) — one row per goal: verb, icon, remaining/✓, and a "?" help button.
   // Two-stage 'pu' goals show "Make" until the power-up exists, then flip to "Fire".
-  const VERBS={collect:TXT('verb_get'),create:TXT('verb_make'),detonate:TXT('verb_fire'),plant:TXT('verb_plant'),egg:TXT('verb_free'),key:TXT('verb_get'),crate:TXT('verb_clear'),tire:TXT('verb_clear'),shedeh:TXT('verb_get'),fog:TXT('verb_clear'),honey:TXT('verb_clear')};
+  const VERBS={collect:TXT('verb_get'),create:TXT('verb_make'),detonate:TXT('verb_fire'),plant:TXT('verb_plant'),egg:TXT('verb_free'),key:TXT('verb_get'),crate:TXT('verb_clear'),tire:TXT(levelTires==='rings'?'verb_get':'verb_clear'),shedeh:TXT('verb_get'),fog:TXT('verb_clear'),honey:TXT('verb_clear')};
   let html='<div class="phud-cap">'+TXT('goals_cap')+'</div>';
   playerGoals.forEach((g,i)=>{
     const done=goalDone(g);
@@ -13175,7 +13209,7 @@ function showGoalHelp(i){
   else if(g.kind==='egg'){h=TXT('eggHelp')(g.need);}
   else if(g.kind==='key'){h=TXT('keyHelp')(g.need);}
   else if(g.kind==='crate'){h=TXT('crateHelp')(g.need);}
-  else if(g.kind==='tire'){h=TXT('tireHelp')(g.need);}
+  else if(g.kind==='tire'){h=(levelTires==='rings'?RING_HELP:TXT('tireHelp'))(g.need);}
   else if(g.kind==='shedeh'){h=TXT('shedehHelp')(g.need);}
   else if(g.kind==='fog'){h=TXT('fogHelp')(g.need);}
   else if(g.kind==='honey'){h=TXT('honeyHelp')(g.need);}

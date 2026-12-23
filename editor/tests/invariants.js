@@ -1776,6 +1776,25 @@ window.runInvariants = async function(){
           levelFinale=null; flyRevealThen(()=>{ended++;});
           ok('finale · one screen with no finale: the win runs at once', ended===2&&!flyLock, ended);
         } finally { window.runAscension=_ra; playerMode=_p; endShowNow(); loadLevelData(j,2); } }
+      // DAY 5 (2026-12-23): tires drawn as gold rings, and rings (not Ankhs) rising at the win.
+      { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
+        const rubber=tireSVG(1,40); loadLevelData(d5,5); const o5=serializeLevel();
+        ok('day5 · a re-save keeps the rings, the gate, the Dragonfly and the finale', JSON.stringify([o5.layers,o5.props,o5.borders,o5.finale,o5.tires])===JSON.stringify([d5.layers,d5.props,d5.borders,d5.finale,'rings']), [o5.finale,o5.tires]);
+        ok('day5 · tires are drawn as rings, a different picture for each hit left', new Set([rubber,tireSVG(1,40),tireSVG(2,40),tireSVG(3,40)]).size===4);
+        const cards=ElementIntro.fresh().map(e=>e.id);
+        ok('day5 · no card calls them tires', !cards.includes('tire'), cards);
+        ok('day5 · the goal help says rings', /Gold Rings/.test(RING_HELP(5).title)&&!/tire/i.test(RING_HELP(5).text));
+        // THE TRAP: ring 3 shields its own gate; one column over, the same Dragonfly reaches it
+        ok('day5 · fired where it stands, the Dragonfly stops at the ring, short of the gate', board[2][8].pu==='rocket_v'&&dragonflyReach(2,8,'v').hi===4, dragonflyReach(2,8,'v'));
+        ok('day5 · one column over, it goes through the gate', dragonflyReach(2,7,'v').hi>4, dragonflyReach(2,7,'v'));
+        // a collected ring is remembered as the place its finale ring rises from
+        const n0=ringExits.length; damageTire(4,8); damageTire(4,8); const mid=ringExits.length; damageTire(4,8);
+        ok('day5 · only the third hit collects the ring, and its cell is remembered', mid===n0&&ringExits.length===n0+1&&String(ringExits[n0])==='4,8'&&!isTire(4,8), ringExits.slice(-1));
+        runAscension(); const up=[...document.querySelectorAll('.asc-ankh')];
+        ok('day5 · five rings rise: no Ankh, no halo', up.length===5&&up.every(e=>!/☥/.test(e.innerHTML)&&!e.querySelector('.asc-halo')), up.length);
+        removeAscension();
+        ok('finale · an unknown star falls back to the Ankh', JSON.stringify(parseFinale({ascend:[1,2],star:'goose'}))==='{"ascend":[1,2]}');
+        loadLevelData(j,2); ok('day5 · the next level gets rubber tires back', levelTires===''&&tireSVG(1,40)===rubber); }
       // DAY 1's TIP: last card on every play, kept by a re-save, never marked seen, gone on the next level.
       { const d1=await (await fetch('/editor/daily/day-01.json',{cache:'no-cache'})).json(); loadLevelData(d1,1);
         const f=ElementIntro.fresh(), last=f[f.length-1];

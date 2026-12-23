@@ -106,9 +106,15 @@
      art:()=>{ const cr=n=>tile(over(overlaySVG('crate'+n,T)));
        return stack(line([cr(1),cr(2),cr(3)],'match beside or blast'),
                     line([tile(gem(1)),cr(1),cr(2)],'one crack each')); }},
+    {id:'ring', title:'Gold Rings',                                  // tires wearing Day 5's look
+     text:'Gold rings fall with the gems but never match. Match next to one, or hit it with a power-up, to polish off some tarnish. A hit on a shining ring collects it.',
+     has:cd=>levelTires==='rings'&&/^tire/.test(cd.item||''), goals:[],
+     art:()=>{ const ri=n=>tile(ringSVG(n,Math.round(T*0.8)));
+       return stack(line([ri(3),ri(2),ri(1)],'match beside or blast'),
+                    line([ri(2),ri(1),tile(gem(1))],'one polish each')); }},
     {id:'tire', title:'Tires',
      text:'Tires roll with the gems but never match. Match next to one, or hit it with a power-up, to knock off a layer. A Dragonfly stops at the first tire it meets.',
-     has:cd=>/^tire/.test(cd.item||''), goals:['tire'],
+     has:cd=>levelTires!=='rings'&&/^tire/.test(cd.item||''), goals:['tire'],
      // Before ↓ after, like Crates: 3, 2 and 1-layer tires each take one hit — the
      // 1-layer tire is knocked away (a gem flows in), the 3 drops to 2, the 2 drops to 1.
      art:()=>{ const ti=n=>tile(tireSVG(n,Math.round(T*0.8)));
