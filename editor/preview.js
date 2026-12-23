@@ -24,9 +24,11 @@ let previewEnded=null;    // {id, won} — the store sheet reopens with "that wa
 // Returns {svg, w, h} or null (not a canonical level).
 function levelPictureSVG(json){
   if(!json||!json.layers||!json.board||!(json.board.rows>0)||!(json.board.cols>0)) return null;
-  const keep={board,flow,R,C};
+  const keep={board,flow,R,C,gems:levelGems,tires:levelTires};
   try{
     R=json.board.rows; C=json.board.cols;
+    levelGems=LEVEL_GEMS.includes(json.gems)?json.gems:'';         // THIS level's looks, not the open level's
+    levelTires=LEVEL_TIRES.includes(json.tires)?json.tires:'';
     loadCanonicalLayers(json);                                    // board[] + flow[] exactly as play would build them
     let pool=(json.gemTypes||[]).map(g=>GEMMAP[g]).filter(i=>i!=null);
     if(!pool.length) pool=[0,1,2,3,4];
@@ -72,7 +74,7 @@ function levelPictureSVG(json){
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'
       +defs+'<rect width="'+W+'" height="'+H+'" rx="12" fill="#1a1426"/>'+out+'</svg>';
     return {svg,w:W,h:H};
-  } finally { board=keep.board; flow=keep.flow; R=keep.R; C=keep.C; }
+  } finally { board=keep.board; flow=keep.flow; R=keep.R; C=keep.C; levelGems=keep.gems; levelTires=keep.tires; }
 }
 
 // The board art is written for HTML, where named entities like &infin; are fine; a

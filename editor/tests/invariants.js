@@ -1795,6 +1795,17 @@ window.runInvariants = async function(){
         removeAscension();
         ok('finale · an unknown star falls back to the Ankh', JSON.stringify(parseFinale({ascend:[1,2],star:'goose'}))==='{"ascend":[1,2]}');
         loadLevelData(j,2); ok('day5 · the next level gets rubber tires back', levelTires===''&&tireSVG(1,40)===rubber); }
+      // CHRISTMAS GEMS (2026-12-23): "gems":"christmas" is a look and nothing else.
+      { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
+        const six=()=>[0,1,2,3,4,5].map(i=>gemSVG(i,40).replace(/_\d+(?=["\)])/g,'')), plain=six();   // drop the per-copy ids
+        loadLevelData({...d5,gems:'christmas'},5); const xmas=six(), o=serializeLevel();
+        ok('xmas · six gems, six new pictures', new Set([...plain,...xmas]).size===12);
+        ok('xmas · a re-save keeps the look, and the palette is still colours', o.gems==='christmas'&&JSON.stringify(o.gemTypes)===JSON.stringify(d5.gemTypes), [o.gems,o.gemTypes]);
+        levelPictureSVG(d5); ok('xmas · drawing another level\'s preview leaves this one Christmassy', levelGems==='christmas'&&levelTires==='rings');
+        const pic=levelPictureSVG({...d5,gems:'christmas'}).svg; loadLevelData(j,2);
+        ok('xmas · a preview wears its own level\'s look, whatever is open', pic.includes(xmas[0].replace(/^<svg[^>]*>|<\/svg>$/g,''))||pic.includes(xmas[2].replace(/^<svg[^>]*>|<\/svg>$/g,'')));
+        ok('xmas · the next level gets ordinary gems back', levelGems===''&&JSON.stringify(six())===JSON.stringify(plain));
+        loadLevelData({...d5,gems:'halloween'},5); ok('xmas · an unknown look is ignored', levelGems===''&&!('gems' in serializeLevel())); loadLevelData(j,2); }
       // DAY 1's TIP: last card on every play, kept by a re-save, never marked seen, gone on the next level.
       { const d1=await (await fetch('/editor/daily/day-01.json',{cache:'no-cache'})).json(); loadLevelData(d1,1);
         const f=ElementIntro.fresh(), last=f[f.length-1];
