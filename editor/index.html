@@ -73,13 +73,12 @@ body.font-lg{--base-font:20px;}
 /* ── HOME ── */
 #home{display:flex;flex-direction:column;flex:1;}
 #topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:#0a0810;border-bottom:0.5px solid #1e1830;flex-shrink:0;}
-#topbar .brand{display:flex;align-items:baseline;gap:10px;}
-#topbar .wordmark{font-size:var(--fz-xl);font-weight:500;color:#c792ea;letter-spacing:-0.01em;}
 /* Brand is a click-through to the landing page (both home + play top bars). */
 .brand{cursor:pointer;user-select:none;border-radius:6px;outline:none;}
-.brand:hover .wordmark,.brand:focus-visible .wordmark{color:#d8a8ff;}
+.brand{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;}  /* a finger-sized target */
+.home-ico{width:24px;height:24px;fill:none;stroke:#c792ea;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.brand:hover .home-ico,.brand:focus-visible .home-ico{stroke:#d8a8ff;}
 .brand:focus-visible{box-shadow:0 0 0 2px #6a4aaa;}
-#topbar .edition{font-size:var(--fz-sm);color:#554470;letter-spacing:0.12em;text-transform:uppercase;}
 #topbar .nav{display:flex;align-items:center;gap:6px;}
 .navbtn{font-size:var(--fz-ui);padding:5px 12px;border:0.5px solid transparent;border-radius:4px;background:transparent;color:#887a9a;cursor:pointer;font-family:var(--font-sans);letter-spacing:0.03em;}
 .navbtn:hover{color:#c792ea;background:#1a1030;}
@@ -687,8 +686,6 @@ body.level-readonly #objlist :is(input,select){border-color:transparent;backgrou
 #player{display:none;flex-direction:column;flex:1;background:#0d0a14;min-height:600px;}
 #player.active{display:flex;}
 #ptopbar{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;background:#0a0810;border-bottom:0.5px solid #1e1830;flex-shrink:0;}
-#ptopbar .wordmark{font-size:var(--fz-xl);font-weight:500;color:#c792ea;letter-spacing:-0.01em;}
-#ptopbar .edition{font-size:var(--fz-sm);color:#554470;letter-spacing:0.12em;text-transform:uppercase;margin-left:8px;}
 .pback{font-size:var(--fz-ui);padding:5px 12px;border:0.5px solid #3d2060;border-radius:4px;background:transparent;color:#c792ea;cursor:pointer;font-family:var(--font-sans);}
 .pback:hover{background:#1a1030;}
 #pbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;}
@@ -1075,12 +1072,12 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
 <div id="home">
   <div id="topbar">
     <!-- Brand = click-through to the landing page (Jed 2026-08-13), the universal
-         top-left "escape hatch" home. -->
-    <div class="brand" role="link" tabindex="0" title="Back to landing"
+         top-left "escape hatch" home. A home icon since 2026-12-23 (Jed: the
+         spelled-out "AkashicSwaps Level Editor" was "extremely lengthy and wordy"). -->
+    <div class="brand" role="link" tabindex="0" title="Akashic Swaps home page" aria-label="Akashic Swaps home page"
          onclick="location.href='/'"
          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='/';}">
-      <span class="wordmark">AkashicSwaps</span>
-      <span class="edition">Level Editor</span>
+      <svg class="home-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5.5h4V20"/></svg>
     </div>
     <div class="nav">
       <button class="navbtn active" data-i18n="nav_home">Home</button>
@@ -1507,9 +1504,9 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
 <!-- PLAYER (bundle select + level grid; gameplay reuses #editor board in Play mode) -->
 <div id="player">
   <div id="ptopbar">
-    <div class="brand" role="link" tabindex="0" title="Back to landing"
+    <div class="brand" role="link" tabindex="0" title="Akashic Swaps home page" aria-label="Akashic Swaps home page"
          onclick="location.href='/'"
-         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='/';}"><span class="wordmark">AkashicSwaps</span><span class="edition">Play</span></div>
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='/';}"><svg class="home-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5.5h4V20"/></svg></div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button class="pback" id="pback-top" data-i18n="pback_bundles" onclick="navBack()" style="display:none;">← Bundles</button>
       <button class="navbtn" data-i18n="nav_board" onclick="openLeaderboard()">Leaderboard</button>
@@ -1753,7 +1750,7 @@ en:{
   explore_sub:'Play your bundles and chase stars.',
   poss_bundles:n=>n+'’s Bundles', bundles_generic:'Your Bundles',
   back_landing:'← Back to landing',
-  edition_editor:'Level Editor',edition_market:'Match 3 Marketplace',
+  
   nav_about:'About',settings:'Settings',language:'Language',profile_anon:'Not signed in',profile_signed:'Signed in',
   settings_title:'Settings',settings_sub:'Your name and preferences.',settings_name:'Display name',
   settings_name_hint:'This is how you appear in greetings and on leaderboards. Leave blank to use your generated name.',
@@ -1912,7 +1909,7 @@ ko:{
   explore_sub:'번들을 플레이하고 별을 모으세요.',
   poss_bundles:n=>n+'님의 번들', bundles_generic:'내 번들',
   back_landing:'← 랜딩으로 돌아가기',
-  edition_editor:'레벨 에디터',edition_market:'매치 3 마켓플레이스',
+  
   nav_about:'소개',settings:'설정',language:'언어',profile_anon:'로그인 안 됨',profile_signed:'로그인됨',
   settings_title:'설정',settings_sub:'이름과 환경 설정.',settings_name:'표시 이름',
   settings_name_hint:'인사말과 리더보드에 표시되는 이름입니다. 비워 두면 자동 생성된 이름이 사용됩니다.',
@@ -2073,7 +2070,7 @@ es:{
   explore_sub:'Juega tus paquetes y consigue estrellas.',
   poss_bundles:n=>'Paquetes de '+n, bundles_generic:'Tus paquetes',
   back_landing:'← Volver al inicio',
-  edition_editor:'Editor de Niveles',edition_market:'Mercado Match 3',
+  
   nav_about:'Acerca de',settings:'Ajustes',language:'Idioma',profile_anon:'Sin sesión',profile_signed:'Sesión iniciada',
   settings_title:'Ajustes',settings_sub:'Tu nombre y preferencias.',settings_name:'Nombre visible',
   settings_name_hint:'Así apareces en los saludos y en las clasificaciones. Déjalo en blanco para usar tu nombre generado.',
@@ -2240,13 +2237,8 @@ function applyLang(){
   // language pickers: refresh current-code label + active-row highlight
   refreshLangPickers();
   if(typeof updateHome==='function')updateHome(); // personalized greeting + bundle labels are dynamic, not data-i18n
-  if(typeof applyEdition==='function')applyEdition(); // edition subtitle is path-driven, not data-i18n
   if(typeof updateProfile==='function')updateProfile(); // profile name + active-language highlight
 }
-// The topbar edition subtitle reflects WHO the visitor is (Jed 2026-08-13):
-// Architect path → "Level Editor"; everyone else → "Match 3 Marketplace".
-function editionText(){ return isArchitect()?TXT('edition_editor'):TXT('edition_market'); }
-function applyEdition(){ document.querySelectorAll('.edition').forEach(e=>e.textContent=editionText()); }
 
 // ── Profile menu + Settings (Jed 2026-08-13) ─────────────────────────────────
 // Profile replaces the language picker (language now lives inside it). Settings
@@ -2296,7 +2288,6 @@ function resetNameToHandle(){ const inp=document.getElementById('settings-name')
 function refreshIdentityUI(){
   if(typeof updateHome==='function')updateHome();
   if(typeof updateProfile==='function')updateProfile();
-  if(typeof applyEdition==='function')applyEdition();
   const p=document.getElementById('products'); if(p&&p.classList.contains('open')&&typeof renderProductsList==='function'&&!productsView)renderProductsList();
 }
 
@@ -12000,7 +11991,7 @@ function playerBack(){clearChoosing();renderBundles();}
 // ── BACK NAVIGATION ─────────────────────────────────────────────────────────
 // Jed 2026-08-26: "at every step, every human UX choice, need to go one step
 // backwards." Previously the bundles screen hid the back button entirely, so the
-// only way out was the wordmark — which jumps to the landing page, a whole
+// only way out was the top-left home link — which jumps to the landing page, a whole
 // journey rather than one step. Esc did nothing anywhere.
 //
 // ONE definition of "one step back", shared by the ← button and the Esc key, so
