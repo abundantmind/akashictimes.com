@@ -132,7 +132,8 @@ and exact-dup detection work.
    can move lets that piece in first, and makes a new gem only when nothing is waiting. A barrier on that seam
    shuts the neighbour off, so a dammed spring runs as usual.
    **Looks for one level (never rules):** `"keys":"swans"` draws Ankhs as swans (the file still says `k`),
-   `"ground":"water"` draws the cells as water, `finale.star:"swan"` sends up swans. Left out = ordinary.
+   `"ground":"water"` draws the cells as water, `finale.star:"swan"` sends up swans.
+   `"zeers":"cows"` draws Zeers as cows and jars as pails of milk; `finale.star:"maid"` sends up milkmaids. Left out = ordinary.
 
 3. **`seeding`** is `"random"`, or `"pattern"` when any gem cell carries a pattern number
    (`props.contents.R#C#.pat`). The adversarial color policy (Painter Layer Model meta) is a

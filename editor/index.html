@@ -3112,6 +3112,10 @@ const SFX = {
   // bell when one is collected. Both files were already here.
   ringHit(gone){ this.scatter(gone ? './sfx/goal-bell.mp3' : './sfx/chain-hit.mp3', 0.6, 3); },
   // EGG HIT (Day 6's goose eggs) — the shell cracks, then the goal bell when it is collected.
+  // COWS (Day 8): a cowbell when she wakes, a squirt of milk per pail. Both made here from scratch
+  // (synthesised, no licence needed): fable-bundle-kit/cow_sounds.py.
+  cowBell()   { this.scatter('./sfx/cow-bell.mp3', 0.6, 4); },
+  milkSquirt(){ this.scatter('./sfx/milk-squirt.mp3', 0.7, 4); },
   eggHit(gone) { this.scatter(gone ? './sfx/goal-bell.mp3' : './sfx/natron-crack.mp3', 0.6, 3); },
   // WINDOW WARP — a gem leaving through a blue Exit for its orange Re-entry (Jed 2026-12-05).
   // Pixabay "teleport" #14639 (uploader freesound_community; Pixabay Content License): the
@@ -3298,6 +3302,13 @@ const LEVEL_GEMS=['christmas'];
 // "ground":"water" its cells as rippling water. LOOK AND WORDS ONLY: a swan falls, swaps and leaves
 // the board exactly like an Ankh, and the file still says 'k'. '' = ordinary Ankhs, ordinary sand.
 let levelKeys='';
+// COWS (Day 8's Eight Maids a-Milking): "zeers":"cows" draws this level's Zeers as cows and their jars
+// as pails of milk (zeer-art.js). LOOK, WORDS AND SOUND ONLY: a cow opens and empties exactly like a Zeer.
+let levelZeers='';
+const LEVEL_ZEERS=['cows'];
+const COW_HELP=n=>({title:'Collect '+n+' Pails of Milk',
+  text:'The cows are asleep. The first match or blast that touches a cow only wakes her. After that, every matched gem beside her gives a pail, and so does every part of her stall that a blast crosses. One blast can wake or milk every cow in its path.'});
+const shedehHelpText=n=>(levelZeers==='cows'?COW_HELP:TXT('shedehHelp'))(n);
 const LEVEL_KEYS=['swans'];
 let levelGround='';
 const LEVEL_GROUNDS=['water'];
@@ -3540,9 +3551,9 @@ function openEditor(){
   fitEditorBoard(); // scale the grid to fill the viewport (device-independent)
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
-  levelGems='';levelTires='';levelKeys='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
+  levelGems='';levelTires='';levelKeys='';levelZeers='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';levelZeers='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5979,7 +5990,7 @@ function renderObjectives(){
       row.appendChild(sel);
     }else{
       const lb=document.createElement('span');lb.className='olabel';
-      lb.textContent = k==='clover'?'Plant clover':k==='key'?(levelKeys==='swans'?'Bring swans home':'Collect Ankhs'):k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':'Clear tires'):k==='shedeh'?'Collect Shedeh':k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
+      lb.textContent = k==='clover'?'Plant clover':k==='key'?(levelKeys==='swans'?'Bring swans home':'Collect Ankhs'):k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':'Clear tires'):k==='shedeh'?(levelZeers==='cows'?'Milk the cows':'Collect Shedeh'):k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
       row.appendChild(lb);
     }
     // count (manual override — always editable)
@@ -6128,6 +6139,7 @@ function serializeLevel(){
   if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
   if(levelPaint)out.paint=levelPaint;         // ...and its clover colour
   if(levelTires)out.tires=levelTires;         // ...and its tires' look
+  if(levelZeers)out.zeers=levelZeers;         // ...its Zeers' look
   if(levelKeys)out.keys=levelKeys;            // ...its Ankhs' look, and its ground's
   if(levelGround)out.ground=levelGround;
   if(levelGems)out.gems=levelGems;            // ...and its gems' look
@@ -7525,20 +7537,20 @@ function zeerHit(ar,ac,pts,phaseSet){
   const ak=ar+','+ac;
   if(!z.open){
     z.open=true;
-    if(window.SFX)SFX.zeerDoor();   // the doors swing open (Jed 2026-12-05)
+    if(window.SFX)levelZeers==='cows'?SFX.cowBell():SFX.zeerDoor();   // the doors swing open (Jed 2026-12-05)
     if(phaseSet)(phaseSet.zeerOpened||(phaseSet.zeerOpened=new Set())).add(ak);
     return 0;
   }
   if(phaseSet&&phaseSet.zeerOpened&&phaseSet.zeerOpened.has(ak))return 0;   // opened by this very event
   const take=Math.min(pts,z.jars);
   z.jars-=take;
-  for(let i=0;i<take;i++) if(window.SFX)SFX.shedehJar();   // one smash per jar, overlapping (Jed 2026-12-05)
-  for(let i=0;i<take;i++) if(window.spawnFragments)spawnFragments(ar+(i%2),ac+((i>>1)%2),0,'#a0102e'); // pomegranate splash off the cooler
+  for(let i=0;i<take;i++) if(window.SFX)levelZeers==='cows'?SFX.milkSquirt():SFX.shedehJar();   // one smash per jar, overlapping (Jed 2026-12-05)
+  for(let i=0;i<take;i++) if(window.spawnFragments)spawnFragments(ar+(i%2),ac+((i>>1)%2),0,levelZeers==='cows'?'#ffffff':'#a0102e'); // pomegranate splash off the cooler
   if(take&&playerMode){
     playerGoals.forEach(g=>{if(g.kind==='shedeh')g.have=Math.min(g.need,g.have+take);});
     updatePlayerHUD();
   }
-  if(z.jars<=0)removeZeer(ar,ac);   // empty → four open cells; the refill pours gems in
+  if(z.jars<=0){ zeerExits.push([ar+.5,ac+.5]); removeZeer(ar,ac); }   // empty → four open cells; the refill pours gems in
   return take;
 }
 // TIRES — an item that steps DOWN one id per detonation hit; null = gone (cell cleared).
@@ -12293,6 +12305,7 @@ function loadLevelData(json,num){
   levelFinale=parseFinale(json.finale);
   levelPaint=LEVEL_PAINTS.includes(json.paint)?json.paint:'';   // unknown looks fall back to green
   levelTires=LEVEL_TIRES.includes(json.tires)?json.tires:'';    // ...and to ordinary tires
+  levelZeers=LEVEL_ZEERS.includes(json.zeers)?json.zeers:'';    // ...to ordinary Zeers
   levelKeys=LEVEL_KEYS.includes(json.keys)?json.keys:'';        // ...to ordinary Ankhs on ordinary sand
   setLevelGround(json.ground);
   levelGems=LEVEL_GEMS.includes(json.gems)?json.gems:'';        // ...and to ordinary gems
@@ -12548,6 +12561,7 @@ function flyRevealThen(then){
 }
 
 let keyExits=[];   // [r,c] of each Ankh collected, in order — see collectExitedKeys
+let zeerExits=[];  // the middle of each Zeer emptied, in order: Day 8's maids rise from their cows
 let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see damageTire
 // "star" picks WHAT rises: left out = the haloed Ankh; "goose" = a flying goose (Day 6), hatched
 // where an egg was collected; "swan" = a swan (Day 7), from where she left the river; "ring" = a shining gold ring (Day 5),
@@ -12558,7 +12572,7 @@ let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see dam
 function parseFinale(f){
   const a=f&&f.ascend; if(!Array.isArray(a)||!a.length)return null;
   const pair=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(Number(v)));
-  const star=['ring','goose','swan'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
+  const star=['ring','goose','swan','maid'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
   if(pair(a))return {ascend:a.map(Number),...star};
   return a.every(pair)?{ascend:a.map(p=>p.map(Number)),...star}:null;
 }
@@ -12585,8 +12599,8 @@ function runAscension(){
   // One Ankh per perch. Each rises from where an Ankh really left the board: the last N
   // exits, matched left to right so two never cross. Exits that share a cell start side by side.
   const perches=finalePerches().slice().sort((p,q)=>p[1]-q[1]), N=perches.length;
-  const swan=levelFinale.star==='swan', ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
-  const exits=(ring&&!swan?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
+  const swan=levelFinale.star==='swan', maid=levelFinale.star==='maid', ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
+  const exits=(maid?zeerExits:ring&&!swan?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
   const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
   const birds=perches.map(([tr,tc],i)=>{
     const [sr,sc]=exits[i]||[R-1,tc];                              // no exit recorded: rise from the bottom
@@ -12595,7 +12609,7 @@ function runAscension(){
     const portal=document.createElement('div'); portal.className='asc-portal'; if(ring)portal.style.display='none';
     // the Ankh with its halo (a small gold ellipse floating above it)
     const a=document.createElement('div'); a.className='asc-ankh';
-    a.innerHTML=levelFinale.star==='goose'?flyingGooseSVG(icon):swan?swanSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
+    a.innerHTML=levelFinale.star==='goose'?flyingGooseSVG(icon):swan?swanSVG(icon):maid?maidSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
     place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
     place(a,at(sr+0.6,sc+off,T0),CELL_SIZE*1.25*T0.k);
     wrap.appendChild(portal); wrap.appendChild(a);
@@ -13345,7 +13359,7 @@ function showGoalHelp(i){
   else if(g.kind==='key'){h=keyHelpText(g.need);}
   else if(g.kind==='crate'){h=TXT('crateHelp')(g.need);}
   else if(g.kind==='tire'){h=tireHelpText(g.need);}
-  else if(g.kind==='shedeh'){h=TXT('shedehHelp')(g.need);}
+  else if(g.kind==='shedeh'){h=shedehHelpText(g.need);}
   else if(g.kind==='fog'){h=TXT('fogHelp')(g.need);}
   else if(g.kind==='honey'){h=TXT('honeyHelp')(g.need);}
   else if(g.kind==='detonate'){h=TXT('det')[g.pu];}

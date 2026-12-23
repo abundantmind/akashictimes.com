@@ -1844,6 +1844,28 @@ window.runInvariants = async function(){
         const pic=levelPictureSVG(d7).svg; loadLevelData(j,2);
         ok('day7 · a preview is on water with swans, whatever is open', pic.includes(WATER)&&levelPictureSVG(d7).svg.includes(WATER)&&!/☥/.test(pic)&&levelKeys==='');
         ok('day7 · the next level gets Ankhs and sand back', obsSVG(OBS_TYPES.find(o=>o.id==='key'),40)===ankh&&keyIconSVG(40)===icon&&!document.body.style.getPropertyValue('--ground')&&!('ground' in serializeLevel())); }
+      // DAY 8 (2026-12-23): cows = Shedeh Zeers in a cow look; one blast down a file wakes or milks all four.
+      { const d8=await (await fetch('/editor/tests/fixtures/twelve-days-08.json',{cache:'no-cache'})).json();
+        const zeer=zeerSVG({doors:'shut',jars:8},40), jar=shedehJarSVG(40); loadLevelData(d8,8); const o8=serializeLevel();
+        ok('day8 · a re-save keeps the barn, the cows and the finale', JSON.stringify([o8.layers,o8.props,o8.zeers,o8.finale])===JSON.stringify([d8.layers,d8.props,'cows',d8.finale]), [o8.props,o8.zeers]);
+        ok('day8 · the goal is every pail on the board', boardCounts().shedeh===64&&d8.objectives[0].count===64, boardCounts().shedeh);
+        ok('day8 · asleep, awake and part-milked are three pictures, none a Zeer', new Set([zeer,zeerSVG({doors:'shut',jars:8},40),zeerSVG({doors:'open',jars:8},40),zeerSVG({doors:'open',jars:3},40)]).size===4&&shedehJarSVG(40)!==jar);
+        const cards=ElementIntro.fresh().map(e=>e.id);
+        ok('day8 · no card says Zeer', !cards.includes('zeer'), cards);
+        ok('day8 · the goal help says milk', /Milk/.test(shedehHelpText(64).title)&&!/zeer|shedeh/i.test(shedehHelpText(64).title+shedehHelpText(64).text));
+        // THE TRICK, in the engine's own words: a file's worth of cells, hit once and then again
+        const file=[3,5,7,9].map(r=>board[r][1].zeer), before=zeerExits.length;
+        const blast=()=>{ const ph=new Set(); dragonflyCells(0,1,'v').forEach(([r,c])=>{ const a=zeerAnchor(r,c); if(a)zeerHit(a[0],a[1],1,ph); }); };
+        blast(); ok('day8 · a blast down a sleeping file wakes all four and gives no milk', file.every(z=>z.open&&z.jars===8), file.map(z=>z.jars));
+        blast(); ok('day8 · the next one takes two pails from each', file.every(z=>z.jars===6), file.map(z=>z.jars));
+        blast(); blast(); blast();
+        ok('day8 · milked dry, all four leave and their stalls open', [3,4,5,6,7,8,9,10].every(r=>!isZeer(r,1)&&!isZeer(r,2))&&isZeer(3,4)&&zeerExits.length===before+4, zeerExits.length-before);
+        runAscension(); const up=[...document.querySelectorAll('.asc-ankh')];
+        ok('day8 · eight maids rise: no Ankh, no halo', up.length===8&&up.every(e=>e.querySelector('svg')&&!/☥/.test(e.innerHTML)&&!e.querySelector('.asc-halo')), up.length);
+        removeAscension(); for(const f of ['cow-bell','milk-squirt'])ok('day8 · the '+f+' sound is there', (await fetch('/editor/sfx/'+f+'.mp3',{method:'HEAD'})).ok);
+        loadLevelData(j,2); const pic=levelPictureSVG(d8).svg;
+        ok('day8 · a preview shows cows, whatever is open, and leaves the open level alone', pic!==levelPictureSVG({...d8,zeers:undefined}).svg&&levelZeers==='');
+        ok('day8 · the next level gets ordinary Zeers back', zeerSVG({doors:'shut',jars:8},40)===zeer&&shedehJarSVG(40)===jar&&!('zeers' in serializeLevel())); }
       // CHRISTMAS GEMS (2026-12-23): "gems":"christmas" is a look and nothing else.
       { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
         const six=()=>[0,1,2,3,4,5].map(i=>gemSVG(i,40).replace(/_\d+(?=["\)])/g,'')), plain=six();   // drop the per-copy ids

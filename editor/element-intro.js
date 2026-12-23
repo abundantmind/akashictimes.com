@@ -209,11 +209,17 @@
          +'<span style="position:absolute;left:70%;top:52%;width:7px;height:7px;border-radius:50%;background:#fff2c4;opacity:.7"></span></span>';
        return stack(line([H(),tile(gem(1)),tile(gem(3))],'a move that lifts no honey'),
                     line([pool2,tile(gem(3))],'honey oozes')); }},
+    {id:'cow', title:'Maids a-Milking',                               // Day 8: Zeers drawn as cows
+     text:'The first match or blast that touches a sleeping cow only wakes her. After that, every matched gem beside her gives a pail of milk. A blast crossing her stall gives more, and it reaches every cow in its path.',
+     has:cd=>levelZeers==='cows'&&cd.obs==='zeer', goals:[],
+     art:()=>{ const Z=(doors,jars,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
+         +'<span class="ei-zeer">'+cowSVG({doors,jars},76)+'</span><span class="ei-colcap">'+cap+'</span></span>';
+       return row(Z('shut',4,'match beside'),arrow,Z('open',4,'she wakes'),arrow,Z('open',2,'milk her')); }},
     {id:'zeer', title:'Shedeh Zeer',
      // Copy matches the in-game Shedeh goal help: jars go per matched gem touching the Zeer
      // (and per Zeer cell a power-up hits), and an empty Zeer opens its space to the flow.
      text:'A clay cooler with 8 jars of Shedeh. The first match beside it opens the doors. After that, every matched gem touching it, or power-up hit, takes out a jar. Empty it and gems flow into its space.',
-     has:cd=>cd.obs==='zeer', goals:['shedeh'],
+     has:cd=>levelZeers!=='cows'&&cd.obs==='zeer', goals:['shedeh'],
      // Three frames, like the Generators card: doors shut (8 jars) → the first match opens
      // them → later matches have taken jars out (5 left). Same zeerSVG the board draws.
      art:()=>{ const Z=(doors,jars,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
