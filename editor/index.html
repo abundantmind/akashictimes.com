@@ -967,8 +967,9 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
    row of identical fades into a wave travelling downstream. */
 @keyframes flowpulse{
   0%{opacity:0;transform:scale(.72);}
-  28%{opacity:1;transform:scale(1);}
-  62%{opacity:1;transform:scale(1);}
+  /* half-strength at its brightest (Jed 2026-12-23: full strength was "overwhelming") */
+  28%{opacity:.5;transform:scale(1);}
+  62%{opacity:.5;transform:scale(1);}
   100%{opacity:0;transform:scale(1.04);}
 }
 
