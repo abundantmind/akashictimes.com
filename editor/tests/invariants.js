@@ -366,7 +366,10 @@ window.runInvariants = async function(){
           for(const f of files){
             let j; try{ j=await (await fetch(base+encodeURI(dir)+f,{cache:'no-cache'})).json(); }catch(e){ bad.push(f+': unreadable'); continue; }
             try{ loadLevelData(j,1); }catch(e){ bad.push(f+': load failed'); continue; }
-            const empty=drainAndRefill();
+            // ISLANDS (2026-12-23): two of the 12 Days keep pieces where no gem can ever reach, on purpose: Day 10's
+            // lords (rows 0-2) and Day 12's drum stands (rows 0-2 and 10-12). Named one by one: anything else still fails.
+            const isle=dir!=='Twelve-Days/'?null:f==='level-010.json'?/^R[0-2]C/:f==='level-012.json'?/^R([0-2]|1[0-2])C/:null;
+            const empty=drainAndRefill().filter(k=>!(isle&&isle.test(k)));
             if(empty.length) bad.push(f+': '+empty.slice(0,6).join(' '));
           }
           ok(`bundle ${orient}/${dir.replace(/\/$/,'')} · flow leaves no cell empty (${files.length} levels)`, bad.length===0, bad.slice(0,6));
@@ -1866,6 +1869,50 @@ window.runInvariants = async function(){
         loadLevelData(j,2); const pic=levelPictureSVG(d8).svg;
         ok('day8 · a preview shows cows, whatever is open, and leaves the open level alone', pic!==levelPictureSVG({...d8,zeers:undefined}).svg&&levelZeers==='');
         ok('day8 · the next level gets ordinary Zeers back', zeerSVG({doors:'shut',jars:8},40)===zeer&&shedehJarSVG(40)===jar&&!('zeers' in serializeLevel())); }
+      // DAYS 9 TO 12 (2026-12-23): ladies, lords, pipers, drums. Looks only, and each day's trick in the engine's own terms.
+      { const day=async n=>(await fetch('/editor/tests/fixtures/twelve-days-'+String(n).padStart(2,'0')+'.json',{cache:'no-cache'})).json();
+        const d9=await day(9), d10=await day(10), d11=await day(11), d12=await day(12), LOOKS=['keys','hoppers','paint','tires','gems'];
+        const ankh=obsSVG(OBS_BYID.key,40), hop=puSVG('helicopter',40), tire=tireSVG(2,40), clv=cloverIconSVG(40);
+        const same=(n,d)=>{ loadLevelData(d,n); const o=serializeLevel(), k=x=>JSON.stringify([x.layers,x.props,x.borders,x.objectives,x.finale,LOOKS.map(l=>x[l]||'')]);
+          ok('day'+n+' · a re-save changes nothing', k(o)===k(d)); ok('day'+n+' · taller than wide, so a phone stays upright', R>C, [R,C]); };
+        const cardsInPlay=d=>{ playerGoals=d.objectives.map(o=>({kind:o.type==='plant'?'plant':o.item||o.obstacle||o.type,need:1,have:0})); const c=ElementIntro.present().map(e=>e.id); playerGoals=[]; return c; };
+        const rises=(n,want,has)=>{ runAscension(); const up=[...document.querySelectorAll('.asc-ankh')];
+          ok('day'+n+' · '+want+' rise at the win: no Ankh, no halo', up.length===want&&up.every(e=>e.innerHTML.includes('<svg')&&!/☥/.test(e.innerHTML)&&!e.querySelector('.asc-halo'))&&(!has||up[0].innerHTML.includes(has)), up.length); removeAscension(); };
+        // Day 9: the wall is shut everywhere, her own lane never lets her out, and the lane beside her does
+        same(9,d9); const downTo=(r,c)=>{ for(;;){ const [a,b]=FLOW_VEC[flow[r][c]]; if(r+a<0||r+a>=R)return 'out'; if(wallBetween(r,c,r+a,c+b))return 'wall'; r+=a; c+=b; } };
+        const L=[]; board.forEach((row,r)=>row.forEach((x,c)=>{ if(x.item==='key')L.push([r,c]); }));
+        ok('day9 · nine ladies, each in a lane that ends at the wall', L.length===9&&L.every(([r,c])=>downTo(r,c)==='wall'), L.length);
+        ok('day9 · one step sideways and she is at the open end', L.every(([r,c])=>[c-1,c+1].filter(x=>x>=0&&x<C).every(x=>downTo(r,x)==='out'&&[-1,R].includes(r+FLOW_VEC[flow[r][x]][0]))));
+        ok('day9 · the wall never breaks', board[4].every(x=>x.wallS==='unbreakable'));
+        ok('day9 · her card, not the Ankh card, even with the goal live', cardsInPlay(d9).includes('lady')&&!cardsInPlay(d9).includes('ankh'), cardsInPlay(d9));
+        ok('day9 · she is no Ankh, and the help says ladies', obsSVG(OBS_BYID.key,40)!==ankh&&/Ladies/.test(keyHelpText(9).title)&&!/ankh/i.test(keyHelpText(9).text)); rises(9,9);
+        // Day 10: two hits free a lord; the one in the middle reaches four others as he takes off
+        same(10,d10); const lords=[]; board.forEach((row,r)=>row.forEach((x,c)=>{ if(x.pu==='helicopter')lords.push([r,c]); }));
+        ok('day10 · ten lords, all frozen two deep', lords.length===10&&lords.every(([r,c])=>board[r][c].obs==='natron2'), lords.length);
+        ok('day10 · a middle lord takes off beside four, an arm beside one', grasshopperOrthCells(1,1).length===4&&grasshopperOrthCells(1,5).length===4&&grasshopperOrthCells(0,1).length===1&&grasshopperOrthCells(1,2).length===1);
+        const crack=()=>grasshopperOrthCells(1,1).forEach(([r,c])=>clearCell(r,c,new Set())); crack();
+        ok('day10 · one take-off cracks all four and wakes none', grasshopperOrthCells(1,1).every(([r,c])=>board[r][c].obs==='natron1'&&board[r][c].pu==='helicopter')); crack();
+        ok('day10 · the next frees them, crowns and all', grasshopperOrthCells(1,1).every(([r,c])=>!board[r][c].obs&&board[r][c].pu==='helicopter')&&puSVG('helicopter',40)!==hop);
+        ok('day10 · lords have their card', cardsInPlay(d10).includes('lord'), cardsInPlay(d10)); rises(10,10);
+        // Day 11: matches read through the walls, swaps do not, and the tune starts in the first pipe only
+        same(11,d11); const w=R-1;
+        ok('day11 · every pipe is walled off from the next', [...Array(C-1).keys()].every(c=>wallBetween(w,c,w,c+1)==='unbreakable'));
+        ok('day11 · only the first pipe is gold, and the goal is all the rest', board.every(row=>row.every((x,c)=>!x.active||(x.sub==='clover')===(c===0)))&&d11.objectives[0].count===board.flat().filter(x=>x.active&&x.sub!=='clover').length);
+        plantClover([[w,3],[w,4],[w,5]]); ok('day11 · a match away from the gold plants nothing', board[w][4].sub!=='clover');
+        plantClover([[w,0],[w,1],[w,2]]); ok('day11 · a match touching it carries the tune through two walls', board[w][1].sub==='clover'&&board[w][2].sub==='clover');
+        ok('day11 · gold, not clover, in the picture, the words and the cards', cloverIconSVG(40)!==clv&&paintWords('Clover, clover')==='Gold, gold'&&paintHex(3)==='#d99a1c'&&cardsInPlay(d11).includes('piper')&&!cardsInPlay(d11).includes('clover'), cardsInPlay(d11)); rises(11,11);
+        // Day 12: two colours dress the ranks, and each of them touches every drum
+        same(12,d12); const ranks=[]; board.forEach((row,r)=>row.forEach((x,c)=>{ if((r<3||r>9)&&patCell(r,c))ranks.push([r,c,x.pat]); }));   // pattern numbers: the colours are dealt at play
+        const hues=[...new Set(ranks.map(x=>x[2]))], drums=[]; board.forEach((row,r)=>row.forEach((x,c)=>{ if(isTire(r,c))drums.push([r,c]); }));
+        ok('day12 · twelve drums, and the ranks wear just two colours', drums.length===12&&hues.length===2, [drums.length,hues.length]);
+        ok('day12 · either colour touches all twelve', hues.every(h=>drums.every(([r,c])=>ranks.some(([a,b,g])=>g===h&&b===c&&Math.abs(a-r)===1))));
+        ok('day12 · the drum major has two Balls and no more', board[4][3].gen&&board[4][3].gen.emit==='rainbow'&&board[4][3].gen.limit===2, board[4][3].gen);
+        ok('day12 · its card and its words say drums, never tires', cardsInPlay(d12).includes('drum')&&!cardsInPlay(d12).includes('tire')&&/Drums/.test(tireHelpText(12).title)&&!/tire/i.test(tireHelpText(12).text)&&tireSVG(2,40)!==tire, cardsInPlay(d12)); rises(12,12);
+        // the older days had the same hole: their goal brought the ordinary card back
+        for(const [n,own,plain] of [['05','ring','tire'],['06','goose','tire'],['07','swan','ankh'],['08','cow','zeer']]){ const d=await day(+n); loadLevelData(d,+n); const c=cardsInPlay(d); ok('day'+(+n)+' · in play, its own card and not the '+plain+' card', c.includes(own)&&!c.includes(plain), c); }
+        for(const f of ['pipe-1','pipe-2','pipe-3','drum-hit','drum-roll'])ok('sound · '+f+' is there', (await fetch('/editor/sfx/'+f+'.mp3',{method:'HEAD'})).ok);
+        loadLevelData(d9,9); const p10=levelPictureSVG(d10).svg; ok('day10 · a preview crowns its lords, whatever is open', levelHoppers===''&&p10!==levelPictureSVG({...d10,hoppers:undefined}).svg);
+        loadLevelData(j,2); ok('days 9-12 · the next level gets every ordinary look back', obsSVG(OBS_BYID.key,40)===ankh&&puSVG('helicopter',40)===hop&&tireSVG(2,40)===tire&&cloverIconSVG(40)===clv&&LOOKS.every(l=>!(l in serializeLevel())||j[l])); }
       // CHRISTMAS GEMS (2026-12-23): "gems":"christmas" is a look and nothing else.
       { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
         const six=()=>[0,1,2,3,4,5].map(i=>gemSVG(i,40).replace(/_\d+(?=["\)])/g,'')), plain=six();   // drop the per-copy ids

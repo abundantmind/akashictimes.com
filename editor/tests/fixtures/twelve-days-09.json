@@ -1,0 +1,185 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 10,
+    "cols": 9
+  },
+  "gemTypes": [
+    "red",
+    "blue",
+    "green",
+    "yellow"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########",
+      "#########"
+    ],
+    "flow": [
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v",
+      "v^v^v^v^v"
+    ],
+    "source": [
+      "I.I.I.I.I",
+      ".........",
+      ".........",
+      ".........",
+      ".I.I.I.I.",
+      "I.I.I.I.I",
+      ".........",
+      ".........",
+      ".........",
+      ".I.I.I.I."
+    ],
+    "substrate": [
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "........."
+    ],
+    "contents": [
+      "kgkgkgkgk",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      "ggggggggg",
+      "gkgkgkgkg"
+    ],
+    "overlay": [
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      ".........",
+      "........."
+    ]
+  },
+  "props": {
+    "contents": {},
+    "overlay": {}
+  },
+  "borders": [
+    {
+      "seam": "h:R4C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "h:R4C8",
+      "type": "unbreakable"
+    }
+  ],
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "key",
+      "count": 9
+    }
+  ],
+  "banner": {
+    "arch": "Nine Ladies Dancing",
+    "sub": "The Ninth Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        2.4,
+        4.0
+      ],
+      [
+        2.89,
+        5.35
+      ],
+      [
+        4.14,
+        6.07
+      ],
+      [
+        5.55,
+        5.82
+      ],
+      [
+        6.47,
+        4.72
+      ],
+      [
+        6.47,
+        3.28
+      ],
+      [
+        5.55,
+        2.18
+      ],
+      [
+        4.14,
+        1.93
+      ],
+      [
+        2.89,
+        2.65
+      ]
+    ],
+    "star": "lady"
+  },
+  "keys": "ladies",
+  "gems": "christmas"
+}

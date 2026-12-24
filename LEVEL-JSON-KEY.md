@@ -133,7 +133,9 @@ and exact-dup detection work.
    shuts the neighbour off, so a dammed spring runs as usual.
    **Looks for one level (never rules):** `"keys":"swans"` draws Ankhs as swans (the file still says `k`),
    `"ground":"water"` draws the cells as water, `finale.star:"swan"` sends up swans.
-   `"zeers":"cows"` draws Zeers as cows and jars as pails of milk; `finale.star:"maid"` sends up milkmaids. Left out = ordinary.
+   `"zeers":"cows"` draws Zeers as cows and jars as pails of milk; `finale.star:"maid"` sends up milkmaids.
+   `"keys":"ladies"` draws Ankhs as ladies, `"hoppers":"lords"` crowns the Grasshoppers, `"tires":"drums"` draws tires as
+   drums, `"paint":"gold"` draws clover as gold; `finale.star` also takes `lady`, `lord`, `piper`, `drummer`. Left out = ordinary.
 
 3. **`seeding`** is `"random"`, or `"pattern"` when any gem cell carries a pattern number
    (`props.contents.R#C#.pat`). The adversarial color policy (Painter Layer Model meta) is a

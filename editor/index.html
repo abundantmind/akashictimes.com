@@ -1728,6 +1728,7 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
 <script src="/identity.js"></script>
 <script src="./cloud-drafts.js"></script>
 <script src="./zeer-art.js"></script>   <!-- Shedeh Zeer art (zeerSVG / shedehJarSVG) -->
+<script src="./days-art.js"></script>   <!-- 12 Days looks: ladies, lords, pipers, drums, drummers -->
 <script src="./fog-art.js"></script>    <!-- Desert Fog art (fogSVG / fogIconSVG) -->
 <script src="./honey-art.js"></script>  <!-- Honey art (honeySVG / honeyIconSVG) -->
 <script src="./mastery.js"></script>    <!-- 75/75 Akashic Flow mastery splash + Erase Stars -->
@@ -3063,7 +3064,7 @@ const SFX = {
   // as several things, not one louder one — the Shedeh-jar idea. At most `cap` start in any
   // 60ms window (a blast hitting 9 crates is 3 cracks, not 9 stacked).
   _scatterRecent: {},
-  async scatter(url, gain, cap) {
+  async scatter(url, gain, cap, steady) {   // steady = play at true pitch (the pipes of Day 11 must stay in tune)
     const ctx = this._live(); if (!ctx) return;                      // muted / no tap yet: silent
     const now = performance.now();
     const rec = (this._scatterRecent[url] || []).filter(t => now - t < 60);
@@ -3075,7 +3076,7 @@ const SFX = {
       try { clip.buf = await ctx.decodeAudioData(bytes.slice(0)); } catch (e) { return; }
     }
     const src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = clip.buf; src.playbackRate.value = 0.92 + Math.random() * 0.16;
+    src.buffer = clip.buf; src.playbackRate.value = steady ? 1 : 0.92 + Math.random() * 0.16;
     g.gain.value = gain * (0.8 + Math.random() * 0.2);
     src.connect(g).connect(SFX._out());
     src.start(ctx.currentTime + Math.random() * 0.05);
@@ -3117,6 +3118,10 @@ const SFX = {
   cowBell()   { this.scatter('./sfx/cow-bell.mp3', 0.6, 4); },
   milkSquirt(){ this.scatter('./sfx/milk-squirt.mp3', 0.7, 4); },
   eggHit(gone) { this.scatter(gone ? './sfx/goal-bell.mp3' : './sfx/natron-crack.mp3', 0.6, 3); },
+  // PIPES (Day 11): each cell the tune reaches plays C, E or G, so any mix is in tune. DRUMS (Day 12): a beat per
+  // hit, a roll when one is collected. Synthesised here, no licence needed: fable-bundle-kit/pipe_drum_sounds.py.
+  pipeNote()   { this.scatter('./sfx/pipe-' + (1 + Math.floor(Math.random() * 3)) + '.mp3', 0.45, 3, true); },
+  drumHit(gone){ this.scatter(gone ? './sfx/drum-roll.mp3' : './sfx/drum-hit.mp3', 0.7, 4); },
   // WINDOW WARP — a gem leaving through a blue Exit for its orange Re-entry (Jed 2026-12-05).
   // Pixabay "teleport" #14639 (uploader freesound_community; Pixabay Content License): the
   // whole 0.52s clip (Jed's pick), 50ms fade, -6dB. At most 2 at once: a refill can stream
@@ -3287,8 +3292,9 @@ let levelFinale=null;
 // PAINT (Day 2's heart): "paint":"rose" draws this level's clover as rose petals instead of
 // green. LOOK ONLY — it is still clover to every rule, goal and save. '' = ordinary green.
 // "tricolore" (Day 3's Eiffel Tower) paints it as the French flag: blue, white and red thirds.
+// "gold" (Day 11's pipe organ) paints it as polished brass, and each new cell sounds a pipe note.
 let levelPaint='';
-const LEVEL_PAINTS=['rose','tricolore'];   // anything else in a file = ordinary green
+const LEVEL_PAINTS=['rose','tricolore','gold'];   // anything else in a file = ordinary green
 // GOLD RINGS (Day 5): "tires":"rings" draws this level's tires as gold rings, black with tarnish
 // until each hit polishes them. LOOK AND WORDS ONLY: they fall, swap, take hits and stop a
 // Dragonfly exactly like tires, and the file still says 't'. '' = ordinary tires.
@@ -3309,7 +3315,7 @@ const LEVEL_ZEERS=['cows'];
 const COW_HELP=n=>({title:'Collect '+n+' Pails of Milk',
   text:'The cows are asleep. The first match or blast that touches a cow only wakes her. After that, every matched gem beside her gives a pail, and so does every part of her stall that a blast crosses. One blast can wake or milk every cow in its path.'});
 const shedehHelpText=n=>(levelZeers==='cows'?COW_HELP:TXT('shedehHelp'))(n);
-const LEVEL_KEYS=['swans'];
+const LEVEL_KEYS=['swans','ladies'];   // ladies: Day 9's ballroom
 let levelGround='';
 const LEVEL_GROUNDS=['water'];
 const WATER='#9fd3e6', WATER_EDGE='#5a9db8';
@@ -3323,13 +3329,23 @@ function setLevelGround(v){                       // every cell's background rea
 }
 const SWAN_HELP=n=>({title:'Bring '+n+' Swans Home',
   text:'The river winds inward to the pool in the middle, but a yellow dam shuts off the outside lane. Blast the dam with a power-up, or swap a swan sideways into the next lane. A swan swims forward when the gems ahead of her are cleared.'});
-const keyHelpText=n=>(levelKeys==='swans'?SWAN_HELP:TXT('keyHelp'))(n);
+const LADY_HELP=n=>({title:'Dance '+n+' Ladies Off the Floor',
+  text:'Every lane flows the opposite way to the one beside it, and a striped wall cuts the ballroom in two. A lady leaves when she reaches the open end of a lane, but the lane she starts in runs into the wall. Swap her sideways into the next lane by making a match with the gem she trades places with.'});
+const keyHelpText=n=>(levelKeys==='swans'?SWAN_HELP:levelKeys==='ladies'?LADY_HELP:TXT('keyHelp'))(n);
+// LORDS (Day 10's Ten Lords a-Leaping): "hoppers":"lords" gives every Grasshopper on this level a crown and a
+// cape (days-art.js). LOOK AND WORDS ONLY: a lord is made, frozen, fired and aimed exactly like a Grasshopper.
+let levelHoppers='';
+const LEVEL_HOPPERS=['lords'];
+const LORD_HELP=n=>({title:'Make '+n+' Lords Leap',
+  text:'Tap a lord twice, then pick where he lands. Taking off, he hits the four spaces beside him; landing, he hits one. The lords on the islands are frozen in salt, and two hits free one. You can also make a new lord in the yard with a 2×2 square of one color.'});
 // "eggs" (Day 6's Six Geese a-Laying) draws tires as golden goose eggs, and any generator that lays
 // them (gen.emit = a tire) as a goose on her nest. Look and words only, like the rings.
-const LEVEL_TIRES=['rings','eggs'];
+const LEVEL_TIRES=['rings','eggs','drums'];   // drums: Day 12's bandstand
 const GOOSE_HELP=n=>({title:'Collect '+n+' Goose Eggs',
   text:'The geese have to lay them first. Clear the space in front of a goose and she drops a gem in; keep clearing and one of those drops is her golden egg. Each goose lays just one. Match right next to an egg, or hit it with a power-up: each hit wears down the shell, and a hit on a cracked egg collects it.'});
-const tireHelpText=n=>(levelTires==='rings'?RING_HELP:levelTires==='eggs'?GOOSE_HELP:TXT('tireHelp'))(n);
+const tireHelpText=n=>(levelTires==='rings'?RING_HELP:levelTires==='eggs'?GOOSE_HELP:levelTires==='drums'?DRUM_HELP:TXT('tireHelp'))(n);
+const DRUM_HELP=n=>({title:'Play '+n+' Drums',
+  text:'Two beats collect a drum. No match can be made up in the ranks, so play them from the yard: a power-up can hit a drum, and so can any gem cleared right beside it. An Akasha Ball clears one color everywhere, ranks included. The generator at the top of the yard has just two Balls to give.'});
 const RING_HELP=n=>({title:'Collect '+n+' Gold Rings',
   text:'Gold rings fall with the gems but never match. Swap one aside, match right next to it, or hit it with a power-up: each hit polishes off some tarnish, and a hit on a shining ring collects it. A Dragonfly stops at the first ring it hits.'});
 // TIP (Jed 2026-12-22, Day 1's snow): "tip": { "title", "text", "element" } is one card shown at
@@ -3338,12 +3354,13 @@ const RING_HELP=n=>({title:'Collect '+n+' Gold Rings',
 let levelTip=null;
 // The words follow the look: on a rose level the goal help and intro card say "roses".
 const paintWords=t=>levelPaint==='rose'?t.replace(/clover spreads/g,'roses spread').replace(/Clover/g,'Roses').replace(/clover/g,'roses')
-  :levelPaint==='tricolore'?t.replace(/Clover/g,'Bunting').replace(/clover/g,'bunting'):t;
+  :levelPaint==='tricolore'?t.replace(/Clover/g,'Bunting').replace(/clover/g,'bunting')
+  :levelPaint==='gold'?t.replace(/Clover/g,'Gold').replace(/clover/g,'gold'):t;
 // The ground colour clover is drawn in. c = the column: only the flag needs it (left third
 // blue, middle white, right red); left out, it answers with the middle of the board.
 const TRICOLORE=['#2f62c4','#f4f1ea','#e65a62'];   // the red is light so red hearts stand out on it
 const paintHex=c=>levelPaint==='rose'?'#c2314f'
-  :levelPaint==='tricolore'?TRICOLORE[c==null?1:Math.min(2,Math.floor(c*3/C))]:'#3a9a4a';
+  :levelPaint==='tricolore'?TRICOLORE[c==null?1:Math.min(2,Math.floor(c*3/C))]:levelPaint==='gold'?'#d99a1c':'#3a9a4a';
 let _flyEditorPreview=false; // true while the editor's ▶ Play is running the flyover camera (so ⏹ Stop tears it down)
 // Which gem indices spawn. Full set by default; levels narrow it via their
 // gemTypes list (Township L1–5 use 5 colors, no Amethyst), entrance uses 0–4.
@@ -3551,9 +3568,9 @@ function openEditor(){
   fitEditorBoard(); // scale the grid to fill the viewport (device-independent)
   playing=false; // never inherit a stale play state — clicks must paint, not playTap
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
-  levelGems='';levelTires='';levelKeys='';levelZeers='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
+  levelGems='';levelTires='';levelKeys='';levelZeers='';levelHoppers='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';levelZeers='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';levelZeers='';levelHoppers='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -5427,6 +5444,7 @@ function puSVG(type,size){
        +`<path d="M${s*.58} ${s*.62} L${s*.76} ${s*.34} L${s*.84} ${s*.68}" fill="none" stroke="#2a6a1a" stroke-width="${Math.max(1.5,s*.055)}" stroke-linecap="round" stroke-linejoin="round"/>`
        +`<path d="M${s*.42} ${s*.68} L${s*.38} ${s*.82} M${s*.52} ${s*.70} L${s*.52} ${s*.84}" stroke="#2a6a1a" stroke-width="${Math.max(1,s*.03)}" stroke-linecap="round"/>`
        +`<ellipse cx="${s*.48}" cy="${s*.52}" rx="${s*.16}" ry="${s*.05}" fill="#7fc95d" opacity="0.7" transform="rotate(-14 ${s*.48} ${s*.52})"/>`;
+    if(levelHoppers==='lords')art+=lordCrown(s);   // Day 10: a crown and cape (look only)
   } else if(type==='rocket_h'||type==='rocket_v'){
     // DRAGONFLY — slender body along its firing axis, two wing pairs, arrow tips
     const rot=type==='rocket_v'?`transform="rotate(90 ${h} ${h})"`:'';
@@ -5990,7 +6008,7 @@ function renderObjectives(){
       row.appendChild(sel);
     }else{
       const lb=document.createElement('span');lb.className='olabel';
-      lb.textContent = k==='clover'?'Plant clover':k==='key'?(levelKeys==='swans'?'Bring swans home':'Collect Ankhs'):k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':'Clear tires'):k==='shedeh'?(levelZeers==='cows'?'Milk the cows':'Collect Shedeh'):k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
+      lb.textContent = k==='clover'?'Plant clover':k==='key'?(levelKeys==='swans'?'Bring swans home':levelKeys==='ladies'?'Dance ladies off':'Collect Ankhs'):k==='crate'?'Clear crates':k==='tire'?(levelTires==='rings'?'Collect gold rings':levelTires==='eggs'?'Collect goose eggs':levelTires==='drums'?'Play the drums':'Clear tires'):k==='shedeh'?(levelZeers==='cows'?'Milk the cows':'Collect Shedeh'):k==='fog'?'Clear Desert Fog':k==='honey'?'Clear Honey':'Free eggs';
       row.appendChild(lb);
     }
     // count (manual override — always editable)
@@ -6140,6 +6158,7 @@ function serializeLevel(){
   if(levelPaint)out.paint=levelPaint;         // ...and its clover colour
   if(levelTires)out.tires=levelTires;         // ...and its tires' look
   if(levelZeers)out.zeers=levelZeers;         // ...its Zeers' look
+  if(levelHoppers)out.hoppers=levelHoppers;   // ...its Grasshoppers' look
   if(levelKeys)out.keys=levelKeys;            // ...its Ankhs' look, and its ground's
   if(levelGround)out.ground=levelGround;
   if(levelGems)out.gems=levelGems;            // ...and its gems' look
@@ -6526,6 +6545,7 @@ function flyingGooseSVG(s){
 }
 function tireSVG(hp,s){
   if(levelTires==='eggs')return gooseEggSVG(hp,s);
+  if(levelTires==='drums')return drumSVG(hp,s);
   if(levelTires==='rings')return ringSVG(hp,s);           // the level's look (never its rules)
   const h=s/2, R=s*.43, blk='#1b1b1f', wht='#f2f2f2';
   const top=hp>=3?wht:blk, bot=hp>=2?wht:blk;
@@ -6548,6 +6568,7 @@ function obsSVG(obs,size,look){
   if(obs.tire)return tireSVG(obs.hp,s);
   if(obs.id==='egg')return eggSVG(look||'A',s);   // a board cell passes its own look (eggLook); palette shows A
   // Ankh: black ankh symbol on transparent background
+  if(obs.id==='key'&&levelKeys==='ladies')return ladySVG(s);
   if(obs.id==='key'&&levelKeys==='swans')return swanSVG(s);   // the level's look (never its rules)
   if(obs.id==='key'){
     return`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg">`
@@ -7562,12 +7583,13 @@ function isTire(r,c){return isTireId(board[r][c].item);}
 function damageTire(r,c){
   if(levelTires==='rings')SFX.ringHit(board[r][c].item==='tire1');
   else if(levelTires==='eggs')SFX.eggHit(board[r][c].item==='tire1');
+  else if(levelTires==='drums')SFX.drumHit(board[r][c].item==='tire1');
   else SFX.tireHit({tire3:1,tire2:2,tire1:3}[board[r][c].item]||3);   // each hit its own boing (Jed 2026-12-05)
   const left=TIRE_DOWN[board[r][c].item];
   board[r][c].item=left;
   if(left)return;
   ringExits.push([r,c]);                                            // a finale whose star is a ring rises from here
-  if(window.spawnFragments)spawnFragments(r,c,0,levelTires?'#f3b713':'#1b1b1f');   // rubber (or gold) bits fly off
+  if(window.spawnFragments)spawnFragments(r,c,0,levelTires==='drums'?'#c0202c':levelTires?'#f3b713':'#1b1b1f');   // rubber (or gold) bits fly off
   if(playerMode){                                                   // gone = one off the 'clear tires' goal
     playerGoals.forEach(g=>{if(g.kind==='tire')g.have=Math.min(g.need,g.have+1);});
     updatePlayerHUD();
@@ -8183,7 +8205,7 @@ function plantClover(cells,force){
     if(isBound(r,c))return;                              // chained: no clover until the chain is off
     cd.sub='clover';planted++;
   });
-  for(let i=0;i<Math.min(planted,3);i++)SFX.cloverPlant();   // a dig per cell planted, at most 3 at once (Jed 2026-12-05)
+  for(let i=0;i<Math.min(planted,3);i++)levelPaint==='gold'?SFX.pipeNote():SFX.cloverPlant();   // a dig per cell planted, at most 3 at once (Jed 2026-12-05)
   if(planted&&playerMode){
     playerGoals.forEach(g=>{if(g.kind==='plant')g.have=Math.min(g.need,g.have+planted);});
     updatePlayerHUD();
@@ -8238,6 +8260,7 @@ function swanSVG(s){
     +'<circle cx="30" cy="23" r="3.6" fill="#1d2b3a"/></svg>';
 }
 function keyIconSVG(s){
+  if(levelKeys==='ladies')return ladySVG(s);
   if(levelKeys==='swans')return swanSVG(s);
   return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 '+s+' '+s+'" xmlns="http://www.w3.org/2000/svg">'
     +'<text x="'+(s*.5)+'" y="'+(s*.56)+'" text-anchor="middle" dominant-baseline="middle" font-size="'+(s*.82)+'" fill="#e8c34a">☥</text></svg>';
@@ -8251,6 +8274,9 @@ function cloverIconSVG(s){
       +'<path d="M16.3 1H9.6A8.6 8.6 0 0 0 1 9.6V38.4A8.6 8.6 0 0 0 9.6 47H16.3Z" fill="'+TRICOLORE[0]+'"/>'
       +'<path d="M31.7 1H38.4A8.6 8.6 0 0 1 47 9.6V38.4A8.6 8.6 0 0 1 38.4 47H31.7Z" fill="'+TRICOLORE[2]+'"/>'
       +'<rect x="1" y="1" width="46" height="46" rx="8.6" fill="none" stroke="#1d3f82" stroke-width="1.5"/></svg>';
+  if(levelPaint==='gold')         // three organ pipes on brass
+    return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="46" height="46" rx="8.6" fill="#d99a1c" stroke="#7a5206" stroke-width="1.5"/>'
+      +[[8,16],[19.5,8],[31,16]].map(([x,y])=>'<path d="M'+x+' '+y+'h9v24h-9Z" fill="#ffe08a" stroke="#5e3d00" stroke-width="2"/><path d="M'+(x+2)+' 33h5" stroke="#5e3d00" stroke-width="2.5"/>').join('')+'</svg>';
   const rose=levelPaint==='rose';   // the level's clover colour (look only)
   let dots='';
   [[.25,.3],[.55,.2],[.75,.55],[.35,.62],[.6,.8],[.22,.8]].forEach(([x,y])=>{
@@ -8265,6 +8291,7 @@ function cloverIconSVG(s){
 function tireIconSVG(s){
   // the goose egg is drawn on its own 100-unit grid, so it is nested whole; the others are drawn at size s
   const inner=levelTires==='eggs'?'<g transform="translate('+s*.1+' '+s*.08+')">'+gooseEggSVG(2,s*.8)+'</g>'
+    :levelTires==='drums'?'<g transform="translate('+s*.1+' '+s*.1+')">'+drumSVG(1,s*.8)+'</g>'
     :tireSVG(1,s).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
   return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 '+s+' '+s+'" xmlns="http://www.w3.org/2000/svg">'
     +'<rect x="1" y="1" width="'+(s-2)+'" height="'+(s-2)+'" rx="'+(s*.14)+'" fill="#d4b483" stroke="#a88a5a" stroke-width="1.5"/>'+inner+'</svg>';
@@ -12306,6 +12333,7 @@ function loadLevelData(json,num){
   levelPaint=LEVEL_PAINTS.includes(json.paint)?json.paint:'';   // unknown looks fall back to green
   levelTires=LEVEL_TIRES.includes(json.tires)?json.tires:'';    // ...and to ordinary tires
   levelZeers=LEVEL_ZEERS.includes(json.zeers)?json.zeers:'';    // ...to ordinary Zeers
+  levelHoppers=LEVEL_HOPPERS.includes(json.hoppers)?json.hoppers:'';   // ...to ordinary Grasshoppers
   levelKeys=LEVEL_KEYS.includes(json.keys)?json.keys:'';        // ...to ordinary Ankhs on ordinary sand
   setLevelGround(json.ground);
   levelGems=LEVEL_GEMS.includes(json.gems)?json.gems:'';        // ...and to ordinary gems
@@ -12565,14 +12593,15 @@ let zeerExits=[];  // the middle of each Zeer emptied, in order: Day 8's maids r
 let ringExits=[];  // [r,c] of each tire/ring finished off, in order — see damageTire
 // "star" picks WHAT rises: left out = the haloed Ankh; "goose" = a flying goose (Day 6), hatched
 // where an egg was collected; "swan" = a swan (Day 7), from where she left the river; "ring" = a shining gold ring (Day 5),
-// which starts where a ring was collected and needs no halo or portal of its own.
+// which starts where a ring was collected and needs no halo or portal of its own. Days 9-12 add "lady" (from the
+// lane she left by), "drummer" (from his drum), "lord" and "piper" (no exit is recorded: straight up from the bottom row).
 // "finale":{"ascend":[row,col]} = one Ankh rises (Day 1). A list of them,
 // {"ascend":[[r,c],[r,c]]}, sends one Ankh to each perch (Day 2's pair of doves).
 // Kept in the file's own shape so a re-save is unchanged. Anything malformed = no finale.
 function parseFinale(f){
   const a=f&&f.ascend; if(!Array.isArray(a)||!a.length)return null;
   const pair=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(Number(v)));
-  const star=['ring','goose','swan','maid'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
+  const star=['ring','goose','swan','maid','lady','lord','piper','drummer'].includes(f.star)?{star:f.star}:{};                     // an unknown star = the Ankh
   if(pair(a))return {ascend:a.map(Number),...star};
   return a.every(pair)?{ascend:a.map(p=>p.map(Number)),...star}:null;
 }
@@ -12599,8 +12628,8 @@ function runAscension(){
   // One Ankh per perch. Each rises from where an Ankh really left the board: the last N
   // exits, matched left to right so two never cross. Exits that share a cell start side by side.
   const perches=finalePerches().slice().sort((p,q)=>p[1]-q[1]), N=perches.length;
-  const swan=levelFinale.star==='swan', maid=levelFinale.star==='maid', ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
-  const exits=(maid?zeerExits:ring&&!swan?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
+  const star=levelFinale.star, swan=star==='swan'||star==='lady', maid=levelFinale.star==='maid', ring=!!levelFinale.star;                                  // a ring or a goose: rises from a cleared tire, no halo or portal
+  const exits=(star==='lord'||star==='piper'?[]:maid?zeerExits:ring&&!swan?ringExits:keyExits).slice(-N).sort((p,q)=>p[1]-q[1]);
   const icon=Math.round(CELL_SIZE*1.25*ASC_ZOOM_K);                // drawn once at close-up size; CSS shrinks it
   const birds=perches.map(([tr,tc],i)=>{
     const [sr,sc]=exits[i]||[R-1,tc];                              // no exit recorded: rise from the bottom
@@ -12609,7 +12638,8 @@ function runAscension(){
     const portal=document.createElement('div'); portal.className='asc-portal'; if(ring)portal.style.display='none';
     // the Ankh with its halo (a small gold ellipse floating above it)
     const a=document.createElement('div'); a.className='asc-ankh';
-    a.innerHTML=levelFinale.star==='goose'?flyingGooseSVG(icon):swan?swanSVG(icon):maid?maidSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
+    const DAYS_STAR={lady:ladySVG,lord:lordSVG,piper:piperSVG,drummer:drummerSVG}[star];   // Days 9-12 (days-art.js)
+    a.innerHTML=DAYS_STAR?DAYS_STAR(icon):star==='goose'?flyingGooseSVG(icon):swan?swanSVG(icon):maid?maidSVG(icon):ring?ringSVG(1,icon):'<div class="asc-halo"></div>'+keyIconSVG(icon);
     place(portal,at(tr,tc,T0),STEP*1.5*T0.k);
     place(a,at(sr+0.6,sc+off,T0),CELL_SIZE*1.25*T0.k);
     wrap.appendChild(portal); wrap.appendChild(a);
@@ -13362,7 +13392,7 @@ function showGoalHelp(i){
   else if(g.kind==='shedeh'){h=shedehHelpText(g.need);}
   else if(g.kind==='fog'){h=TXT('fogHelp')(g.need);}
   else if(g.kind==='honey'){h=TXT('honeyHelp')(g.need);}
-  else if(g.kind==='detonate'){h=TXT('det')[g.pu];}
+  else if(g.kind==='detonate'){h=levelHoppers==='lords'&&g.pu==='helicopter'?LORD_HELP(g.need):TXT('det')[g.pu];}
   else if(g.kind==='pu'){ // help matches the current stage: make → fire
     h=g.made?TXT('det')[g.pu]:TXT('gh')[g.pu];
     if(!g.made)diagram=HELP_DIAGRAMS[g.pu];

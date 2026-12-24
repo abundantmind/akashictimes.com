@@ -37,15 +37,21 @@
   // has(cd) is asked of every ACTIVE cell; goals = goal kinds that also count
   // (a clover goal introduces clover even before any is painted).
   const CATALOG=[
+    {id:'piper', title:'Pipers Piping',                             // Day 11: gold clover in walled pipes
+     text:'Gems never cross the walls, so they only swap up and down. But a match counts straight through the walls. Make one across the pipes with gold under any of its gems, and the gold spreads under all of them.',
+     has:()=>levelPaint==='gold', goals:[],
+     art:()=>{ const G='#d99a1c', wall='<span class="ei-bar ei-bar-stripe"></span>', r=()=>gem(1);
+       const three=(a,b,c)=>'<span class="ei-row ei-seam">'+tile(r(),a)+wall+tile(r(),b)+wall+tile(r(),c)+'</span>';
+       return stack(line([three(G)],'match across the walls'),line([three(G,G,G)],'the tune carries')); }},
     {id:'clover', title:'Clover',
      text:'Match a gem standing on clover and clover spreads under every gem in that match. Power-up blasts that touch clover plant their whole area.',
-     has:cd=>cd.sub==='clover', goals:['plant'],
+     has:cd=>cd.sub==='clover', goals:['plant'], dressed:()=>levelPaint==='gold',   // the pipes have their own card
      // Before ↓ after, stacked: a row of three RED gems (red reads on green; a green
      // gem vanished on clover) with clover under only the first — then all three
      // cells clover. Rows stack because two 3-tile rows side by side overflow the card.
      // On a rose level the ground is red, so the gems are blue instead.
      // On the French-flag level each tile takes its own stripe, under green gems.
-     art:()=>{ const CL=i=>paintHex(Math.floor((i+.5)*C/3)), r=()=>gem(levelPaint==='rose'?1:levelPaint==='tricolore'?2:0);
+     art:()=>{ const CL=i=>paintHex(Math.floor((i+.5)*C/3)), r=()=>gem(levelPaint==='rose'||levelPaint==='gold'?1:levelPaint==='tricolore'?2:0);
        return stack(line([tile(r(),CL(0)),tile(r()),tile(r())],paintWords('match on clover')),
                     line([tile('',CL(0)),tile('',CL(1)),tile('',CL(2))],paintWords('clover spreads'))); }},
     {id:'chain', title:'Chains',
@@ -94,6 +100,13 @@
      art:()=>{ const t=46, g=i=>tile(gemSVG(i,Math.round(t*0.8))), S=tile(swanSVG(Math.round(t*0.86)));
        return '<span class="ei-small">'+stack(line([S,g(2),g(2),g(2)],'clear the gems ahead'),
                     line([g(4),g(0),g(3),S],'she swims forward'))+'</span>'; }},
+    {id:'lady', title:'Ladies Dancing',                               // Day 9: Ankhs drawn as ladies
+     text:'The lanes run in opposite directions, side by side. A lady moves the way her lane flows when the gems ahead of her are cleared, and she leaves at the open end. Her own lane ends at the wall. The lane beside her does not.',
+     has:cd=>levelKeys==='ladies'&&cd.item==='key', goals:[],
+     // Two lanes side by side, one down and one up: swapped across, she is at the open end.
+     art:()=>{ const t=44, g=i=>tile(gemSVG(i,Math.round(t*0.8))), L=tile(ladySVG(Math.round(t*0.88)));
+       const lane=(a,b,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center"><span class="ei-col">'+a+b+'</span><span class="ei-colcap">'+cap+'</span></span>';
+       return row(lane(L,g(1),'flows ↓'),lane(g(2),g(0),'flows ↑'),arrow,lane(g(2),g(1),'flows ↓'),lane(L.replace('class="ei-tile"','class="ei-tile ei-got"'),g(0),'she leaves')); }},
     {id:'ankh', title:'Ankhs',
      text:'Ankhs fall with the gems but never match. Clear the gems beneath one, and when it reaches the bottom of the board it’s collected.',
      has:cd=>cd.item==='key', goals:['key'], dressed:()=>!!levelKeys,       // swans and ladies have their own cards
@@ -125,6 +138,16 @@
      art:()=>{ const z=Math.round(T*0.8), e=n=>tile(tireSVG(n,z)), G=laid=>tile(genHTML({emit:'tire2',every:9,limit:1,laid},'down',z));
        return stack(line([G(0),tile(gem(1)),tile(gem(4))],'keep clearing'),
                     line([G(1),e(3),e(2),e(1)],'one egg each')); }},
+    {id:'drum', title:'Drummers Drumming',                          // tires wearing Day 12's look
+     text:'Each hit is one beat, and two beats collect a drum. A gem cleared right beside a drum hits it, however it was cleared, and so does a power-up. One sweep hits every drum it touches, all at once.',
+     has:cd=>levelTires==='drums'&&/^tire/.test(cd.item||''), goals:[],
+     art:()=>{ const z=Math.round(T*0.86), d=n=>tile(drumSVG(n,z));
+       return stack(line([d(2),d(2),d(2)],'one beat'),line([d(1),d(1),d(1)],'one more collects them')); }},
+    {id:'lord', title:'Lords a-Leaping',                            // Day 10: Grasshoppers with crowns
+     text:'A lord is a Grasshopper with a crown. Tap him twice and pick where he lands. Taking off, he hits the four spaces around him, and landing he hits one more. Every hit on a frozen lord cracks one layer of his salt.',
+     has:cd=>levelHoppers==='lords'&&cd.pu==='helicopter', goals:[],
+     art:()=>{ const P=puSVG('helicopter',Math.round(T*0.86)), fr=n=>tile(P+over(overlaySVG('natron'+n,T)));
+       return stack(line([fr(2),tile(P),fr(2)],'he takes off'),line([fr(1),tile(''),fr(1)],'both beside him crack')); }},
     {id:'tire', title:'Tires',
      text:'Tires roll with the gems but never match. Match next to one, or hit it with a power-up, to knock off a layer. A Dragonfly stops at the first tire it meets.',
      has:cd=>/^tire/.test(cd.item||''), goals:['tire'], dressed:()=>!!levelTires,   // so do rings, goose eggs and drums
