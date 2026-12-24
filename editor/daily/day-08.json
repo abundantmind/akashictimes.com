@@ -1,0 +1,156 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 12,
+    "cols": 7
+  },
+  "gemTypes": [
+    "red",
+    "blue",
+    "green",
+    "yellow"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######"
+    ],
+    "flow": [
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv",
+      "vvvvvvv"
+    ],
+    "source": [
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      "......."
+    ],
+    "substrate": [
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      "......."
+    ],
+    "contents": [
+      "ggggggg",
+      "ggggggg",
+      "ggggggg",
+      "gZzgZzg",
+      "gzzgzzg",
+      "gZzgZzg",
+      "gzzgzzg",
+      "gZzgZzg",
+      "gzzgzzg",
+      "gZzgZzg",
+      "gzzgzzg",
+      "ggggggg"
+    ],
+    "overlay": [
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      "......."
+    ]
+  },
+  "props": {
+    "contents": {},
+    "overlay": {}
+  },
+  "borders": [],
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "shedeh",
+      "count": 64
+    }
+  ],
+  "banner": {
+    "arch": "Eight Maids a-Milking",
+    "sub": "The Eighth Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        5.6,
+        1.2
+      ],
+      [
+        7.1,
+        1.2
+      ],
+      [
+        5.6,
+        2.4
+      ],
+      [
+        7.1,
+        2.4
+      ],
+      [
+        5.6,
+        3.6
+      ],
+      [
+        7.1,
+        3.6
+      ],
+      [
+        5.6,
+        4.8
+      ],
+      [
+        7.1,
+        4.8
+      ]
+    ],
+    "star": "maid"
+  },
+  "zeers": "cows",
+  "gems": "christmas"
+}
