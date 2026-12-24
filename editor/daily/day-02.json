@@ -164,6 +164,10 @@
       8
     ]
   },
+  "music": {
+    "bpm": 96,
+    "notes": "C5 G4:0.5 A4:0.5 Bb4:3"
+  },
   "banner": {
     "arch": "Two Turtle Doves",
     "sub": "The Second Day of Christmas"

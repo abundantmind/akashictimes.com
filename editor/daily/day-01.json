@@ -568,6 +568,10 @@
       16
     ]
   },
+  "music": {
+    "bpm": 96,
+    "notes": "Bb4:0.5 C5 D5:0.5 Bb4:0.5 A4:0.5 F4:0.5 G4 F4:3"
+  },
   "banner": {
     "arch": "A Partridge in a Pear Tree",
     "sub": "The First Day of Christmas"

@@ -165,6 +165,10 @@
       "count": 6
     }
   ],
+  "music": {
+    "bpm": 96,
+    "notes": "C5 G4:0.5 A4:0.5 Bb4:0.5 G4:2.5"
+  },
   "banner": {
     "arch": "Six Geese a-Laying",
     "sub": "The Sixth Day of Christmas"

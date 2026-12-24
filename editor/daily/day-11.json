@@ -1,0 +1,525 @@
+{
+  "schema": "akashic-level/1",
+  "engineVersion": 1,
+  "board": {
+    "rows": 12,
+    "cols": 11
+  },
+  "gemTypes": [
+    "red",
+    "blue",
+    "green",
+    "purple"
+  ],
+  "seeding": "random",
+  "layers": {
+    "board": [
+      ".....#.....",
+      ".....#.....",
+      "#...###...#",
+      "##.#####.##",
+      "###########",
+      "###########",
+      "###########",
+      "###########",
+      "###########",
+      "###########",
+      "###########",
+      "###########"
+    ],
+    "flow": [
+      ".....v.....",
+      ".....v.....",
+      "v...vvv...v",
+      "vv.vvvvv.vv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv"
+    ],
+    "source": [
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "..........."
+    ],
+    "substrate": [
+      "...........",
+      "...........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c..........",
+      "c.........."
+    ],
+    "contents": [
+      ".....g.....",
+      ".....g.....",
+      "g...ggg...g",
+      "gg.ggggg.gg",
+      "ggggggggggg",
+      "ggggggggggg",
+      "ggggggggggg",
+      "ggggggggggg",
+      "ggggggggggg",
+      "ggggggggggg",
+      "ggggggggggg",
+      "ggggggggggg"
+    ],
+    "overlay": [
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "...........",
+      "..........."
+    ]
+  },
+  "props": {
+    "contents": {},
+    "overlay": {}
+  },
+  "borders": [
+    {
+      "seam": "v:R2C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R2C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R3C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R3C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R3C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R3C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R3C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R3C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R4C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R5C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R6C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R7C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R8C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R9C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R10C9",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C0",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C1",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C2",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C3",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C4",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C5",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C6",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C7",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C8",
+      "type": "unbreakable"
+    },
+    {
+      "seam": "v:R11C9",
+      "type": "unbreakable"
+    }
+  ],
+  "objectives": [
+    {
+      "type": "plant",
+      "obstacle": "clover",
+      "count": 94
+    }
+  ],
+  "music": {
+    "bpm": 96,
+    "notes": "C5:0.5 C5:0.5 C5:0.5 G4:0.5 A4:0.5 Bb4:0.5 G4:2.5"
+  },
+  "banner": {
+    "arch": "Eleven Pipers Piping",
+    "sub": "The Eleventh Day of Christmas"
+  },
+  "finale": {
+    "ascend": [
+      [
+        4.7,
+        2.25
+      ],
+      [
+        4.7,
+        3.35
+      ],
+      [
+        4.7,
+        4.45
+      ],
+      [
+        4.7,
+        5.55
+      ],
+      [
+        4.7,
+        6.65
+      ],
+      [
+        4.7,
+        7.75
+      ],
+      [
+        5.9,
+        2.8
+      ],
+      [
+        5.9,
+        3.9
+      ],
+      [
+        5.9,
+        5.0
+      ],
+      [
+        5.9,
+        6.1
+      ],
+      [
+        5.9,
+        7.2
+      ]
+    ],
+    "star": "piper"
+  },
+  "paint": "gold",
+  "gems": "christmas"
+}

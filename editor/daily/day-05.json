@@ -136,6 +136,10 @@
       "count": 5
     }
   ],
+  "music": {
+    "bpm": 96,
+    "notes": "C5:2 D5 B4 C5:4"
+  },
   "banner": {
     "arch": "Five Gold Rings",
     "sub": "The Fifth Day of Christmas"
