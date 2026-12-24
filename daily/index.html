@@ -105,6 +105,10 @@
     var PREVIEW = Q !== null && Q !== 'no';
     if (Q === 'no') document.querySelector('.sub').textContent =
       'Previews are for the site admin. Sign in to Akashic Swaps, then open 12 Days Preview from the Profile menu.';
+    // DRAFT DAYS (dev machine and its Wi-Fi address only): a day not published yet can be picked in the preview
+    // when its draft level is on this Mac. The live site never asks, and has no such files.
+    var DRAFT = {}, HOME = /^(localhost|127\.0\.0\.1|192\.168\..*|10\..*|172\.(1[6-9]|2\d|3[01])\..*)$/.test(location.hostname);
+    var draftPath = function (n) { return 'Bundles/Portrait/Twelve-Days/level-0' + pad(n) + '.json'; };
     var pad = function (x) { return (x < 10 ? '0' : '') + x; };
 
     // "3d 04:12:09" until a moment
@@ -126,6 +130,10 @@
           html += '<a class="day open" href="/editor/index.html#daily=' + n + (PREVIEW ? '&preview' : '') + '">' +
                   '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +
                   '<span class="s">▶ ' + (open ? 'Play' : 'Preview') + '</span></a>';
+        } else if (DRAFT[n]) {
+          html += '<a class="day open" href="/editor/index.html#try=' + draftPath(n) + '">' +
+                  '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +
+                  '<span class="s">▶ Draft</span></a>';
         } else {
           html += '<div class="day ' + (open ? 'soon' : 'locked') + '">' +
                   '<span class="n">Day ' + n + ' · ' + date + '</span><span class="g">' + GIFTS[n - 1] + '</span>' +
@@ -143,6 +151,9 @@
       }
     }
     draw();
+    if (HOME && PREVIEW) for (var d = BUILT + 1; d <= 12; d++) (function (n) {
+      fetch('/editor/' + draftPath(n), { method: 'HEAD' }).then(function (r) { if (r.ok) { DRAFT[n] = true; draw(); } }, function () {});
+    })(d);
     setInterval(draw, 1000);
   </script>
 </body>

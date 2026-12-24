@@ -909,11 +909,23 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
   background:radial-gradient(circle,rgba(255,244,194,.55) 0 35%,rgba(255,215,100,.25) 55%,transparent 70%);
   box-shadow:0 0 0 2px rgba(255,229,138,.9),0 0 24px rgba(255,215,100,.8);}
 .asc-portal.open{transform:translate(-50%,-50%) scale(1);opacity:1;}
-#banner-cont{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;
+#banner-cont,#banner-again{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;
   padding:10px 26px;border-radius:22px;border:1px solid #ffe58a;background:rgba(30,20,50,.85);color:#ffe58a;
   font:600 16px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s;
   box-shadow:0 0 16px rgba(255,215,100,.45);}
-#banner-cont.show{opacity:1;pointer-events:auto;}
+#banner-again{bottom:calc(max(28px,env(safe-area-inset-bottom)) + 52px);border-color:rgba(255,229,138,.45);box-shadow:none;font-weight:500;}
+#banner-cont.show,#banner-again.show{opacity:1;pointer-events:auto;}
+/* A LADY'S WAY OUT (Jed 2026-12-24, Day 9): the open end of a lane is a plum cell with gold reticle corners and an
+   arrow pointing off the board. Dark, so it stands out from the sand and every gem reads on it. Look only. */
+.cell.way-out{background:#4a1f63;box-shadow:0 0 0 1.5px #ffd76a;}
+.way-out-mark{position:absolute;inset:1px;z-index:3;pointer-events:none;
+  --g:#ffd76a;background:
+   linear-gradient(var(--g),var(--g)) 0 0/28% 2.5px,linear-gradient(var(--g),var(--g)) 0 0/2.5px 28%,
+   linear-gradient(var(--g),var(--g)) 100% 0/28% 2.5px,linear-gradient(var(--g),var(--g)) 100% 0/2.5px 28%,
+   linear-gradient(var(--g),var(--g)) 0 100%/28% 2.5px,linear-gradient(var(--g),var(--g)) 0 100%/2.5px 28%,
+   linear-gradient(var(--g),var(--g)) 100% 100%/28% 2.5px,linear-gradient(var(--g),var(--g)) 100% 100%/2.5px 28%;
+  background-repeat:no-repeat;}
+.way-out-arrow{position:absolute;z-index:4;pointer-events:none;line-height:0;}
 #pstar-cele .celesub{font-family:Georgia,serif;font-style:italic;font-size:clamp(22px,5vw,34px);color:#fff4d6;text-shadow:0 0 14px rgba(255,190,60,.8),0 2px 6px rgba(0,0,0,.7);margin-top:-18px;letter-spacing:.5px;}
 #pstar-cele .celestars{font-size:60px;letter-spacing:10px;color:#ffd76b;filter:drop-shadow(0 0 12px rgba(255,190,60,.85));margin-top:2px;}
 @keyframes celepop{0%{transform:scale(.3);opacity:0;}100%{transform:scale(1);opacity:1;}}
@@ -3330,7 +3342,7 @@ function setLevelGround(v){                       // every cell's background rea
 const SWAN_HELP=n=>({title:'Bring '+n+' Swans Home',
   text:'The river winds inward to the pool in the middle, but a yellow dam shuts off the outside lane. Blast the dam with a power-up, or swap a swan sideways into the next lane. A swan swims forward when the gems ahead of her are cleared.'});
 const LADY_HELP=n=>({title:'Dance '+n+' Ladies Off the Floor',
-  text:'Every lane flows the opposite way to the one beside it, and a striped wall cuts the ballroom in two. A lady leaves when she reaches the open end of a lane, but the lane she starts in runs into the wall. Swap her sideways into the next lane by making a match with the gem she trades places with.'});
+  text:'Every lane flows the opposite way to the one beside it, and a striped wall cuts the ballroom in two. A lady leaves from any purple square with gold corners, but the lane she starts in runs into the wall. Swap her sideways into the next lane by making a match with the gem she trades places with.'});
 const keyHelpText=n=>(levelKeys==='swans'?SWAN_HELP:levelKeys==='ladies'?LADY_HELP:TXT('keyHelp'))(n);
 // LORDS (Day 10's Ten Lords a-Leaping): "hoppers":"lords" gives every Grasshopper on this level a crown and a
 // cape (days-art.js). LOOK AND WORDS ONLY: a lord is made, frozen, fired and aimed exactly like a Grasshopper.
@@ -5654,6 +5666,16 @@ function buildCellEl(r,c,dropping){
       el.style.borderRadius='0';
       el.style.boxShadow='0 0 0 1.5px '+ground;
     }}
+    // Day 9: mark where a lady leaves (see .way-out). The mark asks the same question the collector asks.
+    if(levelKeys==='ladies'&&laneEndOpen(r,c)){
+      const d=(flow[r]&&flow[r][c])||'down', a=CELL_SIZE*0.42, off=-Math.round(a*0.55)+'px';
+      el.classList.add('way-out');
+      const mk=document.createElement('div'); mk.className='way-out-mark'; el.appendChild(mk);
+      const ar=document.createElement('div'); ar.className='way-out-arrow';
+      ar.style.cssText=d==='up'||d==='down'?`left:50%;transform:translateX(-50%);${d==='up'?'top':'bottom'}:${off};`
+        :`top:50%;transform:translateY(-50%);${d==='left'?'left':'right'}:${off};`;
+      ar.innerHTML=chevronSVG(d,a,'#ffd76a'); el.appendChild(ar);
+    }
     // Middle layer: generator, item, power-up, or gem (mutually exclusive)
     if(cd.gen){inner.innerHTML=genHTML(cd.gen,flow[r]&&flow[r][c],gemSize());
       el.title='Generator — a '+(GEN_NAMES[cd.gen.emit]||cd.gen.emit)+' on a random drop from the 2nd to the '+ordinal(cd.gen.every)+' (always by the '+ordinal(cd.gen.every)+')';}
@@ -8969,6 +8991,13 @@ function cascadeEnd(chain){
 // flow column (nothing active downstream) has "exited" — collect it (goal tick
 // + gold burst) and let the vacated cell refill. Township: keys drop out the
 // bottom to be collected.
+// Is this cell the open end of its lane: nothing active ahead of it, and no bark? (An Ankh that settles here leaves.)
+function laneEndOpen(r,c){
+  const [dr,dc]=FLOW_VEC[(flow[r]&&flow[r][c])||'down'], nr=r+dr, nc=c+dc;
+  // BARK is never an exit (Jed 2026-12-18, Day 1's trunk tunnel): an Ankh resting on bark
+  // waits to slip diagonally past it, like one resting on a crate. Holes keep the old rule.
+  return !(nr>=0&&nr<R&&nc>=0&&nc<C&&(board[nr][nc].active||board[nr][nc].bark));
+}
 function collectExitedKeys(){
   let got=0;
   for(let r=0;r<R;r++)for(let c=0;c<C;c++){
@@ -8976,12 +9005,7 @@ function collectExitedKeys(){
     if(!cd.active||cd.item!=='key'||!inPlayWindow(r,c))continue; // frozen zone's keys wait their turn
     if(cd.source==='winExit'&&windowPairs().get(cd.win)?.entry)continue; // a paired Exit is a doorway: the key rides through
     if(isChained(r,c))continue;                               // frozen in Natron: collected once the crust is gone
-    const [dr,dc]=FLOW_VEC[(flow[r]&&flow[r][c])||'down'];
-    const nr=r+dr,nc=c+dc;
-    // BARK is never an exit (Jed 2026-12-18, Day 1's trunk tunnel): an Ankh resting on bark
-    // waits to slip diagonally past it, like one resting on a crate. Holes keep the old rule.
-    const downstreamActive=nr>=0&&nr<R&&nc>=0&&nc<C&&(board[nr][nc].active||board[nr][nc].bark);
-    if(!downstreamActive){ // at the exit edge
+    if(laneEndOpen(r,c)){ // at the exit edge
       cd.item=null; got++;
       keyExits.push([r,c]);   // the ascension finale resurrects it here
       if(window.spawnFragments)spawnFragments(r,c,3,'#e8c34a'); // gold collect burst
@@ -12676,17 +12700,21 @@ function runAscension(){
 }
 // The quiet exit after a banner level's celebration: one small button, shown once the
 // fireworks clear, over whatever the camera is showing (the perched Ankh, on a finale).
-function showBannerContinue(onGo,label){
-  document.getElementById('banner-cont')?.remove();
-  const b=document.createElement('button');
-  b.id='banner-cont'; b.type='button'; b.textContent=label||TXT('cont');
-  b.style.left=celeCenterX()+'px';                                // under the arch, which centres on the picture
-  b.onclick=(ev)=>{ ev.stopPropagation(); b.remove(); clearTimeout(window.__celeT); hideCelebration(); onGo(); };
-  document.body.appendChild(b);
-  setTimeout(()=>b.classList.add('show'),1200);                  // fades in ON the rainbow screen, once the banner has landed
+// again (optional): a second, quieter "Play again" button stacked above the main one.
+function showBannerContinue(onGo,label,again){
+  const old=()=>document.querySelectorAll('#banner-cont,#banner-again').forEach(e=>e.remove()); old();
+  const add=(id,text,go)=>{
+    const b=document.createElement('button');
+    b.id=id; b.type='button'; b.textContent=text;
+    b.style.left=celeCenterX()+'px';                                // under the arch, which centres on the picture
+    b.onclick=(ev)=>{ ev.stopPropagation(); old(); clearTimeout(window.__celeT); hideCelebration(); go(); };
+    document.body.appendChild(b);
+    setTimeout(()=>b.classList.add('show'),1200); };               // fades in ON the rainbow screen, once the banner has landed
+  if(again)add('banner-again','Play again',again);
+  add('banner-cont',label||TXT('cont'),onGo);
 }
 function removeAscension(){
-  document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont').forEach(e=>e.remove());
+  document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont,#banner-again').forEach(e=>e.remove());
 }
 
 // Opening cutscene: snap to the bottom view, hold, then pan upward stop by stop —
@@ -13640,10 +13668,19 @@ function startTryLevel(json){
   entranceMode=false;              // never the Qualifying level
   beginPlaySession();              // no star splash: the flyover opening plays at once
 }
+// Where a #try / #daily / #puzzle run came from ('' = a lone test file, which has no page of its own).
+// A 12 Days draft goes to the same calendar page as a finished day; there every day can be picked.
+function tryHome(){
+  if(dailyNum)return dailyPreview?'/daily/?preview':'/daily/';
+  if(puzzleDate)return '/puzzle/';
+  return /^#try=.*Twelve-Days\/level-\d+\.json/.test(decodeURIComponent(location.hash))?'/daily/?preview':'';
+}
 // End of a #try run: the normal win/lose card, and its button simply plays it again.
 function tryFinish(win){
   playing=false; Motion.claim('overlay');
-  if(win&&levelBanner){ celebrateStar(3); dailyNum?showBannerContinue(()=>{location.href=dailyPreview?'/daily/?preview':'/daily/';}):puzzleDate?showBannerContinue(()=>{location.href='/puzzle/';}):showBannerContinue(()=>location.reload(),'Play again'); return; }   // banner levels: no card
+  if(win&&levelBanner){ celebrateStar(3); const home=tryHome(), go=()=>{location.href=home;}, again=()=>location.reload();
+    if(dailyNum)showBannerContinue(go,'All 12 Days',again); else if(puzzleDate)showBannerContinue(go);
+    else home?showBannerContinue(go,'All 12 Days',again):showBannerContinue(again,'Play again'); return; }   // banner levels: no card
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
   document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves'+((dailyNum||puzzleDate)?'':' (test run, nothing saved)')):TXT('try_again');
@@ -13779,6 +13816,8 @@ function clearChoosing(){
   if(window.SFX)SFX.comboSpinStop();   // and a Ball+Ball whoosh still running
 }
 function exitToGrid(){
+  // A 12 Days or Daily Puzzle run goes back to its own page, not to a bundle grid it never came from.
+  if(tryMode&&tryHome()){ location.href=tryHome(); return; }
   removeAscension();   // leaving the level takes the perched Ankh with it
   clearChoosing();   // no reticle survives leaving the board
   hintDisarm();      // leaving the board — kill the hint cycle + fuse

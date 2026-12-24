@@ -101,12 +101,12 @@
        return '<span class="ei-small">'+stack(line([S,g(2),g(2),g(2)],'clear the gems ahead'),
                     line([g(4),g(0),g(3),S],'she swims forward'))+'</span>'; }},
     {id:'lady', title:'Ladies Dancing',                               // Day 9: Ankhs drawn as ladies
-     text:'The lanes run in opposite directions, side by side. A lady moves the way her lane flows when the gems ahead of her are cleared, and she leaves at the open end. Her own lane ends at the wall. The lane beside her does not.',
+     text:'The lanes run in opposite directions, side by side. A lady moves the way her lane flows when the gems ahead of her are cleared, and she leaves from a purple square with gold corners. Her own lane ends at the wall. The lane beside her does not.',
      has:cd=>levelKeys==='ladies'&&cd.item==='key', goals:[],
      // Two lanes side by side, one down and one up: swapped across, she is at the open end.
      art:()=>{ const t=44, g=i=>tile(gemSVG(i,Math.round(t*0.8))), L=tile(ladySVG(Math.round(t*0.88)));
        const lane=(a,b,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center"><span class="ei-col">'+a+b+'</span><span class="ei-colcap">'+cap+'</span></span>';
-       return row(lane(L,g(1),'flows ↓'),lane(g(2),g(0),'flows ↑'),arrow,lane(g(2),g(1),'flows ↓'),lane(L.replace('class="ei-tile"','class="ei-tile ei-got"'),g(0),'she leaves')); }},
+       return row(lane(L,g(1),'flows ↓'),lane(g(2),g(0),'flows ↑'),arrow,lane(g(2),g(1),'flows ↓'),lane(L.replace('class="ei-tile"','class="ei-tile way-out" style="background:#4a1f63"').replace('</span>','<span class="way-out-mark"></span></span>'),g(0),'she leaves')); }},
     {id:'ankh', title:'Ankhs',
      text:'Ankhs fall with the gems but never match. Clear the gems beneath one, and when it reaches the bottom of the board it’s collected.',
      has:cd=>cd.item==='key', goals:['key'], dressed:()=>!!levelKeys,       // swans and ladies have their own cards

@@ -1883,6 +1883,10 @@ window.runInvariants = async function(){
         const L=[]; board.forEach((row,r)=>row.forEach((x,c)=>{ if(x.item==='key')L.push([r,c]); }));
         ok('day9 · nine ladies, each in a lane that ends at the wall', L.length===9&&L.every(([r,c])=>downTo(r,c)==='wall'), L.length);
         ok('day9 · one step sideways and she is at the open end', L.every(([r,c])=>[c-1,c+1].filter(x=>x>=0&&x<C).every(x=>downTo(r,x)==='out'&&[-1,R].includes(r+FLOW_VEC[flow[r][x]][0]))));
+        // the marks (Jed 2026-12-24): exactly the cells where a lady is collected, and no other level wears them
+        const marks=()=>{ let n=0,bad=0; board.forEach((row,r)=>row.forEach((x,c)=>{ const m=buildCellEl(r,c).classList.contains('way-out'); if(m)n++; if(m!==(x.active&&['out'].includes(downTo(r,c))&&[-1,R].includes(r+FLOW_VEC[flow[r][c]][0])))bad++; })); return [n,bad]; };
+        { const lay=layer; layer='obstacles'; const m=marks(); ok('day9 · nine marked ways out, each a true exit', m[0]===9&&m[1]===0, m);
+          levelKeys=''; ok('ways out · only the ladies have them', marks()[0]===0); levelKeys='ladies'; layer=lay; }
         ok('day9 · the wall never breaks', board[4].every(x=>x.wallS==='unbreakable'));
         ok('day9 · her card, not the Ankh card, even with the goal live', cardsInPlay(d9).includes('lady')&&!cardsInPlay(d9).includes('ankh'), cardsInPlay(d9));
         ok('day9 · she is no Ankh, and the help says ladies', obsSVG(OBS_BYID.key,40)!==ankh&&/Ladies/.test(keyHelpText(9).title)&&!/ankh/i.test(keyHelpText(9).text)); rises(9,9);
