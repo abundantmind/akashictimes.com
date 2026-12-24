@@ -96,7 +96,7 @@
                     line([g(4),g(0),g(3),S],'she swims forward'))+'</span>'; }},
     {id:'ankh', title:'Ankhs',
      text:'Ankhs fall with the gems but never match. Clear the gems beneath one, and when it reaches the bottom of the board it’s collected.',
-     has:cd=>levelKeys!=='swans'&&cd.item==='key', goals:['key'],
+     has:cd=>cd.item==='key', goals:['key'], dressed:()=>!!levelKeys,       // swans and ladies have their own cards
      // One board column, before → after: the Ankh up top with gems beneath it, then those gems
      // cleared and the Ankh at the bottom edge, glowing gold = collected. (The black board Ankh —
      // the gold goal icon vanishes on sand.)
@@ -127,7 +127,7 @@
                     line([G(1),e(3),e(2),e(1)],'one egg each')); }},
     {id:'tire', title:'Tires',
      text:'Tires roll with the gems but never match. Match next to one, or hit it with a power-up, to knock off a layer. A Dragonfly stops at the first tire it meets.',
-     has:cd=>!levelTires&&/^tire/.test(cd.item||''), goals:['tire'],
+     has:cd=>/^tire/.test(cd.item||''), goals:['tire'], dressed:()=>!!levelTires,   // so do rings, goose eggs and drums
      // Before ↓ after, like Crates: 3, 2 and 1-layer tires each take one hit — the
      // 1-layer tire is knocked away (a gem flows in), the 3 drops to 2, the 2 drops to 1.
      art:()=>{ const ti=n=>tile(tireSVG(n,Math.round(T*0.8)));
@@ -219,7 +219,7 @@
      // Copy matches the in-game Shedeh goal help: jars go per matched gem touching the Zeer
      // (and per Zeer cell a power-up hits), and an empty Zeer opens its space to the flow.
      text:'A clay cooler with 8 jars of Shedeh. The first match beside it opens the doors. After that, every matched gem touching it, or power-up hit, takes out a jar. Empty it and gems flow into its space.',
-     has:cd=>levelZeers!=='cows'&&cd.obs==='zeer', goals:['shedeh'],
+     has:cd=>cd.obs==='zeer', goals:['shedeh'], dressed:()=>!!levelZeers,       // and cows
      // Three frames, like the Generators card: doors shut (8 jars) → the first match opens
      // them → later matches have taken jars out (5 left). Same zeerSVG the board draws.
      art:()=>{ const Z=(doors,jars,cap)=>'<span style="display:inline-flex;flex-direction:column;align-items:center">'
@@ -236,6 +236,9 @@
   function present(){
     const goalKinds=new Set((typeof playerGoals!=='undefined'&&playerGoals||[]).map(g=>g.kind)); // bare name: a classic-script let isn't on window
     return CATALOG.filter(el=>{
+      // DRESSED UP (2026-12-23): on a level that draws this element as something else, its ordinary card stays
+      // away. Asked first, because the goal alone used to bring it back: Day 7 showed Swans, then Ankhs.
+      if(el.dressed&&el.dressed())return false;
       if(el.goals&&el.goals.some(k=>goalKinds.has(k)))return true;
       for(let r=0;r<R;r++)for(let c=0;c<C;c++){ const cd=board[r][c]; if(cd&&cd.active&&el.has(cd))return true; }
       return false;
