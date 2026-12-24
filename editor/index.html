@@ -2626,6 +2626,25 @@ const SFX = {
     const cg = ctx.createGain(); cg.gain.setValueAtTime(gain*0.7, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.02);
     cn.connect(cg).connect(SFX._out()); cn.start(t0); cn.stop(t0 + 0.03);
   },
+  // THE LEVEL'S TUNE — a music box: each note is a soft bell (the note, plus two quieter, shorter overtones)
+  // that rings on a little under the next one. Takes parseMusic's list. Returns its length in seconds.
+  tune(seq) {
+    const ctx = this._live(); if (!ctx) return 0;
+    let t = ctx.currentTime + 0.12;                       // a breath, as the banner lands
+    const t0 = t;
+    seq.forEach(({hz, secs}) => {
+      if (hz) [[1, 0.26, 1], [2, 0.09, 0.6], [4, 0.035, 0.3]].forEach(([mult, gain, len]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), ring = (secs + 0.7) * len;
+        o.type = 'sine'; o.frequency.value = hz * mult;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
+        o.connect(g).connect(SFX._out()); o.start(t); o.stop(t + ring + 0.02);
+      });
+      t += secs;
+    });
+    return t - t0;
+  },
   // FIREWORK BURST — a sound for each visual burst in the star celebration, so a
   // captured clip has the pop, not silent sparks. This is the OLD social-clip
   // palette (Clips/finale-endcard.py) ported into the live engine and COMBINED with
@@ -3296,6 +3315,24 @@ function syncLevelNameField(){ const el=document.getElementById('lvl-name'); if(
 // The field's own handler: trim, cap, store.
 function setLevelName(v){ levelName=String(v||'').replace(/\s+/g,' ').trim().slice(0,LEVEL_NAME_MAX); syncLevelNameField(); }
 let levelBanner=null;
+// THE LEVEL'S OWN TUNE (Jed 2026-12-24): "music":{"bpm":100,"notes":"C5:1 G4:0.5 R:1"} plays at the win IN PLACE OF
+// the firework sounds (the fireworks themselves still show). Each note is NAME+OCTAVE:BEATS, with # or b for a
+// sharp or flat, R for a rest, and one beat when the length is left out. Any mistake in it = no tune, so the
+// ordinary fireworks are heard. Kept exactly as written, so a re-save changes nothing.
+let levelMusic=null;
+function parseMusic(m){
+  if(!m||typeof m.notes!=='string')return null;
+  const bpm=Number(m.bpm)||100, STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11}, seq=[];
+  if(bpm<30||bpm>300)return null;
+  const words=m.notes.trim().split(/\s+/); if(words.length>64)return null;
+  for(const w of words){
+    const q=/^(?:R|([A-G])([#b]?)([1-7]))(?::(\d*\.?\d+))?$/.exec(w); if(!q)return null;
+    const beats=q[4]===undefined?1:Number(q[4]); if(!(beats>0&&beats<=16))return null;
+    const midi=q[1]?12*(Number(q[3])+1)+STEP[q[1]]+(q[2]==='#'?1:q[2]==='b'?-1:0):null;
+    seq.push({hz:midi===null?0:440*Math.pow(2,(midi-69)/12),secs:beats*60/bpm});
+  }
+  return seq.some(n=>n.hz)?{src:m,seq}:null;
+}
 // ASCENSION FINALE (Jed 2026-12-18, Day 1's partridge): "finale": { "ascend": [row, col] }.
 // When the level is won, after the zoom-out, the Ankh is "resurrected" where it left the
 // board and rises — haloed — to that cell (the tree's top: its portal) and perches there
@@ -3582,7 +3619,7 @@ function openEditor(){
   resetMultiStage(true); // no leftover Multi-Stage window or flyover stops from the last level
   levelGems='';levelTires='';levelKeys='';levelZeers='';levelHoppers='';   // before the palettes are drawn: a new board's brushes show ordinary gems and tires
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
-  editorObjectives=[];editorFlyover=null;levelBanner=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';levelZeers='';levelHoppers='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
+  editorObjectives=[];editorFlyover=null;levelBanner=null;levelMusic=null;levelFinale=null;levelPaint='';levelTires='';levelGems='';levelKeys='';levelZeers='';levelHoppers='';setLevelGround('');levelTip=null;levelName='';syncLevelNameField();renderObjectives(); // fresh board starts with no goals, no flyover, no banner
   setBase('inactive'); // New Level opens on the Base brush — lay the foundation first (also engages the Base layer + renders)
   // A FRESH BOARD IS NOT THE LEVEL THAT WAS OPEN A MOMENT AGO. curLevelNum used to
   // survive into the new board (openEditor never cleared it, and it initializes to
@@ -6175,6 +6212,7 @@ function serializeLevel(){
   };
   if(editorFlyover)out.flyover=editorFlyover; // emit from the persisted spec, NOT the runtime camera (torn down while editing)
   if(levelName)out.name=levelName;            // the Architect's name for the level (Daily Puzzle title)
+  if(levelMusic)out.music=levelMusic.src;     // the win tune, exactly as it was written
   if(levelBanner)out.banner=levelBanner;      // the level's own win banner survives a re-save
   if(levelFinale)out.finale=levelFinale;      // ...and so does its finale
   if(levelPaint)out.paint=levelPaint;         // ...and its clover colour
@@ -11527,6 +11565,9 @@ function celebrateStar(n,banner){
   // off-centre between panels of different widths, so the arch landed half a cell to the left.
   wrap.style.left=(celeCenterX()-window.innerWidth/2)+'px';   // 'left', not transform: the pop-in animation owns transform
   document.getElementById('pstar-cele').classList.add('open');
+  // the level's own tune replaces the bangs, never the fireworks themselves
+  const tune=!banner&&levelMusic; window.__fwQuiet=!!tune;
+  if(tune)SFX.tune(tune.seq);
   startFireworks(document.getElementById('cele-fw'));
   clearTimeout(window.__celeT);
   window.__celeT=setTimeout(hideCelebration,3200); // auto-reveal the win overlay beneath; tap dismisses early
@@ -11554,7 +11595,7 @@ function hideCelebration(){
   const COLORS=['#ff4d4d','#ffb03d','#ffe14d','#5cff7a','#4dc3ff','#9a7bff','#ff6bd1','#ffffff'];
   function resize(){ if(!cvs)return; const dpr=window.devicePixelRatio||1; cvs.width=cvs.clientWidth*dpr; cvs.height=cvs.clientHeight*dpr; }
   function burst(x,y){
-    if(window.SFX&&SFX.firework)SFX.firework(); // sound rides the same event that draws the burst
+    if(window.SFX&&SFX.firework&&!window.__fwQuiet)SFX.firework(); // sound rides the same event that draws the burst
     const color=COLORS[Math.floor(Math.random()*COLORS.length)];
     const dpr=window.devicePixelRatio||1, n=46+Math.floor(Math.random()*24);
     for(let i=0;i<n;i++){
@@ -12352,6 +12393,7 @@ function loadLevelData(json,num){
   // survives the teardown and is emitted verbatim on Save; no editor UI edits it yet.
   editorFlyover=(json.flyover&&Array.isArray(json.flyover.stops)&&json.flyover.stops.length)?json.flyover:null;
   levelName=typeof json.name==='string'?json.name.replace(/\s+/g,' ').trim().slice(0,LEVEL_NAME_MAX):''; syncLevelNameField();   // the level's name, if it has one
+  levelMusic=parseMusic(json.music);
   levelBanner=(json.banner&&json.banner.arch)?{arch:String(json.banner.arch),sub:String(json.banner.sub||'')}:null;
   levelFinale=parseFinale(json.finale);
   levelPaint=LEVEL_PAINTS.includes(json.paint)?json.paint:'';   // unknown looks fall back to green
@@ -12635,7 +12677,7 @@ const finalePerches=()=>Array.isArray(levelFinale.ascend[0])?levelFinale.ascend:
 // computed as board-origin + translate + cell*scale, for whichever transform is current.
 // Sequence (Jed 2026-12-18): the reveal shows the whole tree → the Ankh rises to the
 // portal → the camera closes in on it, partridge and halo centred → (then) the banner.
-const ASC_RISE_MS=2600, ASC_ZOOM_MS=1400, ASC_HOLD_MS=1300, ASC_ZOOM_K=1.6;
+const ASC_RISE_MS=2600, ASC_ZOOM_MS=1400, ASC_HOLD_MS=1300, ASC_ZOOM_K=1.6, ASC_NIGHT_MS=3200;
 const ASC_TOTAL_MS=ASC_RISE_MS+200+ASC_ZOOM_MS+ASC_HOLD_MS;
 function runAscension(){
   removeAscension();
@@ -12688,7 +12730,10 @@ function runAscension(){
     // aim a little ABOVE the cell centre, so the halo is inside the centred group too
     const T1={k, x:cx-(mc*STEP+CELL_SIZE/2)*k, y:cy-(mr*STEP+CELL_SIZE/2-CELL_SIZE*0.18)*k};
     const ease=ASC_ZOOM_MS+'ms ease-in-out';
-    bd.style.transition='transform '+ease;
+    // NIGHTFALL (Jed 2026-12-24): as the close-up begins, the board slowly fades into the dark page, so the
+    // finished picture is seen first and then only the stars of the show are left. removeAscension lights it again.
+    bd.style.transition='transform '+ease+', opacity '+ASC_NIGHT_MS+'ms ease-in-out';
+    bd.style.opacity='0';
     bd.style.transform='translate('+T1.x+'px,'+T1.y+'px) scale('+k+')';
     birds.forEach(({tr,tc,portal,a})=>{
       a.classList.add('perched');
@@ -12714,6 +12759,7 @@ function showBannerContinue(onGo,label,again){
   add('banner-cont',label||TXT('cont'),onGo);
 }
 function removeAscension(){
+  document.getElementById('board')?.style.removeProperty('opacity');   // morning: the board is lit again
   document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont,#banner-again').forEach(e=>e.remove());
 }
 

@@ -136,6 +136,9 @@ and exact-dup detection work.
    `"zeers":"cows"` draws Zeers as cows and jars as pails of milk; `finale.star:"maid"` sends up milkmaids.
    `"keys":"ladies"` draws Ankhs as ladies, `"hoppers":"lords"` crowns the Grasshoppers, `"tires":"drums"` draws tires as
    drums, `"paint":"gold"` draws clover as gold; `finale.star` also takes `lady`, `lord`, `piper`, `drummer`. Left out = ordinary.
+   **`"music"`: the level's own win tune (2026-12-24).** `{"bpm":100,"notes":"Bb4:0.5 C5 R:0.5 F4:3"}` plays in place
+   of the firework sounds when the level is won; the fireworks still show. A note is `NAME` + octave 1–7 + `:beats`
+   (`#`/`b` = sharp/flat, `R` = rest, no length = 1 beat; up to 64 notes, bpm 30–300). A mistake = ordinary fireworks.
 
 3. **`seeding`** is `"random"`, or `"pattern"` when any gem cell carries a pattern number
    (`props.contents.R#C#.pat`). The adversarial color policy (Painter Layer Model meta) is a

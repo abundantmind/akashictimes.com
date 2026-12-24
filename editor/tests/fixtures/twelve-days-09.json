@@ -135,6 +135,10 @@
       "count": 9
     }
   ],
+  "music": {
+    "bpm": 96,
+    "notes": "C5 G4:0.5 A4:0.5 Bb4:0.5 G4:2.5"
+  },
   "banner": {
     "arch": "Nine Ladies Dancing",
     "sub": "The Ninth Day of Christmas"

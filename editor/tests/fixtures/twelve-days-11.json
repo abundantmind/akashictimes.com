@@ -463,6 +463,10 @@
       "count": 94
     }
   ],
+  "music": {
+    "bpm": 96,
+    "notes": "C5:0.5 C5:0.5 C5:0.5 G4:0.5 A4:0.5 Bb4:0.5 G4:2.5"
+  },
   "banner": {
     "arch": "Eleven Pipers Piping",
     "sub": "The Eleventh Day of Christmas"

@@ -1917,6 +1917,20 @@ window.runInvariants = async function(){
         for(const f of ['pipe-1','pipe-2','pipe-3','drum-hit','drum-roll'])ok('sound · '+f+' is there', (await fetch('/editor/sfx/'+f+'.mp3',{method:'HEAD'})).ok);
         loadLevelData(d9,9); const p10=levelPictureSVG(d10).svg; ok('day10 · a preview crowns its lords, whatever is open', levelHoppers===''&&p10!==levelPictureSVG({...d10,hoppers:undefined}).svg);
         loadLevelData(j,2); ok('days 9-12 · the next level gets every ordinary look back', obsSVG(OBS_BYID.key,40)===ankh&&puSVG('helicopter',40)===hop&&tireSVG(2,40)===tire&&cloverIconSVG(40)===clv&&LOOKS.every(l=>!(l in serializeLevel())||j[l])); }
+      // THE WIN TUNE + NIGHTFALL (Jed 2026-12-24): each day sings its own line instead of the bangs; the board goes dark behind the stars
+      { const bad=[], hz=n=>Math.round(n.hz*10)/10;
+        for(let n=1;n<=12;n++){ const d=await (await fetch('/editor/daily/day-'+String(n).padStart(2,'0')+'.json',{cache:'no-cache'})).json();
+          loadLevelData(d,n); if(!levelMusic||JSON.stringify(serializeLevel().music)!==JSON.stringify(d.music)||!d.banner||!d.finale)bad.push(n); }
+        ok('music · all twelve days have a tune, and a re-save keeps it', !bad.length, bad);
+        ok('music · notes are in tune and in time', (()=>{ const m=parseMusic({bpm:120,notes:'A4 Bb4:0.5 F#4:2 R'}); return m.seq.map(hz).join()==='440,466.2,370,0'&&m.seq.map(x=>x.secs).join()==='0.5,0.25,1,0.5'; })());
+        ok('music · a mistake means no tune, never an error', [null,{},{notes:''},{notes:'H4'},{notes:'C4:0'},{notes:'C4:99'},{bpm:0.5,notes:'C4'},{notes:'R R'},{notes:Array(65).fill('C4').join(' ')}].every(x=>parseMusic(x)===null));
+        const o={f:SFX.firework,t:SFX.tune}; let tunes=0; SFX.tune=()=>{tunes++; return 1;}; SFX.firework=()=>{};
+        celebrateStar(3); const q=window.__fwQuiet; hideCelebration(); celebrateStar(1,{arch:'x',sub:''}); const q2=window.__fwQuiet; hideCelebration();
+        const bdEl=document.getElementById('board'); runAscension(); const lit=bdEl.style.opacity; await wait(ASC_RISE_MS+400); const v=bdEl.style.opacity; removeAscension();
+        loadLevelData(j,2); celebrateStar(3); const q3=window.__fwQuiet; hideCelebration(); SFX.firework=o.f; SFX.tune=o.t;
+        ok('music · the tune silences the bangs, once, on its own level only', tunes===1&&q===true&&q2===false&&q3===false, [tunes,q,q2,q3]);
+        ok('music · the next level has none', levelMusic===null&&!('music' in serializeLevel()));
+        ok('nightfall · the board fades only at the close-up, and is lit again afterwards', lit===''&&v==='0'&&bdEl.style.opacity==='', [lit,v,bdEl.style.opacity]); }
       // CHRISTMAS GEMS (2026-12-23): "gems":"christmas" is a look and nothing else.
       { const d5=await (await fetch('/editor/tests/fixtures/twelve-days-05.json',{cache:'no-cache'})).json();
         const six=()=>[0,1,2,3,4,5].map(i=>gemSVG(i,40).replace(/_\d+(?=["\)])/g,'')), plain=six();   // drop the per-copy ids
