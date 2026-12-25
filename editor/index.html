@@ -909,12 +909,13 @@ table.dlb tr.me td{color:#ffe58a;font-weight:700;}
   background:radial-gradient(circle,rgba(255,244,194,.55) 0 35%,rgba(255,215,100,.25) 55%,transparent 70%);
   box-shadow:0 0 0 2px rgba(255,229,138,.9),0 0 24px rgba(255,215,100,.8);}
 .asc-portal.open{transform:translate(-50%,-50%) scale(1);opacity:1;}
-#banner-cont,#banner-again{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;
+#banner-cont,#banner-again,#banner-rank{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;
   padding:10px 26px;border-radius:22px;border:1px solid #ffe58a;background:rgba(30,20,50,.85);color:#ffe58a;
   font:600 16px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s;
   box-shadow:0 0 16px rgba(255,215,100,.45);}
 #banner-again{bottom:calc(max(28px,env(safe-area-inset-bottom)) + 52px);border-color:rgba(255,229,138,.45);box-shadow:none;font-weight:500;}
-#banner-cont.show,#banner-again.show{opacity:1;pointer-events:auto;}
+#banner-rank{bottom:calc(max(28px,env(safe-area-inset-bottom)) + 104px);max-width:92vw;width:max-content;font-size:14px;padding:8px 18px;}   /* where the run landed, above the two buttons */
+#banner-cont.show,#banner-again.show,#banner-rank.show{opacity:1;pointer-events:auto;}
 /* A LADY'S WAY OUT (Jed 2026-12-24, Day 9): the open end of a lane is a plum cell with gold reticle corners and an
    arrow pointing off the board. Dark, so it stands out from the sand and every gem reads on it. Look only. */
 .cell.way-out{background:#4a1f63;box-shadow:0 0 0 1.5px #ffd76a;}
@@ -12747,7 +12748,7 @@ function runAscension(){
 // fireworks clear, over whatever the camera is showing (the perched Ankh, on a finale).
 // again (optional): a second, quieter "Play again" button stacked above the main one.
 function showBannerContinue(onGo,label,again){
-  const old=()=>document.querySelectorAll('#banner-cont,#banner-again').forEach(e=>e.remove()); old();
+  const old=()=>document.querySelectorAll('#banner-cont,#banner-again,#banner-rank').forEach(e=>e.remove()); old();
   const add=(id,text,go)=>{
     const b=document.createElement('button');
     b.id=id; b.type='button'; b.textContent=text;
@@ -12760,7 +12761,7 @@ function showBannerContinue(onGo,label,again){
 }
 function removeAscension(){
   document.getElementById('board')?.style.removeProperty('opacity');   // morning: the board is lit again
-  document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont,#banner-again').forEach(e=>e.remove());
+  document.querySelectorAll('.asc-ankh,.asc-portal,#banner-cont,#banner-again,#banner-rank').forEach(e=>e.remove());
 }
 
 // Opening cutscene: snap to the bottom view, hold, then pan upward stop by stop —
@@ -13235,7 +13236,7 @@ function beginPlaySession(){
   buildGPal();buildPUPal();buildObsPal(); applyLayerPalette();
   playerMode=true; playing=false;
   flyWindow(); // flyover levels: fixed camera window (after playerMode is set; clears on normal levels)
-  moves=0; cleared=0; resetCreepClock(); window.__runT0=0;   // __runT0: Daily Puzzle clock, set on the first move // FRESH player run — zero the move counter. togglePlay() PERSISTS moves
+  moves=0; cleared=0; resetCreepClock(); window.__runT0=0; window.__runT1=0;   // __runT0: Daily Puzzle clock, set on the first move // FRESH player run — zero the move counter. togglePlay() PERSISTS moves
   // (for the editor's pause→edit→resume), so the player entry must reset it here or a
   // stale count carries into the next level (Jed 2026-08-07: L9 opened at Moves=10 and kept climbing).
   window.runMaxSeq=0; // star canon: best PU-sequence of THIS run (feeds ★3: 3-chain)
@@ -13421,6 +13422,7 @@ function checkPlayerEnd(){
   // No-fail model: the only end state is completing the goal. Moves never
   // cause a loss; star thresholds are evaluated silently at completion.
   const won=playerGoals.length&&playerGoals.every(goalDone);
+  if(won&&!window.__runT1)window.__runT1=Date.now();   // the clock stops here: the finale's show is not the player's time
   if(won) flyRevealThen(()=>playerFinish(true));   // multi-stage: zoom-out picture first
 }
 
@@ -13678,6 +13680,10 @@ async function playDaily(n,preview){
     if(!await dailyAdminOK()){ location.href='/daily/?preview=no'; return; }  // not an admin, or signed out
   }
   dailyNum=n; dailyPreview=!!preview;
+  // TODAY's day IS the Daily Puzzle (Jed 2026-12-25), so its win goes on today's leaderboard, whichever page
+  // opened it. An earlier day (or an admin's look ahead) is played for fun: its board belongs to its own date.
+  const today=ymd(new Date());
+  puzzleDate=christmasDay(today)===n?today:'';
   tryLevelFile('daily/day-'+String(n).padStart(2,'0')+'.json');
 }
 // ── DAILY PUZZLE — a new puzzle every day (Jed 2026-12-18) ──────────────────
@@ -13691,6 +13697,8 @@ function playPuzzle(date){
   const today=ymd(new Date());
   if(!date)date=today;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(date>today&&!tryHostOK())){ location.href='/puzzle/'; return; }   // malformed, or not out yet
+  const xmas=christmasDay(date);
+  if(xmas){ playDaily(xmas); return; }             // Dec 25 → Jan 5: the 12 Days are the Daily Puzzle
   puzzleDate=date;
   // the day's own file, else the rotation (puzzle/pick.js); nothing at all → back to the puzzle page
   window.puzzleFor(date).then(startTryLevel,()=>{ location.href='/puzzle/'; });
@@ -13726,7 +13734,9 @@ function tryFinish(win){
   playing=false; Motion.claim('overlay');
   if(win&&levelBanner){ celebrateStar(3); const home=tryHome(), go=()=>{location.href=home;}, again=()=>location.reload();
     if(dailyNum)showBannerContinue(go,'All 12 Days',again); else if(puzzleDate)showBannerContinue(go);
-    else home?showBannerContinue(go,'All 12 Days',again):showBannerContinue(again,'Play again'); return; }   // banner levels: no card
+    else home?showBannerContinue(go,'All 12 Days',again):showBannerContinue(again,'Play again');
+    if(puzzleDate)bannerRank();   // no card here, so the rank gets its own line above the buttons
+    return; }   // banner levels: no card
   document.getElementById('pwin-title').textContent=win?TXT('win_title'):TXT('lose_title');
   document.getElementById('pwin-stars').textContent=win?'★★★':'';
   document.getElementById('pwin-msg').textContent=win?('Solved in '+moves+' moves'+((dailyNum||puzzleDate)?'':' (test run, nothing saved)')):TXT('try_again');
@@ -13744,18 +13754,40 @@ function tryFinish(win){
 // the day's top 10 (and the player's own row) under the win message. Ranking: fewest
 // moves, then fastest. NO BOOSTERS: a run that used one is solved but not sent, and the
 // card says so. No server (off production, or the table not there yet) → the card says so.
+// Send this run (unless a booster was used) and read the day's board back.
+const runSecs=()=>window.__runT0?Math.max(0,Math.round(((window.__runT1||Date.now())-window.__runT0)/1000)):0;
+async function sendDailyRun(date,mv,secs,boosters){
+  const A=window.AkashicAuth;
+  for(let i=0;i<20&&A&&!A.ready;i++) await new Promise(r=>setTimeout(r,250));   // the session may still be loading
+  const mine=(A&&!boosters)?await A.submitDaily(date,mv,secs):null;   // booster runs are never sent
+  const rows=A?await A.dailyBoard(date,10):null;
+  return {A,mine,rows};
+}
+// A 12 Days win (Jed 2026-12-25): the picture stays on screen, and one gold line says where the
+// run landed. Tapping it opens the full leaderboard.
+async function bannerRank(){
+  const secs=runSecs(), mv=moves, boosters=window.runBoosterCount||0;
+  const b=document.createElement('button'); b.id='banner-rank'; b.type='button';
+  b.style.left=celeCenterX()+'px'; b.textContent='Checking the leaderboard…';
+  b.onclick=ev=>{ ev.stopPropagation(); location.href='/leaderboard/'; };
+  document.body.appendChild(b); setTimeout(()=>b.classList.add('show'),1200);
+  const {A,mine,rows}=await sendDailyRun(puzzleDate,mv,secs,boosters);
+  const run=mv+' moves · '+fmtSecs(secs), me=rows&&rows.find(r=>r.is_me);
+  b.textContent='🏆 '+(boosters?run+' · not ranked (booster used)'
+    :mine&&mine.my_rank?(me&&!(me.moves===mv&&me.seconds===secs)
+        ?run+' · your best today is #'+mine.my_rank+' of '+mine.players    // the board keeps the better run
+        :'You are #'+mine.my_rank+' of '+mine.players+' today · '+run)
+    :A&&!A.user?run+' · not signed in, so not ranked'
+    :run+' · leaderboard unavailable right now');
+}
 async function dailyPuzzleResult(){
-  const secs=window.__runT0?Math.max(0,Math.round((Date.now()-window.__runT0)/1000)):0;
-  const boosters=window.runBoosterCount||0;
+  const secs=runSecs(), boosters=window.runBoosterCount||0;
   const msg=document.getElementById('pwin-msg');
   msg.textContent='Solved in '+moves+' moves · '+fmtSecs(secs);
   const box=document.getElementById('pwin-rec');
   msg.parentNode.insertBefore(box,msg.nextSibling);   // your own result first, the board under it
   box.textContent='Checking the leaderboard…';
-  const A=window.AkashicAuth;
-  for(let i=0;i<20&&A&&!A.ready;i++) await new Promise(r=>setTimeout(r,250));   // the session may still be loading
-  const mine=(A&&!boosters)?await A.submitDaily(puzzleDate,moves,secs):null;   // booster runs are never sent
-  const rows=A?await A.dailyBoard(puzzleDate,10):null;
+  const {A,mine,rows}=await sendDailyRun(puzzleDate,moves,secs,boosters);
   if(!rows){ box.textContent='Leaderboard unavailable right now.'; return; }
   box.innerHTML='';
   // the arch's second line: "in 15 moves | Rank 3 / 23" (or why there's no rank)

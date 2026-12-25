@@ -3407,6 +3407,10 @@ window.runInvariants = async function(){
         Date.now=()=>new Date(2026,11,25,0,0,1).getTime();
         ok('daily · Day 1 opens at midnight on Dec 25, Day 2 stays shut', !dailyLocked(1)&&dailyLocked(2));
         Date.now=_now;
+        // THE 12 DAYS ARE THE DAILY PUZZLE (Jed 2026-12-25): Dec 25 → Jan 5, then back to the rotation
+        ok('daily · Dec 25 to Jan 5 are Days 1 to 12, and no other date is', christmasDay('2026-12-25')===1&&christmasDay('2026-12-31')===7&&christmasDay('2027-01-05')===12&&!christmasDay('2026-12-24')&&!christmasDay('2027-01-06'));
+        { const a=await puzzleFor('2027-01-01'), b=await (await fetch('/editor/daily/day-08.json',{cache:'no-cache'})).json();
+          ok('daily · the Daily Puzzle on Jan 1 is Day 8', JSON.stringify(a)===JSON.stringify(b)); }
         const as=(user,admin)=>{ window.AkashicAuth={ready:true,user,isAdmin:async()=>admin}; return dailyAdminOK(); };
         ok('daily preview · an admin gets in', await as({id:'x'},true)===true);
         ok('daily preview · a signed-in player who is not an admin does not', await as({id:'x'},false)===false);

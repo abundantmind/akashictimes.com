@@ -81,7 +81,7 @@
     <h2 class="lbh">Today's leaderboard</h2>
     <div id="board" class="board">Loading…</div>
 
-    <p class="note">One new puzzle every day, the same board for everyone.<br>
+    <p class="note">One new puzzle every day, the same level for everyone.<br>
       Ranked by fewest moves, then time. No boosters. Looking for Christmas? <a href="/daily/">The 12 Days of Christmas</a>.</p>
   </main>
 
@@ -97,7 +97,8 @@
       puzzleFor(today)   // the day's own file, else the rotation (editor/puzzle/pick.js)
         .then(function(j){
           // the level's own name, if it has one (e.g. "Leo's Masterpiece")
-          var name=(j&&(j.name||j.title))||"Today's puzzle";
+          // (a 12 Days level goes by its banner line, "Two Turtle Doves")
+          var name=(j&&(j.name||j.title||(j.banner&&j.banner.arch)))||"Today's puzzle";
           card.innerHTML='';
           var n=document.createElement('div'); n.className='name'; n.textContent=name; card.appendChild(n);
           var a=document.createElement('a'); a.className='play'; a.href='/editor/index.html#puzzle='+today; a.textContent='▶ Play'; card.appendChild(a);

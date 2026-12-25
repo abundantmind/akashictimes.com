@@ -86,7 +86,7 @@
 
       // the puzzle's name, from its own file
       puzzleFor(today)   // the day's own file, else the rotation (editor/puzzle/pick.js)
-        .then(function(j){ if(j&&j.name) document.getElementById('pname').textContent=j.name; })
+        .then(function(j){ var nm=j&&(j.name||(j.banner&&j.banner.arch)); if(nm) document.getElementById('pname').textContent=nm;   // a 12 Days level goes by its banner line })
         .catch(function(){});
 
       // Top 50, read straight from the database (open read; the publishable key is the
